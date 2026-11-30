@@ -16,6 +16,7 @@ import {
   ConfirmDialog, EmptyState, Field, FormDialog, PageHeader, Panel, Pill, QueryBoundary, TableWrap,
   tableCls, tdCls, thCls, trCls, useDisclosure, useMutate,
 } from "./shared";
+import { PricingSettings } from "./PricingSettings";
 
 function TurnaroundCard() {
   const { t } = useTranslation();
@@ -222,6 +223,7 @@ export default function SettingsPage() {
       <PageHeader title={t("pages.adminSettings")} />
       <div className="space-y-5">
         <TurnaroundCard />
+        <PricingSettings />
         {can("users", "view") && <RolesCard />}
       </div>
     </>

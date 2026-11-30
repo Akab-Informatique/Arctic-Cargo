@@ -56,3 +56,14 @@ Source : réponses au questionnaire de démarrage (30 novembre 2026).
 - Photos et fiches descriptives des modèles.
 - Logo et image de marque (fichiers sources).
 - Grille des zones de livraison et leurs prix.
+
+## Hypothèses
+
+- **Tarif mensuel** : le client n'a pas précisé à partir de quand le tarif mensuel s'applique. Le moteur (`server/lib/pricing.ts`) retient la combinaison valide la MOINS CHÈRE entre « 700 $ (1-7 j) + 100 $/jour additionnel » et « k mois (1 700 $, puis 1 500 $/mois additionnel) + jours restants à 100 $ ». Ex. : 18 à 30 jours = 1 700 $; 45 jours = 3 200 $. En cas d'égalité, la combinaison avec le moins de mois est retenue.
+- **Durée facturée** : nombre de jours de 24 h entamés (minimum 1).
+- **Assurance** : 16 % du montant de location seulement (sans nettoyage ni livraison), annulée avec preuve d'assurance valide (non expirée à la fin de la location).
+- **Livraison** : le tarif de la zone est facturé une fois et couvre l'aller-retour (livraison + récupération). Grille de zones à saisir dans Paramètres > Tarifs.
+- **Taxes** : TPS 5 % et TVQ 9,975 % calculées sur le sous-total (désactivables dans les paramètres).
+- **Dépôt** : 25 % du total (non remboursable); solde exigible 48 h avant le début. Statut « en retard » dès que le solde n'est pas payé à cette échéance.
+- **Délai entre locations** : l'écart minimal entre deux locations est le délai de la location qui se termine en premier (valeur propre à la location, sinon valeur globale).
+- **Paiements** : saisis manuellement (aucun paiement en ligne). La suppression d'un paiement exige la permission `rentals.delete`.

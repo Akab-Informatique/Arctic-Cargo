@@ -32,7 +32,7 @@ export function cleanName(name: string): string {
 export async function saveUpload(
   value: unknown,
   kind: Kind,
-  owner: { type: "trailer" | "model" | "document"; id: string },
+  owner: { type: "trailer" | "model" | "document" | "customer" | "rental"; id: string },
   userId: string,
   sortOrder = 0,
 ) {

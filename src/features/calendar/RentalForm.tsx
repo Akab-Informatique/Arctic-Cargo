@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { PricingFields, type PricingState } from "./RentalPricingFields";
 import { ConflictList, ErrorBox, Field, NativeSelect, RentalStatusBadge, useConflictGuard, useTurnaroundHours } from "./shared";
 import { localConflicts, useInvalidateSchedule } from "./lib";
 import "./i18n";
@@ -26,6 +27,9 @@ function useDebounced<T>(v: T, ms = 250): T {
   }, [v, ms]);
   return d;
 }
+
+/** Date part of a local input value with the default 10:00 time. */
+const at10 = (local: string) => (local ? `${local.slice(0, 10)}T10:00` : "");
 
 function CustomerPicker({ value, onChange, disabled }: { value: { id: string; label: string } | null; onChange: (c: { id: string; label: string } | null) => void; disabled?: boolean }) {
   const { t } = useTranslation();
@@ -140,15 +144,29 @@ export default function RentalForm() {
   const [start, setStart] = useState(() => toLocalInput(sp.get("start")));
   const [end, setEnd] = useState(() => toLocalInput(sp.get("end")));
   const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [deliveryAt, setDeliveryAt] = useState(() => toLocalInput(sp.get("start")));
+  const [deliveryAt, setDeliveryAt] = useState(() => at10(toLocalInput(sp.get("start"))));
   const [deliveryAssignedTo, setDeliveryAssignedTo] = useState("");
   const [pickupAddress, setPickupAddress] = useState("");
-  const [pickupAt, setPickupAt] = useState(() => toLocalInput(sp.get("end")));
+  const [pickupAt, setPickupAt] = useState(() => at10(toLocalInput(sp.get("end"))));
   const [pickupAssignedTo, setPickupAssignedTo] = useState("");
   const [status, setStatus] = useState<RentalStatus>("tentative");
   const [priceNotes, setPriceNotes] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [pricing, setPricing] = useState<PricingState>({ zoneId: "", hasInsurance: false, turnaround: "", override: "", overrideReason: "" });
+  const insTouched = useRef(false);
+  const patchPricing = (p: Partial<PricingState>) => {
+    if (p.hasInsurance !== undefined) insTouched.current = true;
+    setPricing((x) => ({ ...x, ...p }));
+  };
+  const can = useCan();
+  const customerFull = useQuery({
+    queryKey: ["customers", "one", customer?.id], queryFn: () => api.customers.get(customer!.id),
+    enabled: !editing && !!customer && can("customers", "view"),
+  });
+  useEffect(() => {
+    if (!editing && !insTouched.current && customerFull.data) setPricing((x) => ({ ...x, hasInsurance: !!customerFull.data.insuranceValid }));
+  }, [editing, customerFull.data]);
   const touched = useRef({ pickupAddress: false, deliveryAt: false, pickupAt: false });
   const loaded = useRef(false);
 
@@ -170,15 +188,20 @@ export default function RentalForm() {
     setStatus(r.status);
     setPriceNotes(r.priceNotes ?? "");
     setNotes(r.notes ?? "");
+    insTouched.current = true;
+    setPricing({
+      zoneId: r.zoneId ?? "", hasInsurance: !!r.hasInsuranceProof, turnaround: r.turnaroundHours == null ? "" : String(r.turnaroundHours),
+      override: r.totalOverride == null ? "" : String(r.totalOverride), overrideReason: r.totalOverrideReason ?? "",
+    });
   }, [existing.data]);
 
   const onStart = (v: string) => {
     setStart(v);
-    if (!touched.current.deliveryAt) setDeliveryAt(v);
+    if (!touched.current.deliveryAt) setDeliveryAt(at10(v));
   };
   const onEnd = (v: string) => {
     setEnd(v);
-    if (!touched.current.pickupAt) setPickupAt(v);
+    if (!touched.current.pickupAt) setPickupAt(at10(v));
   };
 
   const locked = editing && (status === "cancelled" || status === "closed");
@@ -209,7 +232,18 @@ export default function RentalForm() {
     if (!trailerId) return setError(t("rental.form.requiredTrailer"));
     if (!start || !end) return setError(t("rental.form.requiredDates"));
     if (!rangeOk) return setError(t("rental.form.invalidRange"));
+    const overrideStr = pricing.override.trim();
+    const overrideNum = overrideStr === "" ? null : Number(overrideStr.replace(",", "."));
+    if (overrideNum !== null && (!isFinite(overrideNum) || overrideNum < 0)) return setError(t("pay.amountInvalid"));
+    if (overrideNum !== null && !pricing.overrideReason.trim()) return setError(t("price.overrideReasonRequired"));
+    const tr = pricing.turnaround.trim();
+    const pricingBody = {
+      zoneId: pricing.zoneId || null, hasInsuranceProof: pricing.hasInsurance,
+      turnaroundHours: tr === "" ? null : Math.max(0, Math.min(720, Math.round(Number(tr)))),
+      ...(can("rentals", "edit") ? { totalOverride: overrideNum, totalOverrideReason: overrideNum === null ? null : pricing.overrideReason.trim() } : {}),
+    };
     const body = {
+      ...pricingBody,
       customerId: customer.id, trailerId, startAt: s, endAt: e,
       deliveryAddress, deliveryAt: deliveryAt ? fromLocalInput(deliveryAt) : null,
       pickupAddress: pickupAddress || deliveryAddress, pickupAt: pickupAt ? fromLocalInput(pickupAt) : null,
@@ -291,6 +325,11 @@ export default function RentalForm() {
           <Field label={t("rental.form.assignedTo")}><Input value={pickupAssignedTo} maxLength={200} onChange={(ev) => setPickupAssignedTo(ev.target.value)} /></Field>
         </section>
       </div>
+
+      <PricingFields
+        value={pricing} onChange={patchPricing} trailerId={trailerId} startIso={s} endIso={e}
+        globalTurnaround={bufferHours} canOverride={can("rentals", "edit")} locked={locked}
+      />
 
       <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
         <Field label={t("rental.form.status")} hint={editing ? t("rental.form.statusLocked") : undefined}>

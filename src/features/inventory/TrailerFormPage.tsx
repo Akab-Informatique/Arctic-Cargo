@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { TRAILER_STATUSES, type TrailerInput, type TrailerStatus } from "@/lib/types";
+import { DEPOTS, TRAILER_STATUSES, type Depot, type TrailerInput, type TrailerStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,11 +11,11 @@ import { Field, NONE, PageHeader, Panel, QueryBoundary, SimpleSelect, isInt, num
 
 interface FormState {
   unitNumber: string; modelId: string; vin: string; plate: string; year: string; reeferBrand: string; reeferModel: string;
-  reeferSerial: string; reeferEngineHours: string; status: TrailerStatus; homeLocation: string; notes: string;
+  reeferSerial: string; reeferEngineHours: string; status: TrailerStatus; homeLocation: string; depot: string; notes: string;
 }
 const EMPTY: FormState = {
   unitNumber: "", modelId: NONE, vin: "", plate: "", year: "", reeferBrand: "", reeferModel: "", reeferSerial: "",
-  reeferEngineHours: "", status: "available", homeLocation: "", notes: "",
+  reeferEngineHours: "", status: "available", homeLocation: "", depot: NONE, notes: "",
 };
 
 function TrailerForm({ id, initial }: { id?: string; initial: FormState }) {
@@ -45,7 +45,7 @@ function TrailerForm({ id, initial }: { id?: string; initial: FormState }) {
     save.mutate({
       unitNumber: f.unitNumber.trim(), modelId: f.modelId === NONE ? null : f.modelId, vin: f.vin.trim(), plate: f.plate.trim(),
       year: numOrNull(f.year), reeferBrand: f.reeferBrand.trim(), reeferModel: f.reeferModel.trim(), reeferSerial: f.reeferSerial.trim(),
-      reeferEngineHours: numOrNull(f.reeferEngineHours), status: f.status, homeLocation: f.homeLocation.trim(), notes: f.notes,
+      reeferEngineHours: numOrNull(f.reeferEngineHours), status: f.status, homeLocation: f.homeLocation.trim(), depot: f.depot === NONE ? null : (f.depot as Depot), notes: f.notes,
     });
   };
 
@@ -96,6 +96,12 @@ function TrailerForm({ id, initial }: { id?: string; initial: FormState }) {
           <Field label={t("inv.trailers.location")} htmlFor="loc">
             <Input id="loc" value={f.homeLocation} onChange={(e) => set("homeLocation", e.target.value)} maxLength={200} />
           </Field>
+          <Field label={t("inv.trailerDepot.label")} htmlFor="depot">
+            <SimpleSelect
+              id="depot" value={f.depot} onChange={(v) => set("depot", v)}
+              options={[{ value: NONE, label: t("inv.depots.none") }, ...DEPOTS.map((d) => ({ value: d, label: t(`inv.depots.${d}`) }))]}
+            />
+          </Field>
           <Field label={t("inv.trailers.notes")} htmlFor="notes" className="sm:col-span-2">
             <Textarea id="notes" rows={4} value={f.notes} onChange={(e) => set("notes", e.target.value)} />
           </Field>
@@ -120,7 +126,7 @@ function EditLoader({ id }: { id: string }) {
           initial={{
             unitNumber: d.unitNumber, modelId: d.modelId ?? NONE, vin: str(d.vin), plate: str(d.plate), year: numStr(d.year),
             reeferBrand: str(d.reeferBrand), reeferModel: str(d.reeferModel), reeferSerial: str(d.reeferSerial),
-            reeferEngineHours: numStr(d.reeferEngineHours), status: d.status, homeLocation: str(d.homeLocation), notes: str(d.notes),
+            reeferEngineHours: numStr(d.reeferEngineHours), status: d.status, homeLocation: str(d.homeLocation), depot: d.depot ?? NONE, notes: str(d.notes),
           }}
         />
       )}

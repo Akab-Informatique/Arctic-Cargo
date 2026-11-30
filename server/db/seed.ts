@@ -17,7 +17,14 @@ export async function seedRoles() {
 }
 
 export async function seedSettings() {
-  await db().insert(schema.settings).values({ key: "turnaround_hours", value: "24" }).onConflictDoNothing();
+  const defaults: Record<string, string> = {
+    turnaround_hours: "24",
+    price_weekly_min: "700", price_extra_day: "100", price_month: "1700", price_extra_month: "1500", price_cleaning: "60",
+    price_insurance_pct: "16", price_deposit_pct: "25", balance_hours_before_start: "48",
+    taxes_enabled: "true", tax_tps_pct: "5", tax_tvq_pct: "9.975",
+    notify_new_rental_emails: "",
+  };
+  for (const [key, value] of Object.entries(defaults)) await db().insert(schema.settings).values({ key, value }).onConflictDoNothing();
 }
 
 export async function seedAdmin() {

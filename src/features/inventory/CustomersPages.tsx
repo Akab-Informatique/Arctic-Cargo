@@ -15,6 +15,7 @@ import {
   ConfirmDialog, EmptyState, Field, PageHeader, Panel, Pill, QueryBoundary, TableWrap, str,
   tableCls, tdCls, thCls, trCls, useDisclosure, useMutate,
 } from "./shared";
+import { CustomerHistory, InsuranceBlock } from "./CustomerExtras";
 
 export function CustomersListPage() {
   const { t } = useTranslation();
@@ -189,6 +190,8 @@ export function CustomerDetailPage() {
           <PageHeader title={c.company} backTo="/customers" />
           <div className="space-y-5">
             <CustomerForm key={c.id} customer={c} />
+            <InsuranceBlock key={`ins-${c.id}-${c.insuranceFile?.id ?? ""}`} customer={c} />
+            {can("rentals", "view") && <CustomerHistory customerId={c.id} />}
             {can("rentals", "view") && <CustomerRentals customerId={c.id} />}
           </div>
         </>

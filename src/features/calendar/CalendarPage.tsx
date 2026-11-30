@@ -324,8 +324,10 @@ export default function CalendarPage() {
                           const top = 6 + lane * LANE_H;
                           const bs = barStyle(p, status);
                           const label = p.kind === "rental" ? (rental?.customerCompany ?? p.rental?.customerCompany ?? p.title ?? "") : (p.title || t(`cal.kind.${p.kind}`));
-                          const tailEnd = Math.min(days, dayPos(p.endAt, startKey) + bufferHours / 24);
-                          const showTail = p.kind === "rental" && bufferHours > 0 && dayPos(p.endAt, startKey) < days;
+                          const buf = p.rental?.turnaroundHours ?? rental?.turnaroundHours ?? bufferHours;
+                          const overdue = (p.rental?.paymentStatus ?? rental?.paymentStatus) === "overdue";
+                          const tailEnd = Math.min(days, dayPos(p.endAt, startKey) + buf / 24);
+                          const showTail = p.kind === "rental" && buf > 0 && dayPos(p.endAt, startKey) < days;
                           return (
                             <div key={p.id}>
                               {showTail ? (
@@ -347,6 +349,7 @@ export default function CalendarPage() {
                                 className={cn("absolute flex items-center overflow-hidden rounded border px-1.5 text-left text-xs font-medium shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer", bs.className)}
                                 style={{ left, width, top, height: LANE_H - 6, ...bs.style }}
                               >
+                                {overdue ? <span className="mr-1 size-2 shrink-0 rounded-full bg-destructive ring-1 ring-white" title={t("pay.overdueBadge")} aria-label={t("pay.overdueBadge")} /> : null}
                                 <span className="truncate">{label}</span>
                               </button>
                               {rental ? <Markers rental={rental} startKey={startKey} days={days} W={W} top={top} /> : null}

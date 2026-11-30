@@ -34,7 +34,8 @@ export function formatNumber(n: number | null | undefined, opts?: Intl.NumberFor
 }
 
 export function formatMoney(n: number | null | undefined): string {
-  return formatNumber(n, { style: "currency", currency: "CAD" });
+  if (n === null || n === undefined) return "";
+  return new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(n);
 }
 
 export function formatBytes(n: number): string {

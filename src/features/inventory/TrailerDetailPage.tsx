@@ -88,6 +88,7 @@ function Detail({ d }: { d: TrailerDetail }) {
               <Item label={t("inv.trailers.vin")}>{d.vin}</Item>
               <Item label={t("inv.trailers.status")}><StatusBadge status={d.status} /></Item>
               <Item label={t("inv.trailers.location")}>{d.homeLocation}</Item>
+              <Item label={t("inv.trailerDepot.label")}>{d.depot ? t(`inv.depots.${d.depot}`) : ""}</Item>
             </dl>
           </Panel>
           <Panel title={t("inv.trailers.reefer")}>

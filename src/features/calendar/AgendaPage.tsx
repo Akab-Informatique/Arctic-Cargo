@@ -146,6 +146,7 @@ export default function AgendaPage() {
                         </Badge>
                         <span className="font-semibold">{ev.trailerUnitNumber}</span>
                         <Link to={`/rentals/${ev.rentalId}`} className="text-primary underline print:no-underline">{ev.customerCompany}</Link>
+                        {ev.paymentStatus === "overdue" ? <Badge variant="destructive">{t("pay.overdueBadge")}</Badge> : null}
                         {done ? <Badge variant="outline" className="gap-1"><CheckCircle2 className="size-3 text-success" />{t("agenda.done")}</Badge> : null}
                       </div>
                       {ev.customerPhone ? (

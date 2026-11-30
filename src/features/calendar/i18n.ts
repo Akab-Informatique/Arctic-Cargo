@@ -1,4 +1,5 @@
 import { addTranslations } from "@/i18n";
+import "./i18n.pricing";
 
 addTranslations("fr", "translation", {
   cal: {

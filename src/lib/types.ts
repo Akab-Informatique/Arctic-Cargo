@@ -107,6 +107,13 @@ export interface FileRecord {
 }
 
 // ---------- fleet ----------
+export interface ModelPricing {
+  weeklyMin?: number;
+  extraDay?: number;
+  month?: number;
+  extraMonth?: number;
+  cleaning?: number;
+}
 export interface TrailerModelInput {
   name: string;
   description: string | null;
@@ -115,11 +122,15 @@ export interface TrailerModelInput {
   tempMinC: number | null;
   tempMaxC: number | null;
   capacityNotes: string | null;
+  pricing?: ModelPricing | null;
 }
 export interface TrailerModel extends TrailerModelInput {
   id: string;
   photos?: FileRecord[];
 }
+
+export type Depot = "saint-jerome" | "lanoraie";
+export const DEPOTS: Depot[] = ["saint-jerome", "lanoraie"];
 
 export type TrailerStatus = "available" | "rented" | "maintenance" | "out_of_service";
 export const TRAILER_STATUSES: TrailerStatus[] = ["available", "rented", "maintenance", "out_of_service"];
@@ -136,6 +147,7 @@ export interface TrailerInput {
   reeferEngineHours: number | null;
   status: TrailerStatus;
   homeLocation: string | null;
+  depot?: Depot | null;
   notes: string | null;
   archived?: boolean;
 }
@@ -238,6 +250,108 @@ export interface CustomerInput {
 }
 export interface Customer extends CustomerInput {
   id: string;
+  insuranceExpiresAt?: ISODate | null;
+  insuranceFile?: FileRecord | null;
+  insuranceValid?: boolean;
+}
+export interface CustomerHistoryRental {
+  id: string;
+  trailerId: string;
+  trailerUnitNumber: string;
+  startAt: ISODateTime;
+  endAt: ISODateTime;
+  status: RentalStatus;
+  total: number;
+  depositAmount: number;
+  depositDue: number;
+  amountPaid: number;
+  balanceDue: number;
+  balanceDueAt: ISODateTime | null;
+  paymentStatus: PaymentStatus;
+}
+export interface CustomerHistory {
+  rentals: CustomerHistoryRental[];
+  totals: { count: number; revenue: number; paid: number; outstanding: number; cancelled: number };
+}
+
+// ---------- delivery zones / pricing ----------
+export interface DeliveryZoneInput {
+  name: string;
+  depot: string;
+  fee: number;
+  travelMinutes: number;
+  active: boolean;
+}
+export interface DeliveryZone extends DeliveryZoneInput {
+  id: string;
+}
+export type QuoteLineKind = "base" | "extra_days" | "month" | "extra_months" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
+export interface QuoteLine {
+  kind: QuoteLineKind;
+  quantity: number;
+  unitAmount: number;
+  amount: number;
+  note?: string;
+}
+export interface Quote {
+  days: number;
+  lines: QuoteLine[];
+  rentalBase: number;
+  insuranceWaived: boolean;
+  subtotal: number;
+  tps: number;
+  tvq: number;
+  total: number;
+  deposit: number;
+  balance: number;
+  balanceDueAt: ISODateTime | null;
+  rules?: unknown;
+}
+export interface QuoteInput {
+  modelId?: string;
+  trailerId?: string;
+  startAt: ISODateTime;
+  endAt: ISODateTime;
+  zoneId: string | null;
+  hasInsuranceProof: boolean;
+}
+
+// ---------- payments ----------
+export type PaymentStatus = "unpaid" | "deposit_paid" | "paid" | "overdue";
+export type PaymentKind = "deposit" | "balance" | "refund" | "other";
+export type PaymentMethod = "cash" | "cheque" | "transfer" | "card" | "other";
+export const PAYMENT_KINDS: PaymentKind[] = ["deposit", "balance", "refund", "other"];
+export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "cheque", "transfer", "card", "other"];
+export interface Payment {
+  id: string;
+  kind: PaymentKind;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: ISODateTime;
+  reference: string | null;
+  notes: string | null;
+  recordedBy: string | null;
+}
+export interface PaymentInput {
+  kind: PaymentKind;
+  amount: number;
+  method: PaymentMethod;
+  paidAt?: ISODateTime;
+  reference: string;
+  notes: string;
+}
+export interface RentalFinance {
+  total: number;
+  depositAmount: number;
+  depositDue: number;
+  amountPaid: number;
+  balanceDue: number;
+  balanceDueAt: ISODateTime | null;
+  paymentStatus: PaymentStatus;
+}
+export interface RentalPayments {
+  payments: Payment[];
+  finance: RentalFinance;
 }
 
 // ---------- scheduling ----------
@@ -252,7 +366,7 @@ export interface Period {
   title: string | null;
   notes: string | null;
   rentalId: string | null;
-  rental?: { id: string; customerCompany: string; status: RentalStatus } | null;
+  rental?: { id: string; customerCompany: string; status: RentalStatus; turnaroundHours?: number | null; paymentStatus?: PaymentStatus } | null;
 }
 export interface PeriodInput {
   trailerId: string;
@@ -286,12 +400,19 @@ export interface RentalInput {
   pickupAssignedTo: string | null;
   priceNotes: string | null;
   notes: string | null;
+  zoneId?: string | null;
+  hasInsuranceProof?: boolean;
+  totalOverride?: number | null;
+  totalOverrideReason?: string | null;
+  turnaroundHours?: number | null;
   force?: boolean;
 }
-export interface Rental extends Omit<RentalInput, "force"> {
+export interface Rental extends Omit<RentalInput, "force">, Partial<RentalFinance> {
   id: string;
   customerCompany?: string;
   trailerUnitNumber?: string;
+  insuranceFileId?: string | null;
+  pricing?: Quote | null;
 }
 export interface RentalFilters {
   status?: RentalStatus;
@@ -333,6 +454,7 @@ export interface AgendaEvent {
   trailerUnitNumber: string;
   address: string | null;
   assignedTo: string | null;
+  paymentStatus?: PaymentStatus;
 }
 
 export interface Dashboard {

@@ -28,6 +28,9 @@ export const customers = pgTable("customers", {
   email: text("email").notNull().default(""),
   address: text("address").notNull().default(""),
   notes: text("notes").notNull().default(""),
+  /** Proof of insurance (file owned by this customer) and its expiry (YYYY-MM-DD, null = no expiry). */
+  insuranceFileId: uuid("insurance_file_id"),
+  insuranceExpiresAt: text("insurance_expires_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -100,6 +103,8 @@ export const trailerModels = pgTable("trailer_models", {
   tempMinC: doublePrecision("temp_min_c"),
   tempMaxC: doublePrecision("temp_max_c"),
   capacityNotes: text("capacity_notes").notNull().default(""),
+  /** Optional per-model pricing overrides (partial PricingRules in dollars); missing keys use the global settings. */
+  pricing: jsonb("pricing").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -117,6 +122,8 @@ export const trailers = pgTable("trailers", {
   reeferEngineHours: integer("reefer_engine_hours"),
   status: text("status", { enum: ["available", "rented", "maintenance", "out_of_service"] }).notNull().default("available"),
   homeLocation: text("home_location").notNull().default(""),
+  /** Depot the trailer leaves from (null = not set; homeLocation stays as free text). */
+  depot: text("depot", { enum: ["saint-jerome", "lanoraie"] }),
   notes: text("notes").notNull().default(""),
   archived: boolean("archived").notNull().default(false),
   createdAt: createdAt(),
@@ -126,7 +133,7 @@ export const trailers = pgTable("trailers", {
 /** Generic uploaded files (photos and documents). Bytes live in DATA_DIR/uploads/<storagePath>. */
 export const files = pgTable("files", {
   id: id(),
-  ownerType: text("owner_type", { enum: ["trailer", "model", "document"] }).notNull(),
+  ownerType: text("owner_type", { enum: ["trailer", "model", "document", "customer", "rental"] }).notNull(),
   ownerId: uuid("owner_id").notNull(),
   originalName: text("original_name").notNull(),
   mime: text("mime").notNull(),
@@ -171,6 +178,18 @@ export const maintenanceDue = pgTable("maintenance_due", {
   createdAt: createdAt(),
 });
 
+// ── Pricing, payments, notifications ─────────────────────────────────────────
+export const deliveryZones = pgTable("delivery_zones", {
+  id: id(),
+  name: text("name").notNull(),
+  depot: text("depot").notNull().default(""), // "Saint-Jérôme", "Lanoraie" or free text
+  fee: numeric("fee", { precision: 12, scale: 2 }).notNull().default("0"),
+  travelMinutes: integer("travel_minutes").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
 // ── Rentals & availability ───────────────────────────────────────────────────
 export const rentals = pgTable("rentals", {
   id: id(),
@@ -187,6 +206,15 @@ export const rentals = pgTable("rentals", {
   pickupAssignedTo: text("pickup_assigned_to").notNull().default(""),
   priceNotes: text("price_notes").notNull().default(""),
   notes: text("notes").notNull().default(""),
+  zoneId: uuid("zone_id").references(() => deliveryZones.id),
+  hasInsuranceProof: boolean("has_insurance_proof").notNull().default(false),
+  insuranceFileId: uuid("insurance_file_id"),
+  /** Computed price breakdown (see server/lib/pricing.ts), frozen when the pricing inputs last changed. */
+  pricing: jsonb("pricing").$type<Record<string, unknown> | null>(),
+  totalOverride: numeric("total_override", { precision: 12, scale: 2 }),
+  totalOverrideReason: text("total_override_reason").notNull().default(""),
+  /** Hours of cleaning/transit buffer after this rental; null = global setting. */
+  turnaroundHours: integer("turnaround_hours"),
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -206,3 +234,27 @@ export const trailerPeriods = pgTable("trailer_periods", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [index("periods_trailer_idx").on(t.trailerId, t.startAt)]);
+
+export const rentalPayments = pgTable("rental_payments", {
+  id: id(),
+  rentalId: uuid("rental_id").notNull().references(() => rentals.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["deposit", "balance", "refund", "other"] }).notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  method: text("method", { enum: ["cash", "cheque", "transfer", "card", "other"] }).notNull().default("other"),
+  paidAt: ts("paid_at").notNull().defaultNow(),
+  reference: text("reference").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  recordedBy: uuid("recorded_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("rental_payments_rental_idx").on(t.rentalId)]);
+
+export const emailLog = pgTable("email_log", {
+  id: id(),
+  at: createdAt(),
+  to: text("to").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  status: text("status", { enum: ["sent", "logged", "failed"] }).notNull(),
+  error: text("error").notNull().default(""),
+  context: text("context").notNull().default(""), // e.g. "new_rental:<id>"
+});

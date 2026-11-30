@@ -14,20 +14,29 @@ export async function turnaroundHours(q: Q = db()): Promise<number> {
 
 export type Conflict = { id: string; kind: string; startAt: Date; endAt: Date; title: string; rentalId: string | null };
 
+const MAX_BUFFER_MS = 720 * 3600_000;
+
+/**
+ * Turnaround (ms) required after a rental: its own override, else the global setting.
+ */
+export const bufferMs = (own: number | null | undefined, globalHours: number) => (own ?? globalHours) * 3600_000;
+
 /**
  * Periods of the trailer that collide with [startAt, endAt).
- * The turnaround buffer is applied on both sides of an existing rental period only when the new period is
- * itself a rental; maintenance and block periods never use a buffer.
+ * Between two rentals the gap must be at least the turnaround of the EARLIER one (its per-rental override,
+ * else the global setting; `turnaroundHours` is the override of the rental being checked).
+ * Maintenance and block periods never use a buffer.
  */
 export async function findConflicts(
   q: Q,
-  p: { trailerId: string; startAt: Date; endAt: Date; kind: "rental" | "maintenance" | "block"; excludePeriodId?: string; excludeRentalId?: string },
+  p: { trailerId: string; startAt: Date; endAt: Date; kind: "rental" | "maintenance" | "block"; excludePeriodId?: string; excludeRentalId?: string; turnaroundHours?: number | null },
 ): Promise<Conflict[]> {
-  const buf = (await turnaroundHours(q)) * 3600_000;
+  const globalHours = await turnaroundHours(q);
+  const ownBuf = bufferMs(p.turnaroundHours, globalHours);
   const t = schema.trailerPeriods;
-  const widen = p.kind === "rental" ? buf : 0;
+  const widen = p.kind === "rental" ? MAX_BUFFER_MS : 0;
   const rows = await q
-    .select({ period: t, rentalStatus: schema.rentals.status })
+    .select({ period: t, rentalStatus: schema.rentals.status, rentalTurn: schema.rentals.turnaroundHours })
     .from(t)
     .leftJoin(schema.rentals, eq(schema.rentals.id, t.rentalId))
     .where(and(
@@ -38,11 +47,17 @@ export async function findConflicts(
       p.excludePeriodId ? ne(t.id, p.excludePeriodId) : undefined,
       p.excludeRentalId ? sql`${t.rentalId} is distinct from ${p.excludeRentalId}` : undefined,
     ));
+  const ps = p.startAt.getTime(), pe = p.endAt.getTime();
   return rows
     .filter((r) => r.rentalStatus !== "cancelled")
     .filter((r) => {
-      const b = r.period.kind === "rental" ? widen : 0;
-      return r.period.startAt.getTime() - b < p.endAt.getTime() && r.period.endAt.getTime() + b > p.startAt.getTime();
+      const s = r.period.startAt.getTime(), e = r.period.endAt.getTime();
+      if (p.kind !== "rental" || r.period.kind !== "rental") return s < pe && e > ps;
+      // existing rental first -> its turnaround; new rental first -> its own turnaround
+      const gap = e <= ps ? bufferMs(r.rentalTurn, globalHours) : pe <= s ? ownBuf : 0;
+      if (e <= ps) return ps - e < gap;
+      if (pe <= s) return s - pe < gap;
+      return true;
     })
     .map(({ period: x }) => ({ id: x.id, kind: x.kind, startAt: x.startAt, endAt: x.endAt, title: x.title, rentalId: x.rentalId }))
     .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());

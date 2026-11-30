@@ -11,6 +11,7 @@ import { auditRoutes, permissionsRoutes, rolesRoutes, settingsRoutes, usersRoute
 import {
   customersRoutes, documentsRoutes, filesRoutes, maintenanceDueRoutes, maintenanceRecordsRoutes, modelsRoutes, trailersRoutes,
 } from "./routes/fleet.ts";
+import { deliveryZonesRoutes, pricingRoutes } from "./routes/finance.ts";
 import { agendaRoutes, availabilityRoutes, publicSettingsRoutes, dashboardRoutes, periodsRoutes, rentalsRoutes } from "./routes/schedule.ts";
 
 const MIME: Record<string, string> = {
@@ -43,6 +44,8 @@ export function createApp() {
   api.route("/rentals", rentalsRoutes);
   api.route("/availability", availabilityRoutes);
   api.route("/agenda", agendaRoutes);
+  api.route("/pricing", pricingRoutes);
+  api.route("/delivery-zones", deliveryZonesRoutes);
   api.route("/dashboard", dashboardRoutes);
   api.notFound((c) => c.json({ error: "Introuvable", code: "not_found" }, 404));
   app.route("/api", api);

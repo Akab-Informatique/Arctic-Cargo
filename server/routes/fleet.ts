@@ -4,6 +4,8 @@ import { z } from "zod";
 import { db, schema } from "../db/index.ts";
 import { audit, requireAuth, requireModule, requirePermission, type Env } from "../lib/auth.ts";
 import { HttpError, bad, dateStr, notFound, param, readJson, readQuery, uuidSchema, addDays, today } from "../lib/http.ts";
+import { financeFor, customerProofValid } from "../lib/finance.ts";
+import { MODEL_OVERRIDABLE } from "../lib/pricing.ts";
 import { fileMeta, readFileBytes, removeFileRow, saveUpload } from "../lib/files.ts";
 
 const dbq = () => db();
@@ -44,6 +46,9 @@ const modelBody = z.object({
   description: z.string().max(2000).default(""),
   lengthFt: nullableNum, widthFt: nullableNum, tempMinC: nullableNum, tempMaxC: nullableNum,
   capacityNotes: z.string().max(2000).default(""),
+  /** Per-model pricing overrides in dollars; omit a key (or send null) to use the global setting. */
+  pricing: z.object(Object.fromEntries(MODEL_OVERRIDABLE.map((k) => [k, z.number().min(0).max(1_000_000).nullish()]))).partial().optional()
+    .transform((p) => Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => typeof v === "number")) as Record<string, number>),
 });
 
 modelsRoutes.get("/", requirePermission("models", "view"), async (c) => {
@@ -115,6 +120,7 @@ const trailerBody = z.object({
   reeferEngineHours: z.number().int().min(0).nullable().optional(),
   status: z.enum(["available", "rented", "maintenance", "out_of_service"]).default("available"),
   homeLocation: z.string().max(200).default(""),
+  depot: z.enum(["saint-jerome", "lanoraie"]).nullable().optional(),
   notes: z.string().max(5000).default(""),
 });
 
@@ -325,7 +331,7 @@ filesRoutes.get("/:id", requireAuth, async (c) => {
   const id = param(c);
   const [row] = await dbq().select().from(f).where(eq(f.id, id));
   if (!row) throw notFound();
-  const mod = row.ownerType === "trailer" ? "trailers" : row.ownerType === "model" ? "models" : "documents";
+  const mod = row.ownerType === "trailer" ? "trailers" : row.ownerType === "model" ? "models" : row.ownerType === "customer" ? "customers" : row.ownerType === "rental" ? "rentals" : "documents";
   if (!c.get("auth").permissions.includes(`${mod}.view`)) throw new HttpError(403, "Permission refusée", "forbidden", { permission: `${mod}.view` });
   const bytes = await readFileBytes(row.storagePath).catch(() => null);
   if (!bytes) throw notFound();
@@ -503,27 +509,83 @@ const customerBody = z.object({
   email: z.string().max(320).default(""),
   address: z.string().max(500).default(""),
   notes: z.string().max(5000).default(""),
+  insuranceExpiresAt: dateStr.nullable().optional(),
 });
+
+async function customerShape(row: typeof C.$inferSelect) {
+  const [file] = row.insuranceFileId ? await dbq().select().from(f).where(eq(f.id, row.insuranceFileId)) : [];
+  const farFuture = new Date("9999-12-31T00:00:00Z");
+  return {
+    ...row, insuranceFile: file ? fileMeta(file) : null,
+    insuranceValid: customerProofValid(row, new Date()), insuranceValidForever: customerProofValid(row, farFuture),
+  };
+}
 
 customersRoutes.get("/", async (c) => {
   const { search } = readQuery(c, z.object({ search: z.string().max(100).optional() }));
   const s = search?.trim();
   return c.json(await dbq().select().from(C)
     .where(s ? or(ilike(C.company, `%${s}%`), ilike(C.contactName, `%${s}%`), ilike(C.email, `%${s}%`), ilike(C.phone, `%${s}%`)) : undefined)
-    .orderBy(C.company));
+    .orderBy(C.company).then((rows) => Promise.all(rows.map(customerShape))));
 });
 
 customersRoutes.get("/:id", async (c) => {
   const [row] = await dbq().select().from(C).where(eq(C.id, param(c)));
   if (!row) throw notFound();
-  return c.json(row);
+  return c.json(await customerShape(row));
+});
+
+customersRoutes.get("/:id/history", async (c) => {
+  const id = param(c);
+  const [cust] = await dbq().select({ id: C.id }).from(C).where(eq(C.id, id));
+  if (!cust) throw notFound();
+  const R = schema.rentals;
+  const rows = await dbq().select({ r: R, unit: schema.trailers.unitNumber }).from(R)
+    .innerJoin(schema.trailers, eq(schema.trailers.id, R.trailerId)).where(eq(R.customerId, id)).orderBy(desc(R.startAt));
+  const fin = await financeFor(rows.map((x) => x.r));
+  const rentals = rows.map(({ r, unit }) => ({
+    id: r.id, trailerId: r.trailerId, trailerUnitNumber: unit, startAt: r.startAt, endAt: r.endAt, status: r.status,
+    ...fin.get(r.id)!,
+  }));
+  const live = rentals.filter((r) => r.status !== "cancelled");
+  const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b * 100, 0)) / 100;
+  return c.json({
+    rentals,
+    totals: {
+      count: live.length, revenue: sum(live.map((r) => r.total)), paid: sum(live.map((r) => r.amountPaid)),
+      outstanding: sum(live.map((r) => r.balanceDue)), cancelled: rentals.length - live.length,
+    },
+  });
+});
+
+customersRoutes.post("/:id/insurance", async (c) => {
+  const id = param(c);
+  const [cur] = await dbq().select().from(C).where(eq(C.id, id));
+  if (!cur) throw notFound();
+  const body = await c.req.parseBody();
+  const exp = typeof body["expiresAt"] === "string" && body["expiresAt"] ? dateStr.parse(body["expiresAt"]) : null;
+  const file = await saveUpload(body["file"], "image_or_pdf", { type: "customer", id }, c.get("auth").user.id);
+  const [row] = await dbq().update(C).set({ insuranceFileId: file.id, insuranceExpiresAt: exp, updatedAt: new Date() }).where(eq(C.id, id)).returning();
+  await removeFileRow(cur.insuranceFileId);
+  await audit(c, "insurance_add", "customer", id, { fileId: file.id, expiresAt: exp });
+  return c.json(await customerShape(row), 201);
+});
+
+customersRoutes.delete("/:id/insurance", async (c) => {
+  const id = param(c);
+  const [cur] = await dbq().select().from(C).where(eq(C.id, id));
+  if (!cur) throw notFound();
+  const [row] = await dbq().update(C).set({ insuranceFileId: null, insuranceExpiresAt: null, updatedAt: new Date() }).where(eq(C.id, id)).returning();
+  await removeFileRow(cur.insuranceFileId);
+  await audit(c, "insurance_remove", "customer", id, {});
+  return c.json(await customerShape(row));
 });
 
 customersRoutes.post("/", async (c) => {
   const b = await readJson(c, customerBody);
   const [row] = await dbq().insert(C).values(b).returning();
   await audit(c, "create", "customer", row.id, { company: row.company });
-  return c.json(row, 201);
+  return c.json(await customerShape(row), 201);
 });
 
 customersRoutes.patch("/:id", async (c) => {
@@ -533,7 +595,7 @@ customersRoutes.patch("/:id", async (c) => {
   if (!row) throw notFound();
   if (b.company) await dbq().update(schema.trailerPeriods).set({ title: b.company }).where(inArray(schema.trailerPeriods.rentalId, dbq().select({ id: schema.rentals.id }).from(schema.rentals).where(eq(schema.rentals.customerId, id))));
   await audit(c, "update", "customer", id, { fields: Object.keys(b) });
-  return c.json(row);
+  return c.json(await customerShape(row));
 });
 
 customersRoutes.delete("/:id", async (c) => {

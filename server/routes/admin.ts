@@ -3,6 +3,7 @@ import { and, desc, eq, gte, lte, sql, count } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/index.ts";
 import { audit, requireModule, requirePermission, revokeSessions, type Env } from "../lib/auth.ts";
+import { parseRecipients } from "../lib/mailer.ts";
 import { hashPassword, temporaryPassword } from "../lib/crypto.ts";
 import { HttpError, bad, isoDate, notFound, param, readJson, readQuery, uuidSchema } from "../lib/http.ts";
 import {
@@ -239,6 +240,14 @@ settingsRoutes.put("/", async (c) => {
   if ("turnaround_hours" in body) {
     const n = Number(body.turnaround_hours);
     if (!/^\d+$/.test(body.turnaround_hours) || n < 0 || n > 720) throw bad("turnaround_hours doit être un entier entre 0 et 720");
+  }
+  const NUM_KEYS = ["price_weekly_min", "price_extra_day", "price_month", "price_extra_month", "price_cleaning", "price_insurance_pct", "price_deposit_pct", "tax_tps_pct", "tax_tvq_pct", "balance_hours_before_start"];
+  for (const k of NUM_KEYS) {
+    if (k in body && !(/^\d+(\.\d+)?$/.test(body[k]) && Number(body[k]) <= 1_000_000)) throw bad(`${k} doit être un nombre positif`);
+  }
+  if ("taxes_enabled" in body && !["true", "false"].includes(body.taxes_enabled)) throw bad("taxes_enabled doit être true ou false");
+  if ("notify_new_rental_emails" in body && body.notify_new_rental_emails.trim() && parseRecipients(body.notify_new_rental_emails).length !== body.notify_new_rental_emails.split(/[,;\s]+/).filter(Boolean).length) {
+    throw bad("notify_new_rental_emails contient une adresse invalide");
   }
   for (const [key, value] of Object.entries(body)) {
     await db().insert(schema.settings).values({ key, value }).onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedAt: new Date() } });

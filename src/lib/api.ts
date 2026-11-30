@@ -1,5 +1,5 @@
 import type {
-  AgendaEvent, AuditFilters, AuditPage, AvailabilityQuery, AvailableTrailer, CompleteDueInput, Conflict, Customer,
+  AgendaEvent, AuditFilters, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, CompleteDueInput, Conflict, Customer,
   CustomerInput, Dashboard, DocumentFilters, DocumentPatch, DocumentUploadInput, FileRecord, MaintenanceDue,
   MaintenanceDueFilters, MaintenanceDueInput, MaintenanceRecord, MaintenanceRecordInput, Me, PermissionsCatalog, Period,
   PeriodInput, PeriodPatch, PeriodRange, PermissionOverride, Rental, RentalFilters, RentalInput, RentalStatus, Role,
@@ -191,6 +191,23 @@ export const api = {
     create: (i: CustomerInput) => post<Customer>("/customers", i),
     update: (id: string, i: Partial<CustomerInput>) => patch<Customer>(`/customers/${id}`, i),
     remove: (id: string) => del(`/customers/${id}`),
+    history: (id: string) => get<CustomerHistory>(`/customers/${id}/history`),
+    uploadInsurance: (id: string, file: File, expiresAt?: string | null) => {
+      const f = photoForm(file);
+      if (expiresAt) f.append("expiresAt", expiresAt);
+      return upload<Customer>(`/customers/${id}/insurance`, f);
+    },
+    removeInsurance: (id: string) => del<Customer>(`/customers/${id}/insurance`),
+  },
+
+  deliveryZones: {
+    list: (active?: boolean) => get<DeliveryZone[]>("/delivery-zones", { active }),
+    create: (i: DeliveryZoneInput) => post<DeliveryZone>("/delivery-zones", i),
+    update: (id: string, i: Partial<DeliveryZoneInput>) => patch<DeliveryZone>(`/delivery-zones/${id}`, i),
+    remove: (id: string) => del(`/delivery-zones/${id}`),
+  },
+  pricing: {
+    quote: (b: QuoteInput) => post<Quote>("/pricing/quote", b),
   },
 
   periods: {
@@ -206,6 +223,11 @@ export const api = {
     update: (id: string, i: Partial<RentalInput>) => patch<Rental>(`/rentals/${id}`, i),
     remove: (id: string) => del(`/rentals/${id}`),
     setStatus: (id: string, status: RentalStatus, force?: boolean) => post<Rental>(`/rentals/${id}/status`, { status, force }),
+    payments: (id: string) => get<RentalPayments>(`/rentals/${id}/payments`),
+    addPayment: (id: string, i: PaymentInput) => post<RentalPayments>(`/rentals/${id}/payments`, i),
+    removePayment: (id: string, paymentId: string) => del<RentalPayments>(`/rentals/${id}/payments/${paymentId}`),
+    uploadInsuranceProof: (id: string, file: File) => upload<Rental>(`/rentals/${id}/insurance-proof`, photoForm(file)),
+    removeInsuranceProof: (id: string) => del<Rental>(`/rentals/${id}/insurance-proof`),
   },
   availability: (q: AvailabilityQuery) => get<AvailableTrailer[]>("/availability", q as unknown as Query),
   agenda: (start: string, end: string) => get<AgendaEvent[]>("/agenda", { start, end }),

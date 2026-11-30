@@ -212,5 +212,7 @@ const en: typeof fr = {
   },
 };
 
+import "./i18n.pricing";
+
 addTranslations("fr", "translation", { inv: fr });
 addTranslations("en", "translation", { inv: en });

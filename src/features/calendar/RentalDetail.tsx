@@ -7,11 +7,14 @@ import { ArrowLeft, Check, MapPin, PackageCheck, Pencil, Trash2, Truck, User } f
 import { api, ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useCan } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import type { RentalStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { PaymentStatusBadge, PriceBreakdown } from "./PriceBreakdown";
+import { RentalPaymentsSection } from "./RentalPayments";
+import { RentalInsuranceProof } from "./RentalInsuranceProof";
 import { ConfirmDialog, ErrorBox, RentalStatusBadge, useConflictGuard } from "./shared";
 import { NEXT_STATUSES, mapsUrl, useInvalidateSchedule } from "./lib";
 import "./i18n";
@@ -95,6 +98,7 @@ export default function RentalDetail() {
         <Button variant="ghost" size="icon-sm" asChild aria-label={t("rental.detail.back")}><Link to="/calendar"><ArrowLeft /></Link></Button>
         <h1 className="text-2xl">{t("pages.rentalsDetail")} · {r.trailerUnitNumber}</h1>
         <RentalStatusBadge status={r.status} />
+        {r.paymentStatus ? <PaymentStatusBadge status={r.paymentStatus} /> : null}
         <div className="ml-auto flex flex-wrap gap-2">
           {canEdit ? <Button asChild variant="outline" size="sm"><Link to={`/rentals/${id}/edit`}><Pencil />{t("common.edit")}</Link></Button> : null}
           {can("rentals", "delete") ? <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)}><Trash2 />{t("common.delete")}</Button> : null}
@@ -156,6 +160,12 @@ export default function RentalDetail() {
         <Card title={t("rental.detail.delivery")}><Info icon={<Truck className="size-4 text-success" />} at={r.deliveryAt} address={r.deliveryAddress} assignee={r.deliveryAssignedTo} /></Card>
         <Card title={t("rental.detail.pickup")}><Info icon={<PackageCheck className="size-4 text-warning" />} at={r.pickupAt} address={r.pickupAddress} assignee={r.pickupAssignedTo} /></Card>
       </div>
+
+      <Card title={t("price.title")}>
+        {r.pricing ? <PriceBreakdown quote={r.pricing} override={r.totalOverride} overrideReason={r.totalOverrideReason} /> : <p className="text-sm text-muted-foreground">{r.total !== undefined ? `${t("price.total")} : ${formatMoney(r.total)}` : "-"}</p>}
+      </Card>
+      <RentalPaymentsSection rental={r} />
+      <RentalInsuranceProof rental={r} />
 
       {r.priceNotes ? <Card title={t("rental.detail.priceNotes")}><p className="whitespace-pre-wrap text-sm">{r.priceNotes}</p></Card> : null}
       {r.notes ? <Card title={t("rental.detail.notes")}><p className="whitespace-pre-wrap text-sm">{r.notes}</p></Card> : null}
