@@ -43,7 +43,6 @@ export interface UserRow {
   mustChangePassword?: boolean;
   lastLoginAt?: ISODateTime | null;
   overrides?: PermissionOverride[];
-  [k: string]: unknown;
 }
 export interface UserInput {
   email: string;
@@ -56,7 +55,8 @@ export interface Role {
   description: string;
   permissions: string[];
   requireTotp: boolean;
-  [k: string]: unknown;
+  system?: boolean;
+  userCount?: number;
 }
 export interface RoleInput {
   name: string;

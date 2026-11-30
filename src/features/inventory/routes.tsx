@@ -1,25 +1,48 @@
+import { lazy, Suspense, type ReactNode } from "react";
 import type { RouteObject } from "react-router-dom";
-import { PagePlaceholder } from "@/components/PagePlaceholder";
+import { RequirePermission } from "@/components/RequirePermission";
+import { LoadingState } from "./shared";
+import "./i18n";
 
-// Placeholders: the inventory agent replaces these elements (use lazy imports, <Can>/useCan/RequirePermission).
-const page = (titleKey: string) => <PagePlaceholder titleKey={titleKey} />;
+const Dashboard = lazy(() => import("./DashboardPage"));
+const Trailers = lazy(() => import("./TrailersPage"));
+const TrailerForm = lazy(() => import("./TrailerFormPage"));
+const TrailerDetail = lazy(() => import("./TrailerDetailPage"));
+const Models = lazy(() => import("./ModelsPages").then((m) => ({ default: m.ModelsListPage })));
+const ModelNew = lazy(() => import("./ModelsPages").then((m) => ({ default: m.ModelNewPage })));
+const ModelDetail = lazy(() => import("./ModelsPages").then((m) => ({ default: m.ModelDetailPage })));
+const Maintenance = lazy(() => import("./MaintenancePage"));
+const Customers = lazy(() => import("./CustomersPages").then((m) => ({ default: m.CustomersListPage })));
+const CustomerNew = lazy(() => import("./CustomersPages").then((m) => ({ default: m.CustomerNewPage })));
+const CustomerDetail = lazy(() => import("./CustomersPages").then((m) => ({ default: m.CustomerDetailPage })));
+const Users = lazy(() => import("./UsersPage"));
+const Settings = lazy(() => import("./SettingsPage"));
+const Audit = lazy(() => import("./AuditPage"));
+
+type Guard = Omit<Parameters<typeof RequirePermission>[0], "children">;
+
+const guarded = (guard: Guard, node: ReactNode) => (
+  <RequirePermission {...guard}>
+    <Suspense fallback={<LoadingState />}>{node}</Suspense>
+  </RequirePermission>
+);
 
 const routes: RouteObject[] = [
-  { path: "/", element: page("pages.dashboard") },
-  { path: "/inventory", element: page("pages.inventory") },
-  { path: "/inventory/new", element: page("pages.inventoryNew") },
-  { path: "/inventory/:id", element: page("pages.inventoryDetail") },
-  { path: "/inventory/:id/edit", element: page("pages.inventoryEdit") },
-  { path: "/models", element: page("pages.models") },
-  { path: "/models/new", element: page("pages.modelsNew") },
-  { path: "/models/:id", element: page("pages.modelsDetail") },
-  { path: "/maintenance", element: page("pages.maintenance") },
-  { path: "/customers", element: page("pages.customers") },
-  { path: "/customers/new", element: page("pages.customersNew") },
-  { path: "/customers/:id", element: page("pages.customersDetail") },
-  { path: "/admin/users", element: page("pages.adminUsers") },
-  { path: "/admin/settings", element: page("pages.adminSettings") },
-  { path: "/admin/audit", element: page("pages.adminAudit") },
+  { path: "/", element: guarded({ module: "dashboard" }, <Dashboard />) },
+  { path: "/inventory", element: guarded({ module: "trailers" }, <Trailers />) },
+  { path: "/inventory/new", element: guarded({ module: "trailers", action: "edit" }, <TrailerForm />) },
+  { path: "/inventory/:id", element: guarded({ module: "trailers" }, <TrailerDetail />) },
+  { path: "/inventory/:id/edit", element: guarded({ module: "trailers", action: "edit" }, <TrailerForm />) },
+  { path: "/models", element: guarded({ module: "models" }, <Models />) },
+  { path: "/models/new", element: guarded({ module: "models", action: "edit" }, <ModelNew />) },
+  { path: "/models/:id", element: guarded({ module: "models" }, <ModelDetail />) },
+  { path: "/maintenance", element: guarded({ module: "maintenance" }, <Maintenance />) },
+  { path: "/customers", element: guarded({ module: "customers" }, <Customers />) },
+  { path: "/customers/new", element: guarded({ module: "customers", action: "edit" }, <CustomerNew />) },
+  { path: "/customers/:id", element: guarded({ module: "customers" }, <CustomerDetail />) },
+  { path: "/admin/users", element: guarded({ module: "users" }, <Users />) },
+  { path: "/admin/settings", element: guarded({ module: "settings" }, <Settings />) },
+  { path: "/admin/audit", element: guarded({ flag: "audit.view" }, <Audit />) },
 ];
 
 export default routes;
