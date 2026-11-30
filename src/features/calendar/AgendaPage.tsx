@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useCan } from "@/lib/auth";
 import { formatDateTime, formatTime, toDateKey } from "@/lib/format";
-import type { AgendaEvent, Customer } from "@/lib/types";
+import type { AgendaEvent } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -57,9 +57,6 @@ export default function AgendaPage() {
   const start = dayStartIso(startKey);
   const end = dayStartIso(addDaysKey(endKey, 1));
   const agenda = useQuery({ queryKey: ["agenda", start, end], queryFn: () => api.agenda(start, end) });
-  const canCustomers = can("customers", "view");
-  const customers = useQuery({ queryKey: ["customers", "agenda"], queryFn: () => api.customers.list(), enabled: canCustomers, staleTime: 60_000 });
-  const custMap = useMemo(() => new Map<string, Customer>((customers.data ?? []).map((c) => [c.id, c])), [customers.data]);
 
   const days = useMemo(() => {
     const m = new Map<string, AgendaEvent[]>();
@@ -135,7 +132,6 @@ export default function AgendaPage() {
             </h2>
             <ul className="flex flex-col gap-2">
               {events.map((ev) => {
-                const cust = custMap.get(ev.customerId);
                 const isDelivery = ev.type === "delivery";
                 const done = isDelivery ? ["delivered", "picked_up", "closed"].includes(ev.rentalStatus) : ["picked_up", "closed"].includes(ev.rentalStatus);
                 const canAct = canEdit && !done && (isDelivery ? ev.rentalStatus === "confirmed" : ev.rentalStatus === "delivered");
@@ -152,8 +148,8 @@ export default function AgendaPage() {
                         <Link to={`/rentals/${ev.rentalId}`} className="text-primary underline print:no-underline">{ev.customerCompany}</Link>
                         {done ? <Badge variant="outline" className="gap-1"><CheckCircle2 className="size-3 text-success" />{t("agenda.done")}</Badge> : null}
                       </div>
-                      {cust?.phone ? (
-                        <a href={`tel:${cust.phone}`} className="inline-flex w-fit items-center gap-1.5"><Phone className="size-3.5" />{cust.phone}{cust.contactName ? ` · ${cust.contactName}` : ""}</a>
+                      {ev.customerPhone ? (
+                        <a href={`tel:${ev.customerPhone}`} className="inline-flex w-fit items-center gap-1.5"><Phone className="size-3.5" />{ev.customerPhone}{ev.customerContactName ? ` · ${ev.customerContactName}` : ""}</a>
                       ) : null}
                       <div className="inline-flex items-start gap-1.5">
                         <MapPin className="mt-0.5 size-3.5 shrink-0" />

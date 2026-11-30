@@ -162,6 +162,9 @@ describe("permissions", () => {
     expect(denied.body.code).toBe("forbidden");
     expect((await ro.get("/users")).status).toBe(403);
     expect((await ro.get("/settings")).status).toBe(403);
+    const pub = await ro.get("/public-settings");
+    expect(pub.status).toBe(200);
+    expect(typeof pub.body.turnaroundHours).toBe("number");
     expect((await ro.get("/audit")).status).toBe(403);
 
     const disp = await t.loggedIn("disp@test.local");
@@ -302,7 +305,7 @@ describe("scheduling", () => {
   beforeAll(async () => {
     trailerA = (await admin.post("/trailers", { unitNumber: "SCH-A" })).body.id;
     trailerB = (await admin.post("/trailers", { unitNumber: "SCH-B" })).body.id;
-    customerId = (await admin.post("/customers", { company: "Acme Cold" })).body.id;
+    customerId = (await admin.post("/customers", { company: "Acme Cold", contactName: "Jean", phone: "514-555-0100" })).body.id;
   });
 
   const mk = (trailerId: string, s: string, e: string, extra: object = {}) =>
@@ -446,6 +449,8 @@ describe("scheduling", () => {
     const ag = await admin.get(`/agenda?start=${new Date(Date.now() - 86400_000).toISOString()}&end=${new Date(Date.now() + 5 * 86400_000).toISOString()}`);
     expect(ag.body).toHaveLength(1);
     expect(ag.body[0]).toMatchObject({ type: "delivery", rentalId: r.body.id, trailerUnitNumber: "AG-1", address: "1 rue Test", assignedTo: "Paul" });
+    expect(ag.body[0].customerPhone).toBe("514-555-0100");
+    expect(ag.body[0].customerContactName).toBe("Jean");
     const dash = await admin.get("/dashboard");
     expect(dash.status).toBe(200);
     expect(dash.body.trailersByStatus.available).toBeGreaterThan(0);

@@ -49,19 +49,11 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   );
 }
 
-/** Turnaround buffer (hours). Settings may be unreadable for some roles: fall back to the server default (24). */
+/** Turnaround buffer (hours). Read from the public settings endpoint (any authenticated user); 24 until loaded. */
 export function useTurnaroundHours(): number {
   const { data } = useQuery({
     queryKey: ["settings", "turnaround"],
-    queryFn: async () => {
-      try {
-        const s = await api.settings.get();
-        const n = Number(s.turnaround_hours);
-        return Number.isFinite(n) && n >= 0 ? n : 24;
-      } catch {
-        return 24;
-      }
-    },
+    queryFn: async () => (await api.publicSettings()).turnaroundHours,
     staleTime: 5 * 60_000,
   });
   return data ?? 24;

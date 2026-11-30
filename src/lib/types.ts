@@ -327,6 +327,8 @@ export interface AgendaEvent {
   rentalStatus: RentalStatus;
   customerId: string;
   customerCompany: string;
+  customerContactName: string;
+  customerPhone: string;
   trailerId: string;
   trailerUnitNumber: string;
   address: string | null;

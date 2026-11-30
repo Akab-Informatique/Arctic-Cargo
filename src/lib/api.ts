@@ -136,6 +136,7 @@ export const api = {
   audit: {
     list: (f: AuditFilters = {}) => get<AuditPage>("/audit", f as Query),
   },
+  publicSettings: () => get<{ turnaroundHours: number }>("/public-settings"),
   settings: {
     get: () => get<Settings>("/settings"),
     update: (s: Settings) => put<Settings>("/settings", s),

@@ -11,7 +11,7 @@ import { auditRoutes, permissionsRoutes, rolesRoutes, settingsRoutes, usersRoute
 import {
   customersRoutes, documentsRoutes, filesRoutes, maintenanceDueRoutes, maintenanceRecordsRoutes, modelsRoutes, trailersRoutes,
 } from "./routes/fleet.ts";
-import { agendaRoutes, availabilityRoutes, dashboardRoutes, periodsRoutes, rentalsRoutes } from "./routes/schedule.ts";
+import { agendaRoutes, availabilityRoutes, publicSettingsRoutes, dashboardRoutes, periodsRoutes, rentalsRoutes } from "./routes/schedule.ts";
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -31,6 +31,7 @@ export function createApp() {
   api.route("/permissions", permissionsRoutes);
   api.route("/audit", auditRoutes);
   api.route("/settings", settingsRoutes);
+  api.route("/public-settings", publicSettingsRoutes);
   api.route("/trailer-models", modelsRoutes);
   api.route("/trailers", trailersRoutes);
   api.route("/files", filesRoutes);

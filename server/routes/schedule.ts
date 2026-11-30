@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { and, asc, eq, gt, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/index.ts";
-import { audit, requireModule, requirePermission, type Env } from "../lib/auth.ts";
+import { audit, requireAuth, requireModule, requirePermission, type Env } from "../lib/auth.ts";
 import { addDays, bad, isoDate, notFound, param, readJson, readQuery, today, uuidSchema } from "../lib/http.ts";
 import { auditForced, checkConflicts, findConflicts, turnaroundHours, usableTrailer, withTrailerLock, type Conflict } from "../lib/scheduling.ts";
 import { dueRows, documentsWithFiles } from "./fleet.ts";
@@ -116,8 +116,8 @@ const rentalFields = z.object({
 const createBody = rentalFields.extend({ status: z.enum(["tentative", "confirmed"]).default("tentative") });
 
 const view = () =>
-  db().select({ r: R, company: C.company, unit: T.unitNumber }).from(R).innerJoin(C, eq(C.id, R.customerId)).innerJoin(T, eq(T.id, R.trailerId));
-type ViewRow = { r: typeof R.$inferSelect; company: string; unit: string };
+  db().select({ r: R, company: C.company, contactName: C.contactName, phone: C.phone, unit: T.unitNumber }).from(R).innerJoin(C, eq(C.id, R.customerId)).innerJoin(T, eq(T.id, R.trailerId));
+type ViewRow = { r: typeof R.$inferSelect; company: string; contactName: string; phone: string; unit: string };
 const shape = (x: ViewRow) => ({ ...x.r, customerCompany: x.company, trailerUnitNumber: x.unit });
 
 async function loadRental(id: string) {
@@ -279,7 +279,7 @@ availabilityRoutes.get("/", requirePermission("calendar", "view"), async (c) => 
 
 // ── Agenda & dashboard ───────────────────────────────────────────────────────
 export type AgendaEvent = {
-  type: "delivery" | "pickup"; at: Date; rentalId: string; rentalStatus: string; customerId: string; customerCompany: string;
+  type: "delivery" | "pickup"; at: Date; rentalId: string; rentalStatus: string; customerId: string; customerCompany: string; customerContactName: string; customerPhone: string;
   trailerId: string; trailerUnitNumber: string; address: string; assignedTo: string;
 };
 
@@ -290,8 +290,8 @@ export async function agendaEvents(start: Date, end: Date): Promise<AgendaEvent[
   ));
   const out: AgendaEvent[] = [];
   const inRange = (d: Date | null) => !!d && d >= start && d < end;
-  for (const { r, company, unit } of rows) {
-    const base = { rentalId: r.id, rentalStatus: r.status, customerId: r.customerId, customerCompany: company, trailerId: r.trailerId, trailerUnitNumber: unit };
+  for (const { r, company, contactName, phone, unit } of rows) {
+    const base = { rentalId: r.id, rentalStatus: r.status, customerId: r.customerId, customerCompany: company, customerContactName: contactName, customerPhone: phone, trailerId: r.trailerId, trailerUnitNumber: unit };
     if (inRange(r.deliveryAt)) out.push({ ...base, type: "delivery", at: r.deliveryAt!, address: r.deliveryAddress, assignedTo: r.deliveryAssignedTo });
     if (inRange(r.pickupAt)) out.push({ ...base, type: "pickup", at: r.pickupAt!, address: r.pickupAddress, assignedTo: r.pickupAssignedTo });
   }
@@ -331,3 +331,7 @@ dashboardRoutes.get("/", requirePermission("dashboard", "view"), async (c) => {
     upcoming, maintenanceDue: due, documentsExpiring: docs,
   });
 });
+
+// Non-sensitive settings readable by any authenticated user.
+export const publicSettingsRoutes = new Hono<Env>();
+publicSettingsRoutes.get("/", requireAuth, async (c) => c.json({ turnaroundHours: await turnaroundHours() }));
