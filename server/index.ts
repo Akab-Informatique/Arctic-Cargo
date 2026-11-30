@@ -1,0 +1,24 @@
+import { serve } from "@hono/node-server";
+import { config } from "./config.ts";
+import { closeDb, initDb } from "./db/index.ts";
+import { runSeed } from "./db/seed.ts";
+import { createApp } from "./app.ts";
+
+await initDb();
+await runSeed();
+
+const host = config.production ? "0.0.0.0" : "127.0.0.1";
+const server = serve({ fetch: createApp().fetch, port: config.port, hostname: host }, (info) => {
+  console.log(`Arctic-Cargo API on http://${host}:${info.port}`);
+});
+
+let stopping = false;
+async function stop() {
+  if (stopping) return;
+  stopping = true;
+  server.close();
+  await closeDb().catch(() => {});
+  process.exit(0);
+}
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);

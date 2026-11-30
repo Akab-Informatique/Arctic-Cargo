@@ -1,0 +1,81 @@
+import os from "node:os";
+import path from "node:path";
+import fs from "node:fs";
+
+process.env.NODE_ENV = "test";
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "arctic-test-"));
+process.env.ADMIN_EMAIL = "";
+process.env.ADMIN_PASSWORD = "";
+
+export const ADMIN = { email: "admin@test.local", password: "AdminPassw0rd!" };
+export const PASSWORD = "CorrectHorse-9";
+
+type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export async function boot() {
+  const { initDb } = await import("../server/db/index.ts");
+  const { runSeed } = await import("../server/db/seed.ts");
+  const { createApp } = await import("../server/app.ts");
+  await initDb({ memory: true });
+  await runSeed();
+  const app = createApp();
+  const dbm = await import("../server/db/index.ts");
+  const { hashPassword } = await import("../server/lib/crypto.ts");
+  const { eq } = await import("drizzle-orm");
+
+  async function roleId(name: string) {
+    const [r] = await dbm.db().select().from(dbm.schema.roles).where(eq(dbm.schema.roles.name, name));
+    return r.id;
+  }
+
+  async function makeUser(roleName: string, email: string, opts: { password?: string; mustChangePassword?: boolean } = {}) {
+    const [u] = await dbm.db().insert(dbm.schema.users).values({
+      email, name: email.split("@")[0], roleId: await roleId(roleName),
+      passwordHash: await hashPassword(opts.password ?? PASSWORD), mustChangePassword: opts.mustChangePassword ?? false,
+    }).returning();
+    return u;
+  }
+
+  class Client {
+    cookie = "";
+    async call(method: string, url: string, body?: unknown): Promise<{ status: number; body: Json; headers: Headers }> {
+      const headers: Record<string, string> = {};
+      if (this.cookie) headers.cookie = this.cookie;
+      let payload: string | FormData | undefined;
+      if (body instanceof FormData) payload = body;
+      else if (body !== undefined) {
+        headers["content-type"] = "application/json";
+        payload = JSON.stringify(body);
+      }
+      const res = await app.request(`/api${url}`, { method, headers, body: payload });
+      const set = res.headers.get("set-cookie");
+      if (set) {
+        const m = /arctic_session=([^;]*)/.exec(set);
+        if (m) this.cookie = m[1] ? `arctic_session=${m[1]}` : "";
+      }
+      const text = await res.text();
+      let parsed: Json = text;
+      try { parsed = JSON.parse(text); } catch { /* binary or text */ }
+      return { status: res.status, body: parsed, headers: res.headers };
+    }
+    get = (u: string) => this.call("GET", u);
+    post = (u: string, b?: unknown) => this.call("POST", u, b ?? {});
+    patch = (u: string, b: unknown) => this.call("PATCH", u, b);
+    put = (u: string, b: unknown) => this.call("PUT", u, b);
+    del = (u: string) => this.call("DELETE", u);
+    async login(email: string, password = PASSWORD) {
+      return this.post("/auth/login", { email, password });
+    }
+  }
+
+  async function loggedIn(email: string, password = PASSWORD) {
+    const c = new Client();
+    const r = await c.login(email, password);
+    if (r.status !== 200) throw new Error(`login failed for ${email}: ${r.status}`);
+    return c;
+  }
+
+  return { app, db: dbm.db(), schema: dbm.schema, makeUser, loggedIn, Client, roleId, closeDb: dbm.closeDb };
+}
+
+export const iso = (s: string) => new Date(s).toISOString();

@@ -1,0 +1,62 @@
+import { eq, sql } from "drizzle-orm";
+import { db, schema } from "./index.ts";
+import { config } from "../config.ts";
+import { hashPassword } from "../lib/crypto.ts";
+import { ALL_PERMISSIONS, SEED_ROLES } from "../../shared/permissions.ts";
+
+export async function seedRoles() {
+  for (const r of SEED_ROLES) {
+    const system = r.name === "Administrateur";
+    const [cur] = await db().select().from(schema.roles).where(eq(schema.roles.name, r.name));
+    if (!cur) {
+      await db().insert(schema.roles).values({ name: r.name, description: r.description, permissions: r.permissions, requireTotp: r.requireTotp ?? false, system });
+    } else if (system) {
+      await db().update(schema.roles).set({ permissions: [...ALL_PERMISSIONS], system: true }).where(eq(schema.roles.id, cur.id));
+    }
+  }
+}
+
+export async function seedSettings() {
+  await db().insert(schema.settings).values({ key: "turnaround_hours", value: "24" }).onConflictDoNothing();
+}
+
+export async function seedAdmin() {
+  const [{ n }] = await db().select({ n: sql<number>`count(*)::int` }).from(schema.users);
+  if (n > 0) return;
+  const { email, name, password } = config.admin;
+  if (!email || !password) {
+    console.warn("[seed] ADMIN_EMAIL / ADMIN_PASSWORD absents : aucun administrateur créé.");
+    return;
+  }
+  const [role] = await db().select().from(schema.roles).where(eq(schema.roles.name, "Administrateur"));
+  await db().insert(schema.users).values({
+    email: email.toLowerCase(), name, roleId: role.id, passwordHash: await hashPassword(password), mustChangePassword: false,
+  });
+  console.log(`[seed] Administrateur créé : ${email.toLowerCase()}`);
+}
+
+/** A few models, trailers and customers for development (SEED_DEMO=true). Idempotent. */
+export async function seedDemo() {
+  const [{ n }] = await db().select({ n: sql<number>`count(*)::int` }).from(schema.trailers);
+  if (n > 0) return;
+  const models = await db().insert(schema.trailerModels).values([
+    { name: "Frigorifique 53 pi", description: "Remorque réfrigérée standard", lengthFt: 53, widthFt: 8.5, tempMinC: -25, tempMaxC: 25 },
+    { name: "Frigorifique 48 pi", description: "Remorque réfrigérée compacte", lengthFt: 48, widthFt: 8.5, tempMinC: -25, tempMaxC: 25 },
+  ]).returning();
+  await db().insert(schema.trailers).values([
+    { unitNumber: "AC-101", modelId: models[0].id, plate: "ZX1 101", year: 2021, reeferBrand: "Thermo King", reeferEngineHours: 3200, homeLocation: "Montréal" },
+    { unitNumber: "AC-102", modelId: models[0].id, plate: "ZX1 102", year: 2022, reeferBrand: "Carrier", reeferEngineHours: 1800, homeLocation: "Montréal" },
+    { unitNumber: "AC-201", modelId: models[1].id, plate: "ZX1 201", year: 2019, reeferBrand: "Thermo King", reeferEngineHours: 5400, homeLocation: "Québec" },
+  ]);
+  await db().insert(schema.customers).values([
+    { company: "Aliments Boréal", contactName: "Marie Tremblay", phone: "514-555-0101", email: "marie@boreal.example", address: "100 rue du Port, Montréal" },
+    { company: "Poissonnerie du Fjord", contactName: "Luc Gagnon", phone: "418-555-0102", email: "luc@fjord.example", address: "22 chemin des Pêcheurs, Saguenay" },
+  ]);
+}
+
+export async function runSeed(opts: { demo?: boolean } = {}) {
+  await seedRoles();
+  await seedSettings();
+  await seedAdmin();
+  if (opts.demo ?? process.env.SEED_DEMO === "true") await seedDemo();
+}

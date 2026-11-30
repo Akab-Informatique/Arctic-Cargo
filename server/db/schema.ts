@@ -1,0 +1,208 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uuid, uniqueIndex, numeric,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => ts("created_at").notNull().defaultNow();
+const updatedAt = () => ts("updated_at").notNull().defaultNow();
+
+// ── Access ───────────────────────────────────────────────────────────────────
+export const roles = pgTable("roles", {
+  id: id(),
+  name: text("name").notNull().unique(),
+  description: text("description").notNull().default(""),
+  permissions: jsonb("permissions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  requireTotp: boolean("require_totp").notNull().default(false),
+  system: boolean("system").notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const customers = pgTable("customers", {
+  id: id(),
+  company: text("company").notNull(),
+  contactName: text("contact_name").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  email: text("email").notNull().default(""),
+  address: text("address").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const users = pgTable("users", {
+  id: id(),
+  email: text("email").notNull().unique(), // stored lower-case
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  roleId: uuid("role_id").references(() => roles.id),
+  /** staff = employee; client = future customer-portal user (linked to customerId). Portal not built yet. */
+  kind: text("kind", { enum: ["staff", "client"] }).notNull().default("staff"),
+  customerId: uuid("customer_id").references(() => customers.id),
+  active: boolean("active").notNull().default(true),
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
+  passwordChangedAt: ts("password_changed_at"),
+  totpSecret: text("totp_secret"), // sealed with APP_SECRET
+  totpEnabled: boolean("totp_enabled").notNull().default(false),
+  failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: ts("locked_until"),
+  lastLoginAt: ts("last_login_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Optional per-user overrides on top of the role. */
+export const userPermissions = pgTable("user_permissions", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  permission: text("permission").notNull(),
+  effect: text("effect", { enum: ["grant", "deny"] }).notNull(),
+}, (t) => [uniqueIndex("user_permissions_uq").on(t.userId, t.permission)]);
+
+export const sessions = pgTable("sessions", {
+  id: text("id").primaryKey(), // sha256 of the cookie token
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mfaVerified: boolean("mfa_verified").notNull().default(false),
+  ip: text("ip").notNull().default(""),
+  userAgent: text("user_agent").notNull().default(""),
+  createdAt: createdAt(),
+  lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+});
+
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: updatedAt(),
+});
+
+export const auditLog = pgTable("audit_log", {
+  id: id(),
+  at: createdAt(),
+  userId: uuid("user_id"),
+  userEmail: text("user_email").notNull().default(""),
+  action: text("action").notNull(), // login, login_failed, logout, create, update, delete, ...
+  entity: text("entity").notNull().default(""), // trailer, rental, user ...
+  entityId: text("entity_id").notNull().default(""),
+  detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  ip: text("ip").notNull().default(""),
+}, (t) => [index("audit_at_idx").on(t.at)]);
+
+// ── Fleet ────────────────────────────────────────────────────────────────────
+export const trailerModels = pgTable("trailer_models", {
+  id: id(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  lengthFt: doublePrecision("length_ft"),
+  widthFt: doublePrecision("width_ft"),
+  tempMinC: doublePrecision("temp_min_c"),
+  tempMaxC: doublePrecision("temp_max_c"),
+  capacityNotes: text("capacity_notes").notNull().default(""),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const trailers = pgTable("trailers", {
+  id: id(),
+  unitNumber: text("unit_number").notNull().unique(),
+  modelId: uuid("model_id").references(() => trailerModels.id),
+  vin: text("vin").notNull().default(""),
+  plate: text("plate").notNull().default(""),
+  year: integer("year"),
+  reeferBrand: text("reefer_brand").notNull().default(""),
+  reeferModel: text("reefer_model").notNull().default(""),
+  reeferSerial: text("reefer_serial").notNull().default(""),
+  reeferEngineHours: integer("reefer_engine_hours"),
+  status: text("status", { enum: ["available", "rented", "maintenance", "out_of_service"] }).notNull().default("available"),
+  homeLocation: text("home_location").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  archived: boolean("archived").notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Generic uploaded files (photos and documents). Bytes live in DATA_DIR/uploads/<storagePath>. */
+export const files = pgTable("files", {
+  id: id(),
+  ownerType: text("owner_type", { enum: ["trailer", "model", "document"] }).notNull(),
+  ownerId: uuid("owner_id").notNull(),
+  originalName: text("original_name").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  storagePath: text("storage_path").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  uploadedBy: uuid("uploaded_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("files_owner_idx").on(t.ownerType, t.ownerId)]);
+
+export const documents = pgTable("documents", {
+  id: id(),
+  trailerId: uuid("trailer_id").notNull().references(() => trailers.id, { onDelete: "cascade" }),
+  type: text("type", { enum: ["registration", "insurance", "inspection_certificate", "other"] }).notNull().default("other"),
+  title: text("title").notNull(),
+  fileId: uuid("file_id").references(() => files.id, { onDelete: "set null" }),
+  issuedAt: text("issued_at"), // YYYY-MM-DD
+  expiresAt: text("expires_at"), // YYYY-MM-DD
+  createdAt: createdAt(),
+});
+
+export const maintenanceRecords = pgTable("maintenance_records", {
+  id: id(),
+  trailerId: uuid("trailer_id").notNull().references(() => trailers.id, { onDelete: "cascade" }),
+  performedAt: text("performed_at").notNull(), // YYYY-MM-DD
+  type: text("type").notNull().default(""),
+  description: text("description").notNull().default(""),
+  cost: numeric("cost", { precision: 12, scale: 2 }),
+  engineHours: integer("engine_hours"),
+  performedBy: text("performed_by").notNull().default(""),
+  createdAt: createdAt(),
+});
+
+export const maintenanceDue = pgTable("maintenance_due", {
+  id: id(),
+  trailerId: uuid("trailer_id").notNull().references(() => trailers.id, { onDelete: "cascade" }),
+  type: text("type", { enum: ["annual_inspection_saaq", "reefer_service", "tires_brakes", "other"] }).notNull().default("other"),
+  title: text("title").notNull().default(""),
+  dueDate: text("due_date"), // YYYY-MM-DD
+  dueEngineHours: integer("due_engine_hours"),
+  completedAt: ts("completed_at"),
+  createdAt: createdAt(),
+});
+
+// ── Rentals & availability ───────────────────────────────────────────────────
+export const rentals = pgTable("rentals", {
+  id: id(),
+  customerId: uuid("customer_id").notNull().references(() => customers.id),
+  trailerId: uuid("trailer_id").notNull().references(() => trailers.id),
+  startAt: ts("start_at").notNull(),
+  endAt: ts("end_at").notNull(),
+  status: text("status", { enum: ["tentative", "confirmed", "delivered", "picked_up", "closed", "cancelled"] }).notNull().default("tentative"),
+  deliveryAddress: text("delivery_address").notNull().default(""),
+  deliveryAt: ts("delivery_at"),
+  pickupAddress: text("pickup_address").notNull().default(""),
+  pickupAt: ts("pickup_at"),
+  deliveryAssignedTo: text("delivery_assigned_to").notNull().default(""),
+  pickupAssignedTo: text("pickup_assigned_to").notNull().default(""),
+  priceNotes: text("price_notes").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** CENTRAL availability table used by the calendar: rentals, maintenance and blocks. */
+export const trailerPeriods = pgTable("trailer_periods", {
+  id: id(),
+  trailerId: uuid("trailer_id").notNull().references(() => trailers.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["rental", "maintenance", "block"] }).notNull(),
+  startAt: ts("start_at").notNull(),
+  endAt: ts("end_at").notNull(),
+  title: text("title").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  createdBy: uuid("created_by").references(() => users.id),
+  rentalId: uuid("rental_id").references(() => rentals.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index("periods_trailer_idx").on(t.trailerId, t.startAt)]);

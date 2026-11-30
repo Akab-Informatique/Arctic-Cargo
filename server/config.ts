@@ -1,0 +1,68 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const envFile = path.join(ROOT, ".env");
+if (fs.existsSync(envFile) && process.env.NODE_ENV !== "test") {
+  try {
+    process.loadEnvFile(envFile);
+  } catch (e) {
+    console.error("[config] .env illisible:", e instanceof Error ? e.message : e);
+  }
+}
+
+const env = (k: string) => (process.env[k] ?? "").trim();
+const bool = (k: string, dflt: boolean) => {
+  const v = env(k).toLowerCase();
+  return v ? v === "1" || v === "true" || v === "yes" : dflt;
+};
+const production = env("NODE_ENV") === "production";
+const isPlaceholder = (v: string) => !v || /^change-?me/i.test(v);
+
+const dataDir = path.resolve(ROOT, env("DATA_DIR") || ".data");
+
+function appSecret(): string {
+  const v = env("APP_SECRET");
+  if (!isPlaceholder(v) && v.length >= 32) return v;
+  if (production) throw new Error("APP_SECRET manquant ou trop court (openssl rand -hex 32)");
+  const file = path.join(dataDir, "dev-secret");
+  fs.mkdirSync(dataDir, { recursive: true });
+  if (!fs.existsSync(file)) fs.writeFileSync(file, crypto.randomBytes(32).toString("hex"), { mode: 0o600 });
+  return fs.readFileSync(file, "utf8").trim();
+}
+
+function dbConfig() {
+  const url = env("DATABASE_URL");
+  const host = env("POSTGRES_HOST");
+  if (url || host) {
+    const password = env("POSTGRES_PASSWORD");
+    if (production && !url && isPlaceholder(password)) throw new Error("POSTGRES_PASSWORD manquant");
+    return {
+      kind: "postgres" as const,
+      connection: url
+        ? { connectionString: url }
+        : { host, port: Number(env("POSTGRES_PORT") || 5432), database: env("POSTGRES_DB") || "arctic", user: env("POSTGRES_USER") || "arctic", password },
+      pgliteDir: "",
+    };
+  }
+  if (production) throw new Error("La production exige PostgreSQL (POSTGRES_HOST ou DATABASE_URL)");
+  return { kind: "pglite" as const, connection: {}, pgliteDir: path.join(dataDir, "pglite") };
+}
+
+export const config = {
+  root: ROOT,
+  production,
+  port: Number(env("PORT") || 3001),
+  dataDir,
+  uploadsDir: path.join(dataDir, "uploads"),
+  distDir: path.join(ROOT, "dist"),
+  secret: appSecret(),
+  db: dbConfig(),
+  cookieSecure: bool("COOKIE_SECURE", production),
+  admin: {
+    email: env("ADMIN_EMAIL"),
+    name: env("ADMIN_NAME") || "Administrateur",
+    password: env("ADMIN_PASSWORD"),
+  },
+};
