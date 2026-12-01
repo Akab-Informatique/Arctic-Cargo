@@ -31,7 +31,7 @@ addTranslations("fr", "translation", {
       key: "Clé", allKeys: "Toutes les clés", status: "Statut", allStatus: "Tous", path: "Chemin", pathPlaceholder: "/customers", when: "Date", method: "Méthode",
       code: "Code", ms: "Durée", ip: "IP", empty: "Aucun appel.", count: "{{count}} appel(s)", prev: "Précédent", next: "Suivant", deletedKey: "(clé supprimée)",
     },
-    claude: { title: "Connexions Claude", soon: "Bientôt disponible", text: "Le connecteur MCP permettant à Claude d'accéder à la flotte arrivera à la prochaine étape." },
+    claude: { title: "Connexions Claude" },
   },
 });
 
@@ -66,6 +66,6 @@ addTranslations("en", "translation", {
       key: "Key", allKeys: "All keys", status: "Status", allStatus: "All", path: "Path", pathPlaceholder: "/customers", when: "Date", method: "Method",
       code: "Code", ms: "Time", ip: "IP", empty: "No calls.", count: "{{count}} call(s)", prev: "Previous", next: "Next", deletedKey: "(deleted key)",
     },
-    claude: { title: "Claude connections", soon: "Coming soon", text: "The MCP connector that lets Claude access the fleet arrives in the next step." },
+    claude: { title: "Claude connections" },
   },
 });

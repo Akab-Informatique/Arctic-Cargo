@@ -17,6 +17,9 @@ export default defineConfig({
     port: Number(process.env.WEB_PORT || 5173),
     proxy: {
       "/api": { target: `http://127.0.0.1:${API_PORT}`, changeOrigin: false },
+      "/mcp": { target: `http://127.0.0.1:${API_PORT}`, changeOrigin: false },
+      "/oauth": { target: `http://127.0.0.1:${API_PORT}`, changeOrigin: false },
+      "/.well-known": { target: `http://127.0.0.1:${API_PORT}`, changeOrigin: false },
     },
   },
   build: {

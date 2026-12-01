@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import AppLayout from "@/layouts/AppLayout";
 import LoginPage from "@/pages/LoginPage";
 import AccountPage from "@/pages/AccountPage";
+import MyClaudeConnectionsPage from "@/features/claude/MyClaudeConnectionsPage";
 import NotFound from "@/pages/NotFound";
 import { ForcedChangePassword, ForcedTotpSetup } from "@/pages/ForcedPages";
 import inventoryRoutes from "@/features/inventory/routes";
@@ -24,6 +25,7 @@ function RequireAuth() {
   return <Outlet />;
 }
 
+const ClaudeConsentPage = lazy(() => import("@/features/claude/ClaudeConsentPage"));
 const PublicBookingPage = lazy(() => import("@/features/public/PublicBookingPage"));
 const publicFallback = <div className="flex min-h-screen items-center justify-center text-muted-foreground" role="status">…</div>;
 
@@ -35,6 +37,7 @@ function AppRoutes() {
     {
       element: <RequireAuth />,
       children: [
+        { path: "/autoriser-connexion", element: <Suspense fallback={publicFallback}><ClaudeConsentPage /></Suspense> },
         {
           element: <AppLayout />,
           children: [
@@ -43,6 +46,7 @@ function AppRoutes() {
             ...bookingRoutes,
             ...pricingRoutes,
             { path: "/account", element: <AccountPage /> },
+            { path: "/mes-connexions-claude", element: <MyClaudeConnectionsPage /> },
             { path: "*", element: <NotFound /> },
           ],
         },

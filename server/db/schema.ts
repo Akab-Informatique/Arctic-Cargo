@@ -386,3 +386,37 @@ export const quotes = pgTable("quotes", {
   emailSends: integer("email_sends").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [index("quotes_created_idx").on(t.createdAt)]);
+
+// ── OAuth 2.1 (MCP connectors) ───────────────────────────────────────────────
+export const oauthClients = pgTable("oauth_clients", {
+  id: text("id").primaryKey(), // client_id
+  name: text("name").notNull(),
+  redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  createdAt: createdAt(),
+});
+
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  clientId: text("client_id").notNull().references(() => oauthClients.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  resource: text("resource").notNull().default(""),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+});
+
+/** One row per grant (user + client). Access/refresh tokens are rotated in place; only hashes are stored. */
+export const oauthTokens = pgTable("oauth_tokens", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  clientId: text("client_id").notNull().references(() => oauthClients.id, { onDelete: "cascade" }),
+  accessHash: text("access_hash").notNull().unique(),
+  accessExpiresAt: ts("access_expires_at").notNull(),
+  refreshHash: text("refresh_hash").notNull().unique(),
+  prevRefreshHash: text("prev_refresh_hash"),
+  refreshExpiresAt: ts("refresh_expires_at").notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: ts("last_used_at"),
+  revokedAt: ts("revoked_at"),
+}, (t) => [index("oauth_tokens_user_idx").on(t.userId)]);

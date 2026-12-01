@@ -16,6 +16,9 @@ import { agendaRoutes, availabilityRoutes, publicSettingsRoutes, dashboardRoutes
 import { publicRoutes } from "./routes/public.ts";
 import { bookingRoutes } from "./routes/booking.ts";
 import { apiKeysRoutes, apiLogRoutes, integrationsRoutes } from "./routes/apiAdmin.ts";
+import { oauthRoutes } from "./routes/oauth.ts";
+import { claudeRoutes } from "./routes/claude.ts";
+import { mcpRoutes } from "./routes/mcp.ts";
 import { apiKeyAuth } from "./lib/apiKeys.ts";
 
 const MIME: Record<string, string> = {
@@ -57,8 +60,11 @@ export function createApp() {
   api.route("/api-keys", apiKeysRoutes);
   api.route("/api-log", apiLogRoutes);
   api.route("/integrations", integrationsRoutes);
+  api.route("/claude", claudeRoutes);
   api.notFound((c) => c.json({ error: "Introuvable", code: "not_found" }, 404));
   app.route("/api", api);
+  app.route("/", oauthRoutes);
+  app.route("/", mcpRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HttpError) {
@@ -75,7 +81,7 @@ export function createApp() {
     const index = path.join(config.distDir, "index.html");
     app.get("*", (c) => {
       const url = new URL(c.req.url);
-      if (url.pathname.startsWith("/api/")) return c.json({ error: "Introuvable", code: "not_found" }, 404);
+      if (/^\/(api|oauth|mcp|\.well-known)(\/|$)/.test(url.pathname)) return c.json({ error: "Introuvable", code: "not_found" }, 404);
       let file = path.join(config.distDir, path.normalize(decodeURIComponent(url.pathname)));
       const inside = file.startsWith(config.distDir + path.sep);
       if (!inside || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = index;

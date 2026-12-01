@@ -1,22 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Panel, PageHeader } from "./shared";
+import { PageHeader } from "./shared";
+import { ClaudeTab } from "./ClaudeTab";
 import { ApiKeysTab } from "./ApiKeysTab";
 import { ApiLogTab } from "./ApiLogTab";
 import { IntegrationsTab } from "./IntegrationsTab";
 import "./i18n.api";
-
-/** Slot for the Claude / MCP connector (next step). */
-function ClaudeTab() {
-  const { t } = useTranslation();
-  return (
-    <Panel title={t("apiAdmin.claude.title")}>
-      <p className="text-sm font-medium">{t("apiAdmin.claude.soon")}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{t("apiAdmin.claude.text")}</p>
-    </Panel>
-  );
-}
 
 const TABS = [
   { id: "keys", node: <ApiKeysTab /> },

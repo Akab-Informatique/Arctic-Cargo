@@ -608,3 +608,23 @@ export interface GoogleMapsIntegration {
   lastTestAt: ISODateTime | null; lastTestOk: boolean | null; lastError: string;
 }
 export interface GoogleMapsInput { enabled: boolean; secrets: { apiKey?: string } }
+
+// ---------- Claude connector ----------
+export interface ClaudeInfo { appUrl: string; mcpUrl: string }
+export interface ClaudeConnection {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  clientName: string;
+  createdAt: ISODateTime;
+  lastUsedAt: ISODateTime | null;
+  expiresAt: ISODateTime;
+  revokedAt: ISODateTime | null;
+  status: "active" | "revoked" | "expired";
+}
+export interface ClaudeConsentInfo { clientName: string; redirectHost: string }
+export interface ClaudeConsentInput {
+  client_id: string; redirect_uri: string; code_challenge: string; code_challenge_method: string; state: string;
+  scope?: string; resource?: string; approve: boolean;
+}

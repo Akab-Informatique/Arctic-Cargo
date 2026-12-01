@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  CalendarDays, CalendarSearch, Inbox, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Tag, Truck, UserCircle, Users, Wrench,
+  CalendarDays, CalendarSearch, Inbox, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, Menu, Sparkles, ScrollText, Settings, ShipWheel, Tag, Truck, UserCircle, Users, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, useCan } from "@/lib/auth";
 import { api } from "@/lib/api";
 import "@/features/booking/i18n";
 import "@/features/pricing/i18n";
+import "@/features/claude/i18n.claude";
 import { setLocale, currentLocale } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -151,6 +152,7 @@ export default function AppLayout() {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => navigate("/account")}><UserCircle className="size-4" />{t("header.myAccount")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate("/mes-connexions-claude")}><Sparkles className="size-4" />{t("claude.mine.menu")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void logout().then(() => navigate("/login"))}><LogOut className="size-4" />{t("header.logout")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
