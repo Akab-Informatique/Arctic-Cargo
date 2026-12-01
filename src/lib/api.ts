@@ -5,6 +5,7 @@ import type {
   PeriodInput, PeriodPatch, PeriodRange, PermissionOverride, Rental, RentalFilters, RentalInput, RentalStatus, Role,
   RoleInput, Settings, TotpSetup, Trailer, TrailerDetail, TrailerDocument, TrailerFilters, TrailerInput, TrailerModel,
   TrailerModelInput, TrailerRow, UserInput, UserRow,
+  ApiKeyInput, ApiKeyRow, ApiLogFilters, ApiLogPage, MailjetInput, MailjetIntegration, MailStatus,
 } from "./types";
 
 export class ApiError extends Error {
@@ -135,6 +136,18 @@ export const api = {
 
   audit: {
     list: (f: AuditFilters = {}) => get<AuditPage>("/audit", f as Query),
+  },
+  apiKeys: {
+    list: () => get<ApiKeyRow[]>("/api-keys"),
+    create: (i: ApiKeyInput) => post<{ key: ApiKeyRow; secret: string }>("/api-keys", i),
+    revoke: (id: string) => post<ApiKeyRow>(`/api-keys/${id}/revoke`),
+  },
+  apiLog: (f: ApiLogFilters = {}) => get<ApiLogPage>("/api-log", f as Query),
+  integrations: {
+    list: () => get<MailjetIntegration[]>("/integrations"),
+    mailStatus: () => get<MailStatus>("/integrations/mail-status"),
+    saveMailjet: (i: MailjetInput) => put<MailjetIntegration>("/integrations/mailjet", i),
+    testMailjet: () => post<{ ok: boolean; to: string; error: string; integration: MailjetIntegration }>("/integrations/mailjet/test"),
   },
   publicSettings: () => get<{ turnaroundHours: number }>("/public-settings"),
   settings: {

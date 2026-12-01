@@ -1,4 +1,4 @@
-# Exigences du client — Artic Cargo
+# Exigences du client — Arctic Cargo
 
 Source : réponses au questionnaire de démarrage (30 novembre 2026).
 
@@ -27,7 +27,7 @@ Source : réponses au questionnaire de démarrage (30 novembre 2026).
 ## Clients
 
 - À recueillir : nom, entreprise, téléphone, adresse, **preuve d'assurance** (téléversement).
-- Pas de permis de conduire : personne d'autre qu'Artic Cargo ne déplace la remorque.
+- Pas de permis de conduire : personne d'autre qu'Arctic Cargo ne déplace la remorque.
 - Rapport souhaité : **historique client**.
 
 ## Logistique

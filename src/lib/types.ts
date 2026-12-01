@@ -521,3 +521,38 @@ export interface BookingRequestDetail extends BookingRequest {
 }
 export interface BookingRequestList { items: BookingRequest[]; total: number }
 export interface BookingRequestFilters { status?: BookingRequestStatus; type?: BookingRequestType; limit?: number; offset?: number }
+
+// ---------- API & integrations ----------
+export interface ApiKeyRow {
+  id: string;
+  name: string;
+  userId: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  last4: string;
+  scopes: string[];
+  expiresAt: ISODateTime | null;
+  revokedAt: ISODateTime | null;
+  lastUsedAt: ISODateTime | null;
+  createdAt: ISODateTime;
+  status: "active" | "revoked" | "expired";
+}
+export interface ApiKeyInput { name: string; userId: string; scopes: string[]; expiresAt?: string | null }
+export interface ApiLogItem { id: string; keyId: string | null; keyName: string | null; method: string; path: string; status: number; ms: number; ip: string; at: ISODateTime }
+export interface ApiLogPage { items: ApiLogItem[]; total: number }
+export interface ApiLogFilters { keyId?: string; status?: string; path?: string; limit?: number; offset?: number }
+export interface MailjetIntegration {
+  provider: "mailjet";
+  enabled: boolean;
+  config: { senderEmail?: string; senderName?: string; replyTo?: string };
+  secrets: { apiKey: string | null; secretKey: string | null };
+  lastTestAt: ISODateTime | null;
+  lastTestOk: boolean | null;
+  lastError: string;
+}
+export interface MailjetInput {
+  enabled: boolean;
+  config: { senderEmail: string; senderName: string; replyTo: string };
+  secrets: { apiKey?: string; secretKey?: string };
+}
+export interface MailStatus { provider: "mailjet" | "smtp" | "log"; mailjetConfigured: boolean; mailjetEnabled: boolean; smtpConfigured: boolean }

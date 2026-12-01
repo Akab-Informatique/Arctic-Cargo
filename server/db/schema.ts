@@ -260,6 +260,49 @@ export const emailLog = pgTable("email_log", {
   status: text("status", { enum: ["sent", "logged", "failed"] }).notNull(),
   error: text("error").notNull().default(""),
   context: text("context").notNull().default(""), // e.g. "new_rental:<id>"
+  provider: text("provider").notNull().default(""), // mailjet | smtp | log
+  providerMessageId: text("provider_message_id").notNull().default(""),
+  attempts: integer("attempts").notNull().default(1),
+});
+
+/** Keys for the external API (`Authorization: Bearer ac_live_...`). Only a SHA-256 hash is stored. */
+export const apiKeys = pgTable("api_keys", {
+  id: id(),
+  name: text("name").notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  keyHash: text("key_hash").notNull().unique(),
+  last4: text("last4").notNull(),
+  scopes: jsonb("scopes").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  expiresAt: ts("expires_at"),
+  revokedAt: ts("revoked_at"),
+  lastUsedAt: ts("last_used_at"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+});
+
+export const apiRequestLog = pgTable("api_request_log", {
+  id: id(),
+  keyId: uuid("key_id").references(() => apiKeys.id, { onDelete: "set null" }),
+  method: text("method").notNull(),
+  path: text("path").notNull(),
+  status: integer("status").notNull(),
+  ms: integer("ms").notNull(),
+  ip: text("ip").notNull().default(""),
+  at: ts("at").notNull().defaultNow(),
+}, (t) => [index("api_request_log_at_idx").on(t.at), index("api_request_log_key_idx").on(t.keyId)]);
+
+/** Third-party integrations. `secrets` holds AES-256-GCM sealed values (name -> sealed string). */
+export const integrations = pgTable("integrations", {
+  id: id(),
+  provider: text("provider").notNull().unique(),
+  config: jsonb("config").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+  secrets: jsonb("secrets").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+  enabled: boolean("enabled").notNull().default(false),
+  lastTestAt: ts("last_test_at"),
+  lastTestOk: boolean("last_test_ok"),
+  lastError: text("last_error").notNull().default(""),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
 
 /** Public booking requests (type booking = trailer held for a while; callback = no trailer free, staff calls back). */

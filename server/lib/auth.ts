@@ -22,6 +22,8 @@ export type AuthCtx = {
   permissions: string[];
   sessionId: string;
   mfaVerified: boolean;
+  /** Set when the request was authenticated with an API key (Bearer ac_live_...). */
+  apiKeyId?: string;
 };
 export type Env = { Variables: { auth: AuthCtx } };
 
@@ -111,6 +113,8 @@ export const requireSession: MiddlewareHandler<Env> = async (c, next) => {
 
 /** Full gate for every business route. */
 export const requireAuth: MiddlewareHandler<Env> = async (c, next) => {
+  const preset = c.get("auth") as AuthCtx | undefined;
+  if (preset?.apiKeyId) return next(); // authenticated by apiKeyAuth
   const auth = await loadSession(c);
   if (!auth || !auth.mfaVerified) throw new HttpError(401, "Non authentifié", "unauthenticated");
   if (auth.user.mustChangePassword) {

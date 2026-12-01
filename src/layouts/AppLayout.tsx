@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  CalendarDays, CalendarSearch, Inbox, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Truck, UserCircle, Users, Wrench,
+  CalendarDays, CalendarSearch, Inbox, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Truck, UserCircle, Users, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, useCan } from "@/lib/auth";
@@ -34,6 +34,7 @@ const MAIN: NavEntry[] = [
 const ADMIN: NavEntry[] = [
   { to: "/admin/users", labelKey: "nav.users", icon: ShipWheel, gate: { module: "users" } },
   { to: "/admin/settings", labelKey: "nav.settings", icon: Settings, gate: { module: "settings" } },
+  { to: "/admin/api", labelKey: "nav.apiAdmin", icon: KeyRound, gate: { module: "api" } },
   { to: "/admin/audit", labelKey: "nav.audit", icon: ScrollText, gate: { flag: "audit.view" } },
 ];
 

@@ -12,7 +12,6 @@ const CLASS: Record<BookingRequestStatus, string> = {
   accepted: "bg-[#e3f4e8] text-[#1e6b3a] border-[#4caf73]",
   declined: "bg-[#fbe4e4] text-[#9b2c2c] border-[#d13b3b]",
   cancelled: "bg-[#c9d3dc] text-[#333] border-[#b0bdc9]",
-  expired: "bg-[#c9d3dc] text-[#333] border-[#b0bdc9]",
 };
 
 export function RequestStatusBadge({ status }: { status: BookingRequestStatus }) {

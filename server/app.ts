@@ -15,6 +15,8 @@ import { deliveryZonesRoutes, pricingRoutes } from "./routes/finance.ts";
 import { agendaRoutes, availabilityRoutes, publicSettingsRoutes, dashboardRoutes, periodsRoutes, rentalsRoutes } from "./routes/schedule.ts";
 import { publicRoutes } from "./routes/public.ts";
 import { bookingRoutes } from "./routes/booking.ts";
+import { apiKeysRoutes, apiLogRoutes, integrationsRoutes } from "./routes/apiAdmin.ts";
+import { apiKeyAuth } from "./lib/apiKeys.ts";
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -27,6 +29,7 @@ export function createApp() {
   app.use("*", secureHeaders({ contentSecurityPolicy: undefined }));
 
   const api = new Hono<Env>();
+  api.use("*", apiKeyAuth);
   api.get("/health", (c) => c.json({ ok: true }));
   api.route("/auth", authRoutes);
   api.route("/users", usersRoutes);
@@ -51,6 +54,9 @@ export function createApp() {
   api.route("/dashboard", dashboardRoutes);
   api.route("/public", publicRoutes);
   api.route("/booking-requests", bookingRoutes);
+  api.route("/api-keys", apiKeysRoutes);
+  api.route("/api-log", apiLogRoutes);
+  api.route("/integrations", integrationsRoutes);
   api.notFound((c) => c.json({ error: "Introuvable", code: "not_found" }, 404));
   app.route("/api", api);
 

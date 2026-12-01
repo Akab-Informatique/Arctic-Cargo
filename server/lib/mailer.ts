@@ -1,51 +1,64 @@
 import { eq } from "drizzle-orm";
-import nodemailer from "nodemailer";
 import { db, schema } from "../db/index.ts";
+import {
+  activeProvider, loadMailjet, sendViaMailjet, sendViaSmtp, smtpConfigured,
+  type Mail, type ProviderName, type SendResult,
+} from "./mailProviders.ts";
 
-const env = (k: string) => (process.env[k] ?? "").trim();
+export { smtpConfigured, type Mail };
 
-export const smtpConfigured = () => !!env("SMTP_HOST");
+const retryDelayMs = () => Number(process.env.MAIL_RETRY_DELAY_MS) || 30_000;
 
-export type Mail = {
-  to: string[]; subject: string; text: string; html?: string; replyTo?: string; context?: string;
-  attachments?: { filename: string; content: Buffer; contentType?: string }[];
-};
+async function attempt(provider: ProviderName, m: Mail): Promise<SendResult> {
+  if (provider === "mailjet") {
+    const mj = await loadMailjet();
+    if (!mj) return { ok: false, error: "Mailjet n'est pas configuré" };
+    return sendViaMailjet(mj.creds, m);
+  }
+  if (provider === "smtp") return sendViaSmtp(m);
+  if (process.env.NODE_ENV !== "test") console.log(`[mail] aucun fournisseur — courriel journalisé\nÀ : ${m.to.join(", ")}\nObjet : ${m.subject}\n${m.text}`);
+  return { ok: true };
+}
+
+export type DeliveryResult = { status: "sent" | "logged" | "failed"; provider: ProviderName; messageId: string; error: string };
 
 /**
- * Sends an email with nodemailer when SMTP_HOST is configured; otherwise logs it to the console.
- * Every message is recorded in `email_log` (status sent | logged | failed). Never throws.
+ * Sends through the active provider (or `opts.provider`) and records the attempt in `email_log`.
+ * A network/5xx failure is retried once after 30 s in the background (the log row is updated). Never throws.
  */
-export async function sendEmail(m: Mail): Promise<"sent" | "logged" | "failed"> {
-  if (!m.to.length) return "logged";
-  let status: "sent" | "logged" | "failed" = "logged";
-  let error = "";
-  if (smtpConfigured()) {
-    try {
-      const port = Number(env("SMTP_PORT") || 587);
-      const transport = nodemailer.createTransport({
-        host: env("SMTP_HOST"), port, secure: port === 465,
-        auth: env("SMTP_USER") ? { user: env("SMTP_USER"), pass: env("SMTP_PASS") } : undefined,
-      });
-      await transport.sendMail({ from: env("SMTP_FROM") || env("SMTP_USER"), to: m.to.join(", "), subject: m.subject, text: m.text,
-        ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments?.length ? { attachments: m.attachments } : {}),
-      });
-      status = "sent";
-    } catch (e) {
-      status = "failed";
-      error = e instanceof Error ? e.message : String(e);
-      console.error("[mail] échec d'envoi :", error);
-    }
-  } else if (process.env.NODE_ENV !== "test") {
-    console.log(`[mail] SMTP non configuré — courriel journalisé\nÀ : ${m.to.join(", ")}\nObjet : ${m.subject}\n${m.text}`);
-  }
+export async function deliverEmail(m: Mail, opts: { provider?: ProviderName; retry?: boolean } = {}): Promise<DeliveryResult> {
+  const provider = opts.provider ?? (await activeProvider().catch(() => "log" as ProviderName));
+  const r = await attempt(provider, m);
+  const status = provider === "log" ? "logged" : r.ok ? "sent" : "failed";
+  if (status === "failed") console.error(`[mail] échec d'envoi (${provider}) :`, r.error);
+  let logId: string | null = null;
   try {
-    await db().insert(schema.emailLog).values({ to: m.to.join(", "), subject: m.subject, body: m.attachments?.length ? `${m.text}
-
-[Pièces jointes : ${m.attachments.map((a) => a.filename).join(", ")}]` : m.text, status, error, context: m.context ?? "" });
+    const [row] = await db().insert(schema.emailLog).values({
+      to: m.to.join(", "), subject: m.subject,
+      body: m.attachments?.length ? `${m.text}\n\n[Pièces jointes : ${m.attachments.map((a) => a.filename).join(", ")}]` : m.text,
+      status, error: r.error ?? "", context: m.context ?? "", provider, providerMessageId: r.messageId ?? "", attempts: 1,
+    }).returning({ id: schema.emailLog.id });
+    logId = row.id;
   } catch (e) {
     console.error("[mail] journal impossible :", e);
   }
-  return status;
+  if (status === "failed" && r.retryable && opts.retry !== false) {
+    const timer = setTimeout(async () => {
+      const r2 = await attempt(provider, m).catch((e): SendResult => ({ ok: false, error: String(e) }));
+      if (!logId) return;
+      await db().update(schema.emailLog).set({
+        status: r2.ok ? "sent" : "failed", error: r2.ok ? "" : (r2.error ?? ""), providerMessageId: r2.messageId ?? "", attempts: 2,
+      }).where(eq(schema.emailLog.id, logId)).catch((e) => console.error("[mail] journal impossible :", e));
+    }, retryDelayMs());
+    timer.unref();
+  }
+  return { status, provider, messageId: r.messageId ?? "", error: r.error ?? "" };
+}
+
+/** Backwards-compatible entry point used by every caller. Never throws. */
+export async function sendEmail(m: Mail): Promise<"sent" | "logged" | "failed"> {
+  if (!m.to.length) return "logged";
+  return (await deliverEmail(m)).status;
 }
 
 export function parseRecipients(raw: string | undefined): string[] {

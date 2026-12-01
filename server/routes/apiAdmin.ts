@@ -1,0 +1,166 @@
+import { Hono } from "hono";
+import { and, count, desc, eq, gte, ilike, lt } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "../db/index.ts";
+import { audit, requirePermission, type Env } from "../lib/auth.ts";
+import { newApiKey } from "../lib/apiKeys.ts";
+import { bad, notFound, param, readJson, readQuery, uuidSchema } from "../lib/http.ts";
+import { deliverEmail } from "../lib/mailer.ts";
+import { activeProvider, loadMailjet, smtpConfigured } from "../lib/mailProviders.ts";
+import { decryptSecret, encryptSecret, maskSecret } from "../lib/secrets.ts";
+import { MODULES, isPermissionKey } from "../../shared/permissions.ts";
+
+const view = requirePermission("api", "view");
+const edit = requirePermission("api", "edit");
+
+// ── API keys ─────────────────────────────────────────────────────────────────
+export const apiKeysRoutes = new Hono<Env>();
+
+const SCOPE_MODULES = MODULES.filter((m) => m !== "api");
+export const SCOPE_KEYS = SCOPE_MODULES.flatMap((m) => [`${m}.view`, `${m}.edit`]);
+
+function keyStatus(k: { revokedAt: Date | null; expiresAt: Date | null }): "active" | "revoked" | "expired" {
+  if (k.revokedAt) return "revoked";
+  if (k.expiresAt && k.expiresAt.getTime() <= Date.now()) return "expired";
+  return "active";
+}
+
+function publicKey(k: typeof schema.apiKeys.$inferSelect, ownerName: string | null, ownerEmail: string | null) {
+  const { keyHash: _h, ...rest } = k;
+  return { ...rest, ownerName, ownerEmail, status: keyStatus(k) };
+}
+
+apiKeysRoutes.get("/", view, async (c) => {
+  const rows = await db()
+    .select({ key: schema.apiKeys, name: schema.users.name, email: schema.users.email })
+    .from(schema.apiKeys).leftJoin(schema.users, eq(schema.users.id, schema.apiKeys.userId))
+    .orderBy(desc(schema.apiKeys.createdAt));
+  return c.json(rows.map((r) => publicKey(r.key, r.name, r.email)));
+});
+
+apiKeysRoutes.post("/", edit, async (c) => {
+  const body = await readJson(c, z.object({
+    name: z.string().trim().min(1).max(100),
+    userId: uuidSchema,
+    scopes: z.array(z.string()).max(100).default([]),
+    expiresAt: z.string().nullish().transform((s) => (s ? new Date(s) : null)),
+  }));
+  for (const s of body.scopes) if (!isPermissionKey(s) || !SCOPE_KEYS.includes(s)) throw bad(`Portée invalide : ${s}`, "invalid_scope");
+  if (body.expiresAt && (isNaN(body.expiresAt.getTime()) || body.expiresAt.getTime() <= Date.now())) throw bad("La date d'expiration doit être dans le futur", "invalid_expiry");
+  const [owner] = await db().select().from(schema.users).where(eq(schema.users.id, body.userId));
+  if (!owner || !owner.active) throw bad("Utilisateur propriétaire invalide", "invalid_owner");
+  const { secret, hash, last4 } = newApiKey();
+  const auth = c.get("auth");
+  const [row] = await db().insert(schema.apiKeys).values({
+    name: body.name, userId: owner.id, keyHash: hash, last4, scopes: [...new Set(body.scopes)], expiresAt: body.expiresAt, createdBy: auth.user.id,
+  }).returning();
+  await audit(c, "create", "api_key", row.id, { name: row.name, owner: owner.email, scopes: row.scopes });
+  // The secret is returned here, once, and can never be read again.
+  return c.json({ key: publicKey(row, owner.name, owner.email), secret }, 201);
+});
+
+apiKeysRoutes.post("/:id/revoke", edit, async (c) => {
+  const id = param(c);
+  const [row] = await db().update(schema.apiKeys).set({ revokedAt: new Date() })
+    .where(and(eq(schema.apiKeys.id, id))).returning();
+  if (!row) throw notFound();
+  await audit(c, "revoke", "api_key", id, { name: row.name });
+  return c.json(publicKey(row, null, null));
+});
+
+// ── Request log ──────────────────────────────────────────────────────────────
+export const apiLogRoutes = new Hono<Env>();
+
+apiLogRoutes.get("/", view, async (c) => {
+  const q = readQuery(c, z.object({
+    keyId: uuidSchema.optional(),
+    status: z.string().regex(/^[1-5](\d\d|xx)$/).optional(),
+    path: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+  }));
+  const L = schema.apiRequestLog;
+  const where = and(
+    q.keyId ? eq(L.keyId, q.keyId) : undefined,
+    q.status ? (q.status.endsWith("xx")
+      ? and(gte(L.status, Number(q.status[0]) * 100), lt(L.status, Number(q.status[0]) * 100 + 100))
+      : eq(L.status, Number(q.status))) : undefined,
+    q.path ? ilike(L.path, `%${q.path.replace(/[%_\\]/g, "\\$&")}%`) : undefined,
+  );
+  const [{ n }] = await db().select({ n: count() }).from(L).where(where);
+  const items = await db()
+    .select({ log: L, keyName: schema.apiKeys.name })
+    .from(L).leftJoin(schema.apiKeys, eq(schema.apiKeys.id, L.keyId))
+    .where(where).orderBy(desc(L.at)).limit(q.limit).offset(q.offset);
+  return c.json({ total: n, items: items.map((r) => ({ ...r.log, keyName: r.keyName })) });
+});
+
+// ── Integrations ─────────────────────────────────────────────────────────────
+export const integrationsRoutes = new Hono<Env>();
+
+const PROVIDERS = {
+  mailjet: { secrets: ["apiKey", "secretKey"], config: ["senderEmail", "senderName", "replyTo"] },
+} as const;
+
+function publicIntegration(provider: keyof typeof PROVIDERS, row?: typeof schema.integrations.$inferSelect) {
+  const secrets: Record<string, string | null> = {};
+  for (const k of PROVIDERS[provider].secrets) secrets[k] = maskSecret(decryptSecret(row?.secrets[k])); // "••••1234", never the value
+  return {
+    provider, enabled: row?.enabled ?? false, config: row?.config ?? {}, secrets,
+    lastTestAt: row?.lastTestAt ?? null, lastTestOk: row?.lastTestOk ?? null, lastError: row?.lastError ?? "",
+  };
+}
+
+const getRow = async (provider: string) =>
+  (await db().select().from(schema.integrations).where(eq(schema.integrations.provider, provider)))[0];
+
+integrationsRoutes.get("/", view, async (c) => c.json([publicIntegration("mailjet", await getRow("mailjet"))]));
+
+integrationsRoutes.get("/mail-status", view, async (c) => {
+  const mj = await loadMailjet().catch(() => null);
+  return c.json({ provider: await activeProvider(), mailjetConfigured: !!mj, mailjetEnabled: !!mj?.enabled, smtpConfigured: smtpConfigured() });
+});
+
+const email = z.string().trim().email().max(200);
+const mailjetBody = z.object({
+  enabled: z.boolean(),
+  config: z.object({
+    senderEmail: email.or(z.literal("")),
+    senderName: z.string().trim().max(100).default("Arctic Cargo"),
+    replyTo: email.or(z.literal("")).default(""),
+  }),
+  secrets: z.object({ apiKey: z.string().trim().max(200).optional(), secretKey: z.string().trim().max(200).optional() }).default({}),
+});
+
+integrationsRoutes.put("/mailjet", edit, async (c) => {
+  const body = await readJson(c, mailjetBody);
+  const cur = await getRow("mailjet");
+  const secrets = { ...(cur?.secrets ?? {}) };
+  for (const k of PROVIDERS.mailjet.secrets) {
+    const v = body.secrets[k];
+    if (v) secrets[k] = encryptSecret(v); // empty / absent = keep the current secret
+  }
+  const config = { ...body.config, senderName: body.config.senderName || "Arctic Cargo" };
+  if (body.enabled && (!secrets.apiKey || !secrets.secretKey || !config.senderEmail)) {
+    throw bad("Clés API et courriel de l'expéditeur requis pour activer Mailjet", "incomplete");
+  }
+  const values = { provider: "mailjet", config, secrets, enabled: body.enabled, updatedAt: new Date() };
+  const [row] = await db().insert(schema.integrations).values(values)
+    .onConflictDoUpdate({ target: schema.integrations.provider, set: values }).returning();
+  await audit(c, "update", "integration", "mailjet", { enabled: body.enabled, config, secretsChanged: Object.keys(body.secrets).filter((k) => body.secrets[k as "apiKey"]) });
+  return c.json(publicIntegration("mailjet", row));
+});
+
+integrationsRoutes.post("/mailjet/test", edit, async (c) => {
+  const mj = await loadMailjet();
+  if (!mj) throw bad("Configurez d'abord les clés API et le courriel de l'expéditeur", "incomplete");
+  const to = c.get("auth").user.email;
+  const r = await deliverEmail({
+    to: [to], subject: "Test Mailjet — Arctic Cargo", text: "Ce courriel confirme que l'intégration Mailjet fonctionne.", context: "integration_test:mailjet",
+  }, { provider: "mailjet", retry: false });
+  const ok = r.status === "sent";
+  await db().update(schema.integrations).set({ lastTestAt: new Date(), lastTestOk: ok, lastError: ok ? "" : r.error })
+    .where(eq(schema.integrations.provider, "mailjet"));
+  await audit(c, "test", "integration", "mailjet", { ok });
+  return c.json({ ok, to, error: r.error, messageId: r.messageId, integration: publicIntegration("mailjet", await getRow("mailjet")) });
+});

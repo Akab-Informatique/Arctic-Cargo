@@ -5,9 +5,9 @@ addTranslations("fr", "translation", {
     skip: "Aller au contenu",
     phoneLabel: "Nous joindre par téléphone",
     langLabel: "Langue",
-    footer: "© {{year}} Artic Cargo. Chambres froides mobiles.",
-    metaTitle: "Réserver une chambre froide mobile | Artic Cargo",
-    metaDesc: "Consultez les disponibilités et réservez en ligne votre chambre froide mobile Artic Cargo : choisissez votre modèle, vos dates et recevez une estimation.",
+    footer: "© {{year}} Arctic Cargo. Chambres froides mobiles.",
+    metaTitle: "Réserver une chambre froide mobile | Arctic Cargo",
+    metaDesc: "Consultez les disponibilités et réservez en ligne votre chambre froide mobile Arctic Cargo : choisissez votre modèle, vos dates et recevez une estimation.",
     heroTitle: "Réservez votre chambre froide mobile",
     heroSub: "Choisissez un modèle, sélectionnez vos dates et obtenez une estimation immédiate. Votre demande est confirmée après validation par notre équipe.",
     stepModel: "1. Choisissez votre modèle",
@@ -98,7 +98,7 @@ addTranslations("fr", "translation", {
       pickup: "Récupération",
       pickupSameShort: "Même adresse que la livraison",
       policy:
-        "Un dépôt non remboursable de 25 % est exigé à la réservation. Le paiement complet est exigé 48 h avant la date de début de la location. Votre demande n'est confirmée qu'après validation par Artic Cargo.",
+        "Un dépôt non remboursable de 25 % est exigé à la réservation. Le paiement complet est exigé 48 h avant la date de début de la location. Votre demande n'est confirmée qu'après validation par Arctic Cargo.",
       consent: "J'ai lu et j'accepte ces conditions.",
       removeFile: "Retirer le fichier",
       errors: {
@@ -126,7 +126,7 @@ addTranslations("fr", "translation", {
       leadCallback: "Votre demande est bien reçue. Un membre de notre équipe vous contactera sous peu pour trouver une solution. Un courriel a été envoyé à {{email}}.",
       reference: "Numéro de référence",
       again: "Nouvelle demande",
-      note: "Votre réservation n'est confirmée qu'après validation par Artic Cargo.",
+      note: "Votre réservation n'est confirmée qu'après validation par Arctic Cargo.",
     },
   },
 });
@@ -136,9 +136,9 @@ addTranslations("en", "translation", {
     skip: "Skip to content",
     phoneLabel: "Call us",
     langLabel: "Language",
-    footer: "© {{year}} Artic Cargo. Mobile cold rooms.",
-    metaTitle: "Book a mobile cold room | Artic Cargo",
-    metaDesc: "Check availability and book your Artic Cargo mobile cold room online: choose your model and dates and get an instant estimate.",
+    footer: "© {{year}} Arctic Cargo. Mobile cold rooms.",
+    metaTitle: "Book a mobile cold room | Arctic Cargo",
+    metaDesc: "Check availability and book your Arctic Cargo mobile cold room online: choose your model and dates and get an instant estimate.",
     heroTitle: "Book your mobile cold room",
     heroSub: "Pick a model, select your dates and get an instant estimate. Your request is confirmed once our team has reviewed it.",
     stepModel: "1. Choose your model",
@@ -229,7 +229,7 @@ addTranslations("en", "translation", {
       pickup: "Pickup",
       pickupSameShort: "Same as delivery address",
       policy:
-        "A non-refundable 25% deposit is required at booking. Full payment is due 48 hours before the rental start date. Your request is only confirmed once validated by Artic Cargo.",
+        "A non-refundable 25% deposit is required at booking. Full payment is due 48 hours before the rental start date. Your request is only confirmed once validated by Arctic Cargo.",
       consent: "I have read and accept these terms.",
       removeFile: "Remove file",
       errors: {
@@ -257,7 +257,7 @@ addTranslations("en", "translation", {
       leadCallback: "Your request has been received. A team member will contact you shortly to find a solution. An email was sent to {{email}}.",
       reference: "Reference number",
       again: "New request",
-      note: "Your booking is only confirmed once validated by Artic Cargo.",
+      note: "Your booking is only confirmed once validated by Arctic Cargo.",
     },
   },
 });

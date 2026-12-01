@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router-dom";
 import { RequirePermission } from "@/components/RequirePermission";
 import { LoadingState } from "./shared";
 import "./i18n";
+import "./i18n.api";
 
 const Dashboard = lazy(() => import("./DashboardPage"));
 const Trailers = lazy(() => import("./TrailersPage"));
@@ -17,6 +18,7 @@ const CustomerNew = lazy(() => import("./CustomersPages").then((m) => ({ default
 const CustomerDetail = lazy(() => import("./CustomersPages").then((m) => ({ default: m.CustomerDetailPage })));
 const Users = lazy(() => import("./UsersPage"));
 const Settings = lazy(() => import("./SettingsPage"));
+const ApiAdmin = lazy(() => import("./ApiAdminPage"));
 const Audit = lazy(() => import("./AuditPage"));
 
 type Guard = Omit<Parameters<typeof RequirePermission>[0], "children">;
@@ -42,6 +44,7 @@ const routes: RouteObject[] = [
   { path: "/customers/:id", element: guarded({ module: "customers" }, <CustomerDetail />) },
   { path: "/admin/users", element: guarded({ module: "users" }, <Users />) },
   { path: "/admin/settings", element: guarded({ module: "settings" }, <Settings />) },
+  { path: "/admin/api", element: guarded({ module: "api" }, <ApiAdmin />) },
   { path: "/admin/audit", element: guarded({ flag: "audit.view" }, <Audit />) },
 ];
 
