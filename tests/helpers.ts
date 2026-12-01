@@ -79,3 +79,16 @@ export async function boot() {
 }
 
 export const iso = (s: string) => new Date(s).toISOString();
+
+/** Publishes a pricing version with one big zone covering Quebec (fee 150) so quotes by postal code are priced. */
+export async function publishBigZone(admin: { get: (u: string) => Promise<{ body: any }>; put: (u: string, b: unknown) => Promise<{ status: number }>; post: (u: string, b?: unknown) => Promise<{ status: number }> }, fee = 150) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const cur = (await admin.get("/pricing/config")).body.published.data;
+  cur.delivery.zones = [{
+    id: "zone-qc", name: "Québec", color: "#67B1E2", fee, priority: 1, active: true, notes: "",
+    geometry: { type: "Polygon", coordinates: [[[-80, 44], [-66, 44], [-66, 52], [-80, 52], [-80, 44]]] },
+  }];
+  const s = await admin.put("/pricing/draft", { data: cur });
+  if (s.status !== 200) throw new Error(`draft ${s.status}`);
+  const p = await admin.post("/pricing/publish", {});
+  if (p.status !== 200) throw new Error(`publish ${p.status}`);
+}

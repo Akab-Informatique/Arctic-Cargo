@@ -163,7 +163,7 @@ export default function RentalForm() {
   const [priceNotes, setPriceNotes] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [pricing, setPricing] = useState<PricingState>({ zoneId: "", hasInsurance: false, turnaround: "", override: "", overrideReason: "" });
+  const [pricing, setPricing] = useState<PricingState>({ zoneId: "", hasInsurance: false, turnaround: "", override: "", overrideReason: "", postalCode: "", deliveryNote: "", quoteId: "" });
   const insTouched = useRef(false);
   const patchPricing = (p: Partial<PricingState>) => {
     if (p.hasInsurance !== undefined) insTouched.current = true;
@@ -211,6 +211,7 @@ export default function RentalForm() {
     setPricing({
       zoneId: r.zoneId ?? "", hasInsurance: !!r.hasInsuranceProof, turnaround: r.turnaroundHours == null ? "" : String(r.turnaroundHours),
       override: r.totalOverride == null ? "" : String(r.totalOverride), overrideReason: r.totalOverrideReason ?? "",
+      postalCode: "", deliveryNote: "", quoteId: "",
     });
   }, [existing.data]);
 
@@ -257,7 +258,7 @@ export default function RentalForm() {
     if (overrideNum !== null && !pricing.overrideReason.trim()) return setError(t("price.overrideReasonRequired"));
     const tr = pricing.turnaround.trim();
     const pricingBody = {
-      zoneId: pricing.zoneId || null, hasInsuranceProof: pricing.hasInsurance,
+      zoneId: pricing.postalCode.trim() ? null : pricing.zoneId || null, ...(pricing.quoteId ? { quoteId: pricing.quoteId } : {}), hasInsuranceProof: pricing.hasInsurance,
       turnaroundHours: tr === "" ? null : Math.max(0, Math.min(720, Math.round(Number(tr)))),
       ...(can("rentals", "edit") ? { totalOverride: overrideNum, totalOverrideReason: overrideNum === null ? null : pricing.overrideReason.trim() } : {}),
     };

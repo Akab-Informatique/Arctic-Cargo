@@ -10,6 +10,7 @@ import { ForcedChangePassword, ForcedTotpSetup } from "@/pages/ForcedPages";
 import inventoryRoutes from "@/features/inventory/routes";
 import calendarRoutes from "@/features/calendar/routes";
 import bookingRoutes from "@/features/booking/routes";
+import pricingRoutes from "@/features/pricing/routes";
 
 /** Guard: login required, then forced password change, then forced 2FA setup. */
 function RequireAuth() {
@@ -40,6 +41,7 @@ function AppRoutes() {
             ...inventoryRoutes,
             ...calendarRoutes,
             ...bookingRoutes,
+            ...pricingRoutes,
             { path: "/account", element: <AccountPage /> },
             { path: "*", element: <NotFound /> },
           ],

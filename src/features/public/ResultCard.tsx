@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/format";
 import { diffDays } from "@/features/calendar/lib";
-import { money } from "./lib";
 import type { PublicModel, RangeAvailability } from "./api";
 
 interface Props {
@@ -19,11 +18,11 @@ interface Props {
   data: RangeAvailability | undefined;
   onRetry: () => void;
   onBook: () => void;
+  children?: React.ReactNode;
 }
 
 export default function ResultCard(p: Props) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language;
+  const { t } = useTranslation();
   const days = p.data?.days ?? diffDays(p.start, p.end) + 1;
   const quote = p.data?.models.find((m) => m.modelId === p.modelId);
   const model = p.models.find((m) => m.id === p.modelId);
@@ -70,16 +69,7 @@ export default function ResultCard(p: Props) {
               {model?.name ? `${model.name} · ` : ""}
               {t("pub.result.available")}
             </p>
-            {p.data?.showPrices && quote.priceFrom != null ? (
-              <div>
-                <p className="text-4xl font-bold text-navy sm:text-5xl">{money(quote.priceFrom, lang)}</p>
-                <p className="mt-1 text-sm font-medium text-foreground">{t("pub.result.from", { price: money(quote.priceFrom, lang) })}</p>
-                {quote.priceWithOwnInsurance != null && quote.priceWithOwnInsurance !== quote.priceFrom ? (
-                  <p className="mt-1 text-sm text-muted-foreground">{t("pub.result.ownInsurance", { price: money(quote.priceWithOwnInsurance, lang) })}</p>
-                ) : null}
-                <p className="mt-2 text-sm text-muted-foreground">{t("pub.result.note")}</p>
-              </div>
-            ) : null}
+            {p.children}
             <Button type="button" size="lg" className="h-12 w-full px-10 text-base sm:w-auto" onClick={p.onBook}>
               <CalendarCheck />
               {t("pub.result.book")}

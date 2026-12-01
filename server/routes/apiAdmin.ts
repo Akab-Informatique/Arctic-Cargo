@@ -7,6 +7,7 @@ import { newApiKey } from "../lib/apiKeys.ts";
 import { bad, notFound, param, readJson, readQuery, uuidSchema } from "../lib/http.ts";
 import { deliverEmail } from "../lib/mailer.ts";
 import { activeProvider, loadMailjet, smtpConfigured } from "../lib/mailProviders.ts";
+import { loadGoogleKey, testGoogle } from "../lib/geo.ts";
 import { decryptSecret, encryptSecret, maskSecret } from "../lib/secrets.ts";
 import { MODULES, isPermissionKey } from "../../shared/permissions.ts";
 
@@ -100,6 +101,7 @@ export const integrationsRoutes = new Hono<Env>();
 
 const PROVIDERS = {
   mailjet: { secrets: ["apiKey", "secretKey"], config: ["senderEmail", "senderName", "replyTo"] },
+  google_maps: { secrets: ["apiKey"], config: [] },
 } as const;
 
 function publicIntegration(provider: keyof typeof PROVIDERS, row?: typeof schema.integrations.$inferSelect) {
@@ -114,7 +116,9 @@ function publicIntegration(provider: keyof typeof PROVIDERS, row?: typeof schema
 const getRow = async (provider: string) =>
   (await db().select().from(schema.integrations).where(eq(schema.integrations.provider, provider)))[0];
 
-integrationsRoutes.get("/", view, async (c) => c.json([publicIntegration("mailjet", await getRow("mailjet"))]));
+integrationsRoutes.get("/", view, async (c) => c.json([
+  publicIntegration("mailjet", await getRow("mailjet")), publicIntegration("google_maps", await getRow("google_maps")),
+]));
 
 integrationsRoutes.get("/mail-status", view, async (c) => {
   const mj = await loadMailjet().catch(() => null);
@@ -163,4 +167,27 @@ integrationsRoutes.post("/mailjet/test", edit, async (c) => {
     .where(eq(schema.integrations.provider, "mailjet"));
   await audit(c, "test", "integration", "mailjet", { ok });
   return c.json({ ok, to, error: r.error, messageId: r.messageId, integration: publicIntegration("mailjet", await getRow("mailjet")) });
+});
+
+// Google Maps (geocoding + routes) for postal-code delivery pricing.
+integrationsRoutes.put("/google_maps", edit, async (c) => {
+  const body = await readJson(c, z.object({ enabled: z.boolean(), secrets: z.object({ apiKey: z.string().trim().max(200).optional() }).default({}) }));
+  const cur = await getRow("google_maps");
+  const secrets = { ...(cur?.secrets ?? {}) };
+  if (body.secrets.apiKey) secrets.apiKey = encryptSecret(body.secrets.apiKey);
+  if (body.enabled && !secrets.apiKey) throw bad("Clé API requise pour activer Google Maps", "incomplete");
+  const values = { provider: "google_maps", config: {}, secrets, enabled: body.enabled, updatedAt: new Date() };
+  const [row] = await db().insert(schema.integrations).values(values)
+    .onConflictDoUpdate({ target: schema.integrations.provider, set: values }).returning();
+  await audit(c, "update", "integration", "google_maps", { enabled: body.enabled, secretsChanged: !!body.secrets.apiKey });
+  return c.json(publicIntegration("google_maps", row));
+});
+
+integrationsRoutes.post("/google_maps/test", edit, async (c) => {
+  const key = await loadGoogleKey();
+  if (!key) throw bad("Enregistrez d'abord la clé API", "incomplete");
+  const r = await testGoogle(key.apiKey);
+  await db().update(schema.integrations).set({ lastTestAt: new Date(), lastTestOk: r.ok, lastError: r.error }).where(eq(schema.integrations.provider, "google_maps"));
+  await audit(c, "test", "integration", "google_maps", { ok: r.ok });
+  return c.json({ ok: r.ok, error: r.error, integration: publicIntegration("google_maps", await getRow("google_maps")) });
 });

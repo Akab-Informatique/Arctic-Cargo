@@ -1,0 +1,143 @@
+import { addTranslations } from "@/i18n";
+
+addTranslations("fr", "translation", {
+  nav: { pricing: "Tarification" },
+  price: { line: { season: "Haute saison" } },
+  pricing: {
+    title: "Tarification", subtitle: "Tarifs, livraison, haute saison et soumissions. Les modifications se font dans un brouillon, puis sont publiées.",
+    settingsMoved: "Les tarifs, taxes et zones de livraison se gèrent maintenant dans la page Tarification.", settingsMovedLink: "Ouvrir la tarification",
+    modelsNote: "Les prix propres à un modèle se gèrent dans Tarification, onglet « Remplacements par modèle ».", modelsNoteLink: "Ouvrir la tarification",
+    tabs: { rates: "Tarifs", delivery: "Livraison", season: "Haute saison", overrides: "Remplacements par modèle", quote: "Soumission", sim: "Simulateur", history: "Historique" },
+    banner: {
+      published: "Version publiée", by: "par {{name}}", on: "le {{date}}", unknownUser: "inconnu",
+      draftSaved: "Un brouillon est enregistré.", draftUnsaved: "Modifications non enregistrées.", noDraft: "Aucun brouillon : vous éditez une copie de la version publiée.",
+      editingDraft: "Vous éditez le brouillon.",
+    },
+    save: "Enregistrer le brouillon", discard: "Abandonner le brouillon", publish: "Publier", saved: "Brouillon enregistré", discarded: "Brouillon abandonné", published: "Version publiée",
+    discardTitle: "Abandonner le brouillon", discardText: "Le brouillon enregistré et vos modifications seront perdus. La version publiée reste inchangée.",
+    publishTitle: "Publier cette version", publishText: "Les nouveaux tarifs s'appliqueront immédiatement aux soumissions et aux calculs de prix. La version publiée actuelle sera archivée.",
+    publishUnsaved: "Vos modifications non enregistrées seront d'abord enregistrées dans le brouillon, puis publiées.", publishNotes: "Notes de version (facultatif)",
+    discardUnsavedOnly: "Annuler les modifications", readOnly: "Vous pouvez consulter la tarification, mais pas la modifier.",
+    rates: {
+      title: "Tarifs de location", weeklyMin: "Location minimale, 1 à 7 jours ($)", extraDay: "Jour supplémentaire après 7 jours ($)", month: "Premier mois, 30 jours ($)",
+      extraMonth: "Mois supplémentaire ($)", cleaning: "Nettoyage ($)", insurancePct: "Assurance (% de la location)", depositPct: "Dépôt non remboursable (%)",
+      balanceHoursBeforeStart: "Solde dû (heures avant le début)", taxesEnabled: "Appliquer les taxes", tpsPct: "TPS (%)", tvqPct: "TVQ (%)", rounding: "Arrondi",
+      roundingHelp: "S'applique à la location et à la livraison, avant les taxes.",
+      roundings: { none: "Aucun", dollar: "Au dollar", five: "Aux 5 $", ten: "Aux 10 $" },
+    },
+    delivery: {
+      title: "Frais de livraison", mode: "Mode de calcul", modes: { zone: "Par zone", km: "Au kilomètre", zone_plus_km: "Zone + kilomètres", max_of_zone_and_km: "Le plus élevé entre zone et kilomètres" },
+      perKmRate: "Tarif par km ($)", roundTrip: "Aller-retour (km facturés deux fois)", minFee: "Frais minimum ($)", roadFactor: "Facteur routier (si pas de calcul Google)",
+      fsaBoundaryKm: "Seuil de rappel près d'une frontière (km)", fsaBoundaryHelp: "Si la précision est limitée aux trois premiers caractères du code postal et que le point est à moins de N km d'une frontière de zone, on rappelle le client.",
+      maxRadiusKm: "Rayon de service maximal (km)", depots: "Dépôts", depotName: "Nom", depotLat: "Latitude", depotLng: "Longitude", addDepot: "Ajouter un dépôt", removeDepot: "Supprimer le dépôt",
+      noDepots: "Aucun dépôt.", newDepot: "Nouveau dépôt", zonesTitle: "Zones de livraison",
+    },
+    season: {
+      title: "Haute saison", enabled: "Activer la haute saison", help: "Un pourcentage s'ajoute au montant de location pour les jours compris dans une plage (négatif = rabais).",
+      add: "Ajouter une plage", empty: "Aucune plage.", name: "Nom", recurring: "Chaque année", start: "Début", end: "Fin", startMD: "Début (MM-JJ)", endMD: "Fin (MM-JJ)", pct: "Majoration (%)", remove: "Supprimer la plage",
+      newName: "Nouvelle plage", range: "Plage {{n}}",
+    },
+    overrides: {
+      title: "Remplacements par modèle", help: "Laissez vide pour utiliser le tarif général. Seuls les champs remplis remplacent les tarifs de ce modèle.",
+      model: "Modèle", noModels: "Aucun modèle.", reset: "Effacer", general: "général : {{value}}",
+      fields: { weeklyMin: "Location min. ($)", extraDay: "Jour suppl. ($)", month: "Mois ($)", extraMonth: "Mois suppl. ($)", cleaning: "Nettoyage ($)" },
+    },
+    quote: {
+      title: "Soumission", validDays: "Validité de la soumission (jours)", disclaimerTitle: "Avis de non-responsabilité", disclaimerFr: "Texte en français", disclaimerEn: "Texte en anglais",
+      disclaimerHelp: "Affiché sur les soumissions et le PDF.",
+    },
+    sim: {
+      title: "Simulateur", start: "Début", end: "Fin", model: "Modèle", anyModel: "Modèle par défaut", postalCode: "Code postal", address: "Adresse (facultatif)", insuranceProof: "Preuve d'assurance fournie",
+      version: "Version", draft: "Brouillon", publishedVersion: "Publiée", run: "Calculer", running: "Calcul…", needDates: "Indiquez les dates de début et de fin.", invalidDates: "La fin doit suivre le début.",
+      draftNote: "Le brouillon utilisé est la dernière version enregistrée. Enregistrez vos modifications pour les tester.", noDraftYet: "Aucun brouillon enregistré : la version publiée est utilisée.",
+      days: "{{count}} jour(s)", priced: "Prix calculé", callback: "Rappel requis", reason: "Raison", geo: "Géolocalisation", precision: "Précision", source: "Source", matchedZone: "Zone retenue",
+      noZone: "Aucune", km: "Distance", kmValue: "{{km}} km ({{source}})", depot: "Dépôt", fee: "Frais de livraison", mode: "Mode", versionUsed: "Version utilisée ({{status}})",
+      quoteNumber: "Soumission {{number}}, valide jusqu'au {{date}}", disclaimer: "Avis", notGeocoded: "Point non localisé.",
+      precisions: { address: "Adresse", postal: "Code postal", fsa: "3 premiers caractères" }, sources: { cache: "Cache", google: "Google", fsa: "Table FSA" }, kmSources: { google: "Google", estimate: "Estimation" },
+      reasons: {
+        geocode_failed: "Le code postal n'a pas pu être localisé.", outside_zones: "Le point est hors de toutes les zones de livraison.", near_boundary: "Le point est trop près d'une frontière de zone pour être certain.",
+        no_zones_drawn: "Aucune zone n'est dessinée sur la carte.", outside_radius: "Le point est hors du rayon de service.", bad_postal_code: "Code postal invalide.",
+      },
+      recent: "Soumissions récentes", recentEmpty: "Aucune soumission.", number: "Numéro", sourceCol: "Origine", outcome: "Résultat", total: "Total", dates: "Dates", created: "Créée", pdf: "PDF",
+      sources2: { public: "Public", internal: "Interne", mcp: "Assistant" }, outcomes: { priced: "Prix", callback: "Rappel" },
+    },
+    history: {
+      title: "Historique des versions", empty: "Aucune version.", status: "Statut", statuses: { draft: "Brouillon", published: "Publiée", archived: "Archivée" }, createdBy: "Créée par", createdAt: "Créée le",
+      publishedBy: "Publiée par", publishedAt: "Publiée le", notes: "Notes", restore: "Restaurer comme brouillon", restored: "Version restaurée comme brouillon",
+      restoreTitle: "Restaurer comme brouillon", restoreText: "Le brouillon actuel (et vos modifications non enregistrées) sera remplacé par cette version.",
+    },
+    gmaps: { title: "Google Maps", desc: "Clé d'API Google utilisée pour localiser les adresses et calculer les distances routières de la livraison.", testOk: "Connexion à Google Maps réussie." },
+    invalidNumber: "Valeur numérique invalide.", loadError: "Impossible de charger la tarification.", saveFailed: "Échec de l'enregistrement.",
+  },
+});
+
+addTranslations("en", "translation", {
+  nav: { pricing: "Pricing" },
+  price: { line: { season: "High season" } },
+  pricing: {
+    title: "Pricing", subtitle: "Rates, delivery, high season and quotes. Changes are made in a draft, then published.",
+    settingsMoved: "Rates, taxes and delivery zones are now managed in the Pricing page.", settingsMovedLink: "Open pricing",
+    modelsNote: "Per-model prices are managed in Pricing, \"Per-model overrides\" tab.", modelsNoteLink: "Open pricing",
+    tabs: { rates: "Rates", delivery: "Delivery", season: "High season", overrides: "Per-model overrides", quote: "Quote", sim: "Simulator", history: "History" },
+    banner: {
+      published: "Published version", by: "by {{name}}", on: "on {{date}}", unknownUser: "unknown",
+      draftSaved: "A draft is saved.", draftUnsaved: "Unsaved changes.", noDraft: "No draft: you are editing a copy of the published version.",
+      editingDraft: "You are editing the draft.",
+    },
+    save: "Save draft", discard: "Discard draft", publish: "Publish", saved: "Draft saved", discarded: "Draft discarded", published: "Version published",
+    discardTitle: "Discard draft", discardText: "The saved draft and your changes will be lost. The published version stays unchanged.",
+    publishTitle: "Publish this version", publishText: "The new prices will apply immediately to quotes and price calculations. The current published version will be archived.",
+    publishUnsaved: "Your unsaved changes will first be saved to the draft, then published.", publishNotes: "Release notes (optional)",
+    discardUnsavedOnly: "Cancel changes", readOnly: "You can view pricing but not change it.",
+    rates: {
+      title: "Rental rates", weeklyMin: "Minimum rental, 1 to 7 days ($)", extraDay: "Extra day after 7 days ($)", month: "First month, 30 days ($)",
+      extraMonth: "Extra month ($)", cleaning: "Cleaning ($)", insurancePct: "Insurance (% of rental)", depositPct: "Non-refundable deposit (%)",
+      balanceHoursBeforeStart: "Balance due (hours before start)", taxesEnabled: "Apply taxes", tpsPct: "GST (%)", tvqPct: "QST (%)", rounding: "Rounding",
+      roundingHelp: "Applies to the rental and delivery amounts, before taxes.",
+      roundings: { none: "None", dollar: "To the dollar", five: "To $5", ten: "To $10" },
+    },
+    delivery: {
+      title: "Delivery fees", mode: "Calculation mode", modes: { zone: "By zone", km: "Per kilometre", zone_plus_km: "Zone + kilometres", max_of_zone_and_km: "Higher of zone and kilometres" },
+      perKmRate: "Rate per km ($)", roundTrip: "Round trip (km billed twice)", minFee: "Minimum fee ($)", roadFactor: "Road factor (when Google routing is unavailable)",
+      fsaBoundaryKm: "Callback threshold near a boundary (km)", fsaBoundaryHelp: "When precision is limited to the first three postal code characters and the point is within N km of a zone boundary, the customer is called back.",
+      maxRadiusKm: "Maximum service radius (km)", depots: "Depots", depotName: "Name", depotLat: "Latitude", depotLng: "Longitude", addDepot: "Add a depot", removeDepot: "Remove depot",
+      noDepots: "No depots.", newDepot: "New depot", zonesTitle: "Delivery zones",
+    },
+    season: {
+      title: "High season", enabled: "Enable high season", help: "A percentage is added to the rental amount for the days inside a range (negative = discount).",
+      add: "Add a range", empty: "No ranges.", name: "Name", recurring: "Every year", start: "Start", end: "End", startMD: "Start (MM-DD)", endMD: "End (MM-DD)", pct: "Surcharge (%)", remove: "Remove range",
+      newName: "New range", range: "Range {{n}}",
+    },
+    overrides: {
+      title: "Per-model overrides", help: "Leave empty to use the general rate. Only filled fields override the rates for that model.",
+      model: "Model", noModels: "No models.", reset: "Clear", general: "general: {{value}}",
+      fields: { weeklyMin: "Min. rental ($)", extraDay: "Extra day ($)", month: "Month ($)", extraMonth: "Extra month ($)", cleaning: "Cleaning ($)" },
+    },
+    quote: {
+      title: "Quote", validDays: "Quote validity (days)", disclaimerTitle: "Disclaimer", disclaimerFr: "French text", disclaimerEn: "English text",
+      disclaimerHelp: "Shown on quotes and the PDF.",
+    },
+    sim: {
+      title: "Simulator", start: "Start", end: "End", model: "Model", anyModel: "Default model", postalCode: "Postal code", address: "Address (optional)", insuranceProof: "Insurance proof provided",
+      version: "Version", draft: "Draft", publishedVersion: "Published", run: "Calculate", running: "Calculating…", needDates: "Enter the start and end dates.", invalidDates: "The end must be after the start.",
+      draftNote: "The draft used is the last saved version. Save your changes to test them.", noDraftYet: "No saved draft: the published version is used.",
+      days: "{{count}} day(s)", priced: "Price calculated", callback: "Callback required", reason: "Reason", geo: "Geolocation", precision: "Precision", source: "Source", matchedZone: "Matched zone",
+      noZone: "None", km: "Distance", kmValue: "{{km}} km ({{source}})", depot: "Depot", fee: "Delivery fee", mode: "Mode", versionUsed: "Version used ({{status}})",
+      quoteNumber: "Quote {{number}}, valid until {{date}}", disclaimer: "Disclaimer", notGeocoded: "Point not located.",
+      precisions: { address: "Address", postal: "Postal code", fsa: "First 3 characters" }, sources: { cache: "Cache", google: "Google", fsa: "FSA table" }, kmSources: { google: "Google", estimate: "Estimate" },
+      reasons: {
+        geocode_failed: "The postal code could not be located.", outside_zones: "The point is outside every delivery zone.", near_boundary: "The point is too close to a zone boundary to be certain.",
+        no_zones_drawn: "No zone is drawn on the map.", outside_radius: "The point is outside the service radius.", bad_postal_code: "Invalid postal code.",
+      },
+      recent: "Recent quotes", recentEmpty: "No quotes.", number: "Number", sourceCol: "Source", outcome: "Outcome", total: "Total", dates: "Dates", created: "Created", pdf: "PDF",
+      sources2: { public: "Public", internal: "Internal", mcp: "Assistant" }, outcomes: { priced: "Priced", callback: "Callback" },
+    },
+    history: {
+      title: "Version history", empty: "No versions.", status: "Status", statuses: { draft: "Draft", published: "Published", archived: "Archived" }, createdBy: "Created by", createdAt: "Created on",
+      publishedBy: "Published by", publishedAt: "Published on", notes: "Notes", restore: "Restore as draft", restored: "Version restored as draft",
+      restoreTitle: "Restore as draft", restoreText: "The current draft (and your unsaved changes) will be replaced by this version.",
+    },
+    gmaps: { title: "Google Maps", desc: "Google API key used to locate addresses and compute road distances for delivery.", testOk: "Google Maps connection succeeded." },
+    invalidNumber: "Invalid numeric value.", loadError: "Unable to load pricing.", saveFailed: "Save failed.",
+  },
+});

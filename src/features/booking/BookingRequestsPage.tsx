@@ -78,7 +78,7 @@ export default function BookingRequestsPage() {
                     <span className="font-medium">{r.company}</span>
                     <span className="flex items-center gap-1"><RequestTypeBadge type={r.type} /><RequestStatusBadge status={r.status} /></span>
                   </div>
-                  <span className="text-sm">{r.modelName ?? modelName(r.modelId)}{r.trailerUnitNumber ? ` · ${r.trailerUnitNumber}` : ""}</span>
+                  <span className="text-sm">{r.modelName ?? modelName(r.modelId)}{r.trailerUnitNumber ? ` · ${r.trailerUnitNumber}` : ""}{r.quote ? ` · ${r.quote.number}` : ""}</span>
                   <HoldLine r={r} now={now} />
                   <span className="text-sm text-muted-foreground">{formatDate(r.startDate)} → {formatDate(r.endDate)}</span>
                   <span className="text-xs text-muted-foreground">{t("booking.received")} {formatDateTime(r.createdAt)}</span>
@@ -100,7 +100,7 @@ export default function BookingRequestsPage() {
                   <tr key={r.id} className="border-t hover:bg-accent/30">
                     <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
                     <td className="px-3 py-2"><div className="font-medium">{r.company}</div><div className="text-xs text-muted-foreground">{r.contactName}</div></td>
-                    <td className="px-3 py-2">{r.modelName ?? modelName(r.modelId)}{r.trailerUnitNumber ? <div className="text-xs text-muted-foreground">{t("booking.unit")} {r.trailerUnitNumber}</div> : null}<HoldLine r={r} now={now} /></td>
+                    <td className="px-3 py-2">{r.modelName ?? modelName(r.modelId)}{r.trailerUnitNumber ? <div className="text-xs text-muted-foreground">{t("booking.unit")} {r.trailerUnitNumber}</div> : null}{r.quote ? <div className="text-xs text-muted-foreground">{r.quote.number}</div> : null}<HoldLine r={r} now={now} /></td>
                     <td className="px-3 py-2 whitespace-nowrap">{formatDate(r.startDate)} → {formatDate(r.endDate)}</td>
                     <td className="px-3 py-2"><span className="flex flex-wrap items-center gap-1"><RequestTypeBadge type={r.type} /><RequestStatusBadge status={r.status} /></span></td>
                     <td className="px-3 py-2 text-right"><Button asChild size="sm" variant="outline"><Link to={`/booking-requests/${r.id}`}>{t("booking.open")}</Link></Button></td>

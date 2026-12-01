@@ -12,7 +12,7 @@ addTranslations("fr", "translation", {
     insuranceWaived: "Assurance non facturée (preuve fournie)",
     line: {
       base: "Location de base", extra_days: "Jours supplémentaires", month: "Forfait mensuel", extra_months: "Mois supplémentaires",
-      cleaning: "Nettoyage", insurance: "Assurance", delivery: "Livraison", tps: "TPS", tvq: "TVQ",
+      season: "Haute saison", cleaning: "Nettoyage", insurance: "Assurance", delivery: "Livraison", tps: "TPS", tvq: "TVQ",
     },
     qty: "{{qty}} × {{unit}}",
   },
@@ -46,7 +46,7 @@ addTranslations("en", "translation", {
     insuranceWaived: "Insurance not charged (proof provided)",
     line: {
       base: "Base rental", extra_days: "Extra days", month: "Monthly rate", extra_months: "Extra months",
-      cleaning: "Cleaning", insurance: "Insurance", delivery: "Delivery", tps: "GST", tvq: "QST",
+      season: "High season", cleaning: "Cleaning", insurance: "Insurance", delivery: "Delivery", tps: "GST", tvq: "QST",
     },
     qty: "{{qty}} × {{unit}}",
   },

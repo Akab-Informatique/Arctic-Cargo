@@ -16,6 +16,17 @@ export async function seedRoles() {
   }
 }
 
+/** One-time: roles created before the pricing module existed (Répartiteur) get pricing.view. */
+async function grantPricingView() {
+  const [flag] = await db().select().from(schema.settings).where(eq(schema.settings.key, "seeded_pricing_view"));
+  if (flag) return;
+  const [r] = await db().select().from(schema.roles).where(eq(schema.roles.name, "Répartiteur"));
+  if (r && !r.permissions.includes("pricing.view")) {
+    await db().update(schema.roles).set({ permissions: [...r.permissions, "pricing.view"] }).where(eq(schema.roles.id, r.id));
+  }
+  await db().insert(schema.settings).values({ key: "seeded_pricing_view", value: "1" }).onConflictDoNothing();
+}
+
 export async function seedSettings() {
   const defaults: Record<string, string> = {
     turnaround_hours: "24",
@@ -64,6 +75,7 @@ export async function seedDemo() {
 
 export async function runSeed(opts: { demo?: boolean } = {}) {
   await seedRoles();
+  await grantPricingView();
   await seedSettings();
   await seedAdmin();
   if (opts.demo ?? process.env.SEED_DEMO === "true") await seedDemo();

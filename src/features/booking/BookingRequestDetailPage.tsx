@@ -17,6 +17,7 @@ import { DeclineDialog } from "./DeclineDialog";
 import { countdown, useNow } from "./countdown";
 import { rentalParams } from "./requestActions";
 import "./i18n";
+import { QuoteCard } from "./QuoteCard";
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -188,6 +189,8 @@ export default function BookingRequestDetailPage() {
             </dl>
           ) : <p className="text-sm text-muted-foreground">{t("booking.detail.noEstimate")}</p>}
         </Card>
+
+        {r.quote ? <QuoteCard quote={r.quote} /> : null}
 
         <Card title={t("booking.detail.technical")}>
           <dl className="flex flex-col gap-2">

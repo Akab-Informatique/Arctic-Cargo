@@ -7,6 +7,7 @@ import { audit, requireModule, type Env } from "../lib/auth.ts";
 import { HttpError, notFound, param, readJson, readQuery } from "../lib/http.ts";
 import { readAllSettings } from "../lib/finance.ts";
 import { expireHolds, extendHold, holdHours, removeHold, sendDeclineEmail } from "../lib/booking.ts";
+import { loadQuote, quoteJson } from "../lib/quotes.ts";
 import { fileMeta } from "../lib/files.ts";
 
 const BR = schema.bookingRequests;
@@ -30,8 +31,9 @@ async function detail(id: string) {
     ? await db().select({ id: schema.customers.id }).from(schema.customers).where(sql`lower(${schema.customers.email}) = ${r.email.toLowerCase()}`).limit(1)
     : [];
   const [hold] = await db().select().from(schema.trailerPeriods).where(and(eq(schema.trailerPeriods.bookingRequestId, id), eq(schema.trailerPeriods.kind, "hold")));
+  const quote = r.quoteId ? await loadQuote(r.quoteId) : null;
   return {
-    ...r, modelName: model?.name ?? null, trailerUnitNumber: trailer?.u ?? null,
+    ...r, quote: quote ? await quoteJson(quote) : null, modelName: model?.name ?? null, trailerUnitNumber: trailer?.u ?? null,
     insuranceFile: file ? fileMeta(file) : null, matchedCustomerId: match?.id ?? null,
     hold: hold ? { periodId: hold.id, expiresAt: hold.expiresAt, active: !!hold.expiresAt && hold.expiresAt.getTime() > Date.now() } : null,
   };
@@ -51,12 +53,13 @@ bookingRoutes.get("/", async (c) => {
     limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).default(0),
   }));
   const where = and(q.status ? eq(BR.status, q.status) : undefined, q.type ? eq(BR.type, q.type) : undefined);
-  const items = await db().select({ r: BR, modelName: schema.trailerModels.name, unit: schema.trailers.unitNumber }).from(BR)
+  const items = await db().select({ r: BR, modelName: schema.trailerModels.name, unit: schema.trailers.unitNumber, quoteNumber: schema.quotes.number }).from(BR)
+    .leftJoin(schema.quotes, eq(schema.quotes.id, BR.quoteId))
     .leftJoin(schema.trailerModels, eq(schema.trailerModels.id, BR.modelId))
     .leftJoin(schema.trailers, eq(schema.trailers.id, BR.trailerId))
     .where(where).orderBy(desc(BR.createdAt)).limit(q.limit).offset(q.offset);
   const [{ total }] = await db().select({ total: sql<number>`count(*)::int` }).from(BR).where(where);
-  return c.json({ items: items.map((x) => ({ ...x.r, modelName: x.modelName, trailerUnitNumber: x.unit })), total });
+  return c.json({ items: items.map((x) => ({ ...x.r, modelName: x.modelName, trailerUnitNumber: x.unit, quote: x.quoteNumber ? { number: x.quoteNumber } : null })), total });
 });
 
 bookingRoutes.get("/:id", async (c) => {

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { ADMIN, boot } from "./helpers.ts";
+import { ADMIN, boot, publishBigZone } from "./helpers.ts";
 
 let t: Awaited<ReturnType<typeof boot>>;
 let admin: InstanceType<Awaited<ReturnType<typeof boot>>["Client"]>;
@@ -13,7 +13,7 @@ let seq = 0;
 function form(over: Record<string, string | File | undefined> = {}) {
   const base: Record<string, string | File | undefined> = {
     modelId: modelA, startDate: addDays(40), endDate: addDays(43), company: "Acme Inc.", contactName: "Jeanne Client",
-    email: "jeanne@acme.example", phone: "514-555-0100", billingAddress: "1 rue Facture, Montréal", deliveryAddress: "2 rue Livraison, Laval",
+    email: "jeanne@acme.example", phone: "514-555-0100", billingAddress: "1 rue Facture, Montréal", deliveryAddress: "2 rue Livraison, Laval", deliveryPostalCode: "J7Y 2K1",
     deliveryTime: "10:00", pickupAddress: "", hasOwnInsurance: "no", notes: "Merci", language: "fr", consent: "true", website: "", ...over,
   };
   const f = new FormData();
@@ -32,6 +32,7 @@ beforeAll(async () => {
   });
   admin = await t.loggedIn(ADMIN.email, ADMIN.password);
   anon = new t.Client();
+  await publishBigZone(admin);
   const [a, b] = await t.db.insert(t.schema.trailerModels).values([
     { name: "Modèle A", description: "Public A", lengthFt: 20, widthFt: 8, tempMinC: -20, tempMaxC: 10 },
     { name: "Modèle B", description: "Public B", lengthFt: 10, widthFt: 7 },
@@ -62,7 +63,7 @@ describe("public availability never leaks", () => {
     expect(a.body.map((m: { name: string }) => m.name).sort()).toEqual(["Modèle A", "Modèle B"]);
     expect(Object.keys(a.body[0]).sort()).toEqual(["description", "id", "lengthFt", "photoUrl", "tempMaxC", "tempMinC", "widthFt", "name"].sort());
     expect(c.body.models[0].available).toBe(true);
-    expect(c.body.models[0].priceFrom).toBeGreaterThan(0);
+    expect(c.body.models[0].priceFrom).toBeNull(); // prices only come from /public/quote (postal code required)
   });
 
   it("daily lists only available models (never reports unavailability)", async () => {

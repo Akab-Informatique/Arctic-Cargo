@@ -1,25 +1,139 @@
 import { Hono } from "hono";
-import { asc, count, eq } from "drizzle-orm";
+import { asc, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/index.ts";
 import { audit, hasPermission, requireAuth, requirePermission, type Env } from "../lib/auth.ts";
 import { HttpError, bad, isoDate, notFound, param, readJson, readQuery, uuidSchema } from "../lib/http.ts";
-import { buildQuote } from "../lib/finance.ts";
+import type { PricingConfig } from "../../shared/pricingConfig.ts";
+import { normalizePostalCode } from "../lib/geo.ts";
+import {
+  discardDraft, draftRow, listVersions, pricingConfigSchema, publishDraft, publishedConfig, publishedRow, saveDraft, versionJson, versionRow,
+} from "../lib/pricingVersions.ts";
+import { computeQuote, loadQuote, modelName, quoteJson, quotePdf, saveQuote } from "../lib/quotes.ts";
 
-// ── Pricing quote ────────────────────────────────────────────────────────────
+// ── Pricing: versions, quotes ────────────────────────────────────────────────
 export const pricingRoutes = new Hono<Env>();
+const pview = requirePermission("pricing", "view");
+const pedit = requirePermission("pricing", "edit");
 
-pricingRoutes.post("/quote", requirePermission("rentals", "view"), async (c) => {
-  const b = await readJson(c, z.object({
-    modelId: uuidSchema.nullable().optional(),
-    trailerId: uuidSchema.nullable().optional(),
-    startAt: isoDate,
-    endAt: isoDate,
-    zoneId: uuidSchema.nullable().optional(),
-    hasInsuranceProof: z.boolean().optional(),
-  }));
+pricingRoutes.get("/config", pview, async (c) => {
+  const pub = await publishedRow();
+  const draft = await draftRow();
+  return c.json({ published: await versionJson(pub), draft: draft ? await versionJson(draft) : null });
+});
+
+pricingRoutes.put("/draft", pedit, async (c) => {
+  const b = await readJson(c, z.object({ data: pricingConfigSchema, notes: z.string().max(2000).optional() }));
+  const row = await saveDraft(b.data as unknown as PricingConfig, b.notes, c.get("auth").user.id);
+  await audit(c, "save_draft", "pricing_version", row.id, {});
+  return c.json(await versionJson(row));
+});
+
+pricingRoutes.delete("/draft", pedit, async (c) => {
+  await discardDraft();
+  await audit(c, "discard_draft", "pricing_version", "", {});
+  return c.json({ ok: true });
+});
+
+pricingRoutes.post("/publish", pedit, async (c) => {
+  const b = await readJson(c, z.object({ notes: z.string().max(2000).optional() }));
+  const row = await publishDraft(c.get("auth").user.id, b.notes);
+  await audit(c, "publish", "pricing_version", row.id, {});
+  return c.json({ published: await versionJson(row) });
+});
+
+pricingRoutes.get("/versions", pview, async (c) => c.json(await Promise.all((await listVersions()).map(versionJson))));
+
+pricingRoutes.post("/versions/:id/restore", pedit, async (c) => {
+  const src = await versionRow(param(c));
+  const row = await saveDraft(src.data, `Copie de la version du ${src.createdAt.toISOString().slice(0, 10)}`, c.get("auth").user.id);
+  await audit(c, "restore_draft", "pricing_version", row.id, { from: src.id });
+  return c.json(await versionJson(row));
+});
+
+const quoteBody = z.object({
+  modelId: uuidSchema.nullable().optional(),
+  trailerId: uuidSchema.nullable().optional(),
+  startAt: isoDate,
+  endAt: isoDate,
+  zoneId: uuidSchema.nullable().optional(),
+  postalCode: z.string().max(20).nullable().optional(),
+  address: z.string().max(500).nullable().optional(),
+  hasInsuranceProof: z.boolean().optional(),
+  version: z.enum(["published", "draft"]).default("published"),
+  save: z.boolean().optional(),
+});
+
+pricingRoutes.post("/quote", requireAuth, async (c) => {
+  const auth = c.get("auth");
+  if (!hasPermission(auth, "rentals.view") && !hasPermission(auth, "pricing.view")) {
+    throw new HttpError(403, "Permission refusée", "forbidden", { permission: "rentals.view" });
+  }
+  const b = await readJson(c, quoteBody);
   if (b.endAt <= b.startAt) throw bad("La fin doit suivre le début");
-  return c.json(await buildQuote(db(), b));
+  if (b.version === "draft" && !hasPermission(auth, "pricing.view")) throw new HttpError(403, "Permission refusée", "forbidden", { permission: "pricing.view" });
+  let modelId = b.modelId ?? null;
+  if (b.trailerId) {
+    const [t] = await db().select({ modelId: schema.trailers.modelId }).from(schema.trailers).where(eq(schema.trailers.id, b.trailerId));
+    if (!t) throw bad("Remorque inconnue", "unknown_trailer");
+    modelId = t.modelId;
+  }
+  const postalCode = b.postalCode?.trim() || null;
+  if (postalCode && !normalizePostalCode(postalCode)) throw bad("Code postal invalide", "bad_postal_code");
+  const req = {
+    modelId, startAt: b.startAt, endAt: b.endAt, postalCode, address: b.address ?? null, hasInsuranceProof: b.hasInsuranceProof,
+    zoneId: postalCode ? null : b.zoneId ?? null, version: b.version,
+  };
+  const r = await computeQuote(req);
+  const meta = { versionId: r.versionId, versionStatus: r.versionStatus };
+  if (r.outcome === "callback") return c.json({ outcome: "callback", reason: r.reason, delivery: r.delivery, geo: r.geo, ...meta });
+  const save = b.version === "published" && (b.save ?? !!postalCode);
+  const row = save ? await saveQuote(req, r, { source: "internal", createdBy: auth.user.id, modelName: await modelName(modelId) }) : null;
+  return c.json({
+    outcome: "priced", ...r.breakdown, quote: row ? { id: row.id, number: row.number, validUntil: row.validUntil } : null,
+    delivery: r.delivery, geo: r.geo, ...meta, disclaimer: r.config.disclaimer, validDays: r.config.rates.quoteValidDays,
+  });
+});
+
+pricingRoutes.get("/quotes", pview, async (c) => {
+  const q = readQuery(c, z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }));
+  const rows = await db().select().from(schema.quotes).orderBy(desc(schema.quotes.createdAt)).limit(q.limit);
+  return c.json({
+    items: rows.map((r) => {
+      const i = r.inputs as { postalCode?: string; modelName?: string; startAt?: string; endAt?: string };
+      return {
+        id: r.id, number: r.number, source: r.source, outcome: r.outcome, total: r.total == null ? null : Number(r.total), validUntil: r.validUntil,
+        createdAt: r.createdAt, postalCode: i.postalCode ?? null, modelName: i.modelName ?? null, startAt: i.startAt ?? null, endAt: i.endAt ?? null,
+      };
+    }),
+  });
+});
+
+async function quoteOr404(id: string) {
+  const q = await loadQuote(id);
+  if (!q) throw notFound();
+  return q;
+}
+
+pricingRoutes.get("/quotes/:id", requireAuth, async (c) => {
+  const auth = c.get("auth");
+  if (!hasPermission(auth, "pricing.view") && !hasPermission(auth, "rentals.view") && !hasPermission(auth, "booking_requests.view")) {
+    throw new HttpError(403, "Permission refusée", "forbidden");
+  }
+  return c.json(await quoteJson(await quoteOr404(param(c))));
+});
+
+pricingRoutes.get("/quotes/:id/pdf", requireAuth, async (c) => {
+  const auth = c.get("auth");
+  if (!hasPermission(auth, "pricing.view") && !hasPermission(auth, "rentals.view") && !hasPermission(auth, "booking_requests.view")) {
+    throw new HttpError(403, "Permission refusée", "forbidden");
+  }
+  const q = await quoteOr404(param(c));
+  const lang = c.req.query("lang") === "en" ? "en" : q.language === "en" ? "en" : "fr";
+  const { config } = await publishedConfig();
+  const cfg = q.pricingVersionId ? (await versionRow(q.pricingVersionId).catch(() => null))?.data ?? config : config;
+  const pdf = await quotePdf(q, lang, cfg);
+  return new Response(new Uint8Array(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${q.number}.pdf"` } });
 });
 
 // ── Delivery zones ───────────────────────────────────────────────────────────

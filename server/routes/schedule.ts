@@ -6,6 +6,7 @@ import { audit, requireAuth, requireModule, requirePermission, type Env } from "
 import { addDays, bad, isoDate, notFound, param, readJson, readQuery, today, uuidSchema } from "../lib/http.ts";
 import { addDaysKey, auditForced, checkConflicts, findConflicts, periodBlocks, torontoDateKey, torontoDayStart, turnaroundHours, usableTrailer, withTrailerLock, type Conflict } from "../lib/scheduling.ts";
 import { dueRows, documentsWithFiles } from "./fleet.ts";
+import { loadQuote } from "../lib/quotes.ts";
 import { buildQuote, customerProofValid, effectiveTotal, financeFor, type Finance } from "../lib/finance.ts";
 import { notifyNewRental } from "../lib/mailer.ts";
 import { fileMeta, removeFileRow, saveUpload } from "../lib/files.ts";
@@ -125,6 +126,7 @@ const rentalFields = z.object({
   priceNotes: z.string().max(5000).default(""),
   notes: z.string().max(5000).default(""),
   zoneId: uuidSchema.nullable().optional(),
+  quoteId: uuidSchema.nullable().optional(),
   hasInsuranceProof: z.boolean().optional(),
   totalOverride: z.number().min(0).max(10_000_000).nullable().optional(),
   totalOverrideReason: z.string().max(500).optional(),
@@ -153,8 +155,20 @@ async function loadRental(id: string) {
 }
 
 /** Pricing snapshot to store for a rental whose pricing inputs are `i`. */
-async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endAt: Date; zoneId?: string | null; hasInsuranceProof: boolean }) {
-  return { pricing: (await buildQuote(tx, i)) as unknown as Record<string, unknown> };
+async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endAt: Date; zoneId?: string | null; quoteId?: string | null; hasInsuranceProof: boolean }) {
+  let fixedDeliveryFee: number | null = null;
+  if (i.quoteId) {
+    const q = await loadQuote(i.quoteId, tx);
+    if (!q) throw bad("Soumission inconnue", "unknown_quote");
+    const d = q.delivery as { outcome?: string; fee?: number } | null;
+    if (d?.outcome === "priced" && typeof d.fee === "number") fixedDeliveryFee = d.fee;
+    else if (q.breakdown) fixedDeliveryFee = (q.breakdown as { lines?: { kind: string; amount: number }[] }).lines?.find((l) => l.kind === "delivery")?.amount ?? 0;
+  }
+  return { pricing: (await buildQuote(tx, { ...i, fixedDeliveryFee: i.zoneId ? null : fixedDeliveryFee })) as unknown as Record<string, unknown> };
+}
+
+async function linkQuote(quoteId: string | null | undefined, rentalId: string) {
+  if (quoteId) await db().update(schema.quotes).set({ rentalId }).where(eq(schema.quotes.id, quoteId));
 }
 
 function overrideColumns(b: { totalOverride?: number | null; totalOverrideReason?: string }) {
@@ -208,6 +222,7 @@ rentalsRoutes.post("/", async (c) => {
     });
     return r;
   });
+  await linkQuote(row.quoteId, row.id);
   await audit(c, "create", "rental", row.id, { trailerId: row.trailerId, customerId: row.customerId, status: row.status });
   if (forced.length) await auditForced(c, "rental", row.id, forced);
   const created = await loadRental(row.id);
@@ -246,11 +261,12 @@ rentalsRoutes.patch("/:id", async (c) => {
     }
     const proof = hasInsuranceProof ?? (customerChanged && !cur.insuranceFileId ? customerProofValid(cust, next.endAt) : cur.hasInsuranceProof);
     const zoneId = b.zoneId !== undefined ? b.zoneId : cur.zoneId;
-    const repriced = !cur.pricing || trailerChanged || timingChanged || zoneId !== cur.zoneId || proof !== cur.hasInsuranceProof;
+    const quoteId = b.quoteId !== undefined ? b.quoteId : cur.quoteId;
+    const repriced = !cur.pricing || trailerChanged || timingChanged || zoneId !== cur.zoneId || quoteId !== cur.quoteId || proof !== cur.hasInsuranceProof;
     const frozen = cur.status === "cancelled" || cur.status === "closed";
     await tx.update(R).set({
       ...vals, ...ovr, hasInsuranceProof: proof,
-      ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, hasInsuranceProof: proof }) : {}),
+      ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, quoteId, hasInsuranceProof: proof }) : {}),
       updatedAt: new Date(),
     }).where(eq(R.id, id));
     if (cur.status !== "cancelled") {
@@ -259,6 +275,7 @@ rentalsRoutes.patch("/:id", async (c) => {
       if (!upd.length) await tx.insert(P).values({ trailerId: next.trailerId, kind: "rental", startAt: next.startAt, endAt: next.endAt, title: cust.company, rentalId: id });
     }
   });
+  if (b.quoteId) await linkQuote(b.quoteId, id);
   await audit(c, "update", "rental", id, { fields: Object.keys(vals) });
   if (forced.length) await auditForced(c, "rental", id, forced);
   return c.json(await loadRental(id));
@@ -352,7 +369,7 @@ rentalsRoutes.post("/:id/insurance-proof", async (c) => {
   const file = await saveUpload(body["file"], "image_or_pdf", { type: "rental", id }, c.get("auth").user.id);
   try {
     const frozen = cur.status === "cancelled" || cur.status === "closed";
-    const pricing = frozen ? {} : await pricingColumns(db(), { trailerId: cur.trailerId, startAt: cur.startAt, endAt: cur.endAt, zoneId: cur.zoneId, hasInsuranceProof: true });
+    const pricing = frozen ? {} : await pricingColumns(db(), { trailerId: cur.trailerId, startAt: cur.startAt, endAt: cur.endAt, zoneId: cur.zoneId, quoteId: cur.quoteId, hasInsuranceProof: true });
     await db().update(R).set({ insuranceFileId: file.id, hasInsuranceProof: true, ...pricing, updatedAt: new Date() }).where(eq(R.id, id));
   } catch (e) {
     await removeFileRow(file.id);
@@ -370,7 +387,7 @@ rentalsRoutes.delete("/:id/insurance-proof", async (c) => {
   const [cust] = await db().select().from(C).where(eq(C.id, cur.customerId));
   const proof = !!cust && customerProofValid(cust, cur.endAt);
   const frozen = cur.status === "cancelled" || cur.status === "closed";
-  const pricing = frozen ? {} : await pricingColumns(db(), { trailerId: cur.trailerId, startAt: cur.startAt, endAt: cur.endAt, zoneId: cur.zoneId, hasInsuranceProof: proof });
+  const pricing = frozen ? {} : await pricingColumns(db(), { trailerId: cur.trailerId, startAt: cur.startAt, endAt: cur.endAt, zoneId: cur.zoneId, quoteId: cur.quoteId, hasInsuranceProof: proof });
   await db().update(R).set({ insuranceFileId: null, hasInsuranceProof: proof, ...pricing, updatedAt: new Date() }).where(eq(R.id, id));
   await removeFileRow(cur.insuranceFileId);
   await audit(c, "insurance_proof_remove", "rental", id, {});

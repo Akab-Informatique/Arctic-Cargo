@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  CalendarDays, CalendarSearch, Inbox, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Truck, UserCircle, Users, Wrench,
+  CalendarDays, CalendarSearch, Inbox, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Tag, Truck, UserCircle, Users, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, useCan } from "@/lib/auth";
 import { api } from "@/lib/api";
 import "@/features/booking/i18n";
+import "@/features/pricing/i18n";
 import { setLocale, currentLocale } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -30,6 +31,7 @@ const MAIN: NavEntry[] = [
   { to: "/agenda", labelKey: "nav.agenda", icon: ClipboardList, gate: { module: "agenda" } },
   { to: "/booking-requests", labelKey: "nav.bookingRequests", icon: Inbox, gate: { module: "booking_requests" }, badge: "bookingNew" },
   { to: "/customers", labelKey: "nav.customers", icon: Users, gate: { module: "customers" } },
+  { to: "/pricing", labelKey: "nav.pricing", icon: Tag, gate: { module: "pricing" } },
 ];
 const ADMIN: NavEntry[] = [
   { to: "/admin/users", labelKey: "nav.users", icon: ShipWheel, gate: { module: "users" } },

@@ -30,7 +30,46 @@ export interface BookingResponse {
   outcome: "held" | "callback";
   holdHours: number | null;
   reference: string;
+  quote?: { number: string } | null;
   request: { modelName: string; startDate: string; endDate: string; days: number; company: string; contactName: string; email: string };
+}
+export interface QuoteLine {
+  kind: "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
+  quantity: number;
+  unitAmount: number;
+  amount: number;
+  note?: string;
+}
+export interface PublicQuote {
+  number: string;
+  token: string;
+  validUntil: string;
+  validDays: number;
+  days: number;
+  modelName: string;
+  startDate: string;
+  endDate: string;
+  postalCode: string;
+  lines: QuoteLine[];
+  insuranceWaived: boolean;
+  subtotal: number;
+  tps: number;
+  tvq: number;
+  total: number;
+  deposit: number;
+  balance: number;
+  balanceDueAt: string | null;
+}
+export type PublicQuoteResponse = { outcome: "priced"; quote: PublicQuote; disclaimer: string } | { outcome: "callback" };
+export interface QuoteInput {
+  modelId: string;
+  startDate: string;
+  endDate: string;
+  deliveryTime?: string;
+  postalCode: string;
+  address?: string;
+  hasOwnInsurance: boolean;
+  language: "fr" | "en";
 }
 export interface Issue {
   path: (string | number)[];
@@ -53,7 +92,7 @@ export class PublicApiError extends Error {
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api/public${path}`, { ...init, headers: { Accept: "application/json" }, credentials: "omit" });
+    res = await fetch(`/api/public${path}`, { ...init, headers: { Accept: "application/json", ...((init?.headers as Record<string, string> | undefined) ?? {}) }, credentials: "omit" });
   } catch {
     throw new PublicApiError(0, "network", "network");
   }
@@ -76,5 +115,9 @@ export const publicApi = {
   models: () => req<PublicModel[]>("/models"),
   daily: (start: string, end: string) => req<DailyAvailability>(`/availability/daily?start=${start}&end=${end}`),
   availability: (start: string, end: string) => req<RangeAvailability>(`/availability?start=${start}&end=${end}`),
+  quote: (body: QuoteInput) =>
+    req<PublicQuoteResponse>("/quote", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+  emailQuote: (number: string, body: { token: string; email: string; language: "fr" | "en" }) =>
+    req<{ ok: true }>(`/quote/${encodeURIComponent(number)}/email`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
   submit: (form: FormData) => req<BookingResponse>("/booking-requests", { method: "POST", body: form }),
 };

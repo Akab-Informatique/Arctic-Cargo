@@ -1,0 +1,242 @@
+// The single quote engine: version + geo + delivery + rental price -> breakdown, persisted as a numbered quote.
+import crypto from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import PDFDocument from "pdfkit";
+import { db, schema } from "../db/index.ts";
+import { disclaimerFor, type DeliveryOutcome, type GeoResult, type PricingConfig } from "../../shared/pricingConfig.ts";
+import { haversineKm, computeDelivery, nearestDepot } from "./delivery.ts";
+import { geocode, roadDistanceKm } from "./geo.ts";
+import { bad } from "./http.ts";
+import { computePrice, seasonPctForRange, type PriceBreakdown, type PriceLine, type PricingRules } from "./pricing.ts";
+import { configFor, publishedConfig } from "./pricingVersions.ts";
+import { torontoDateKey } from "./scheduling.ts";
+import { deliverEmail } from "./mailer.ts";
+import type { Q } from "./scheduling.ts";
+
+export type QuoteRow = typeof schema.quotes.$inferSelect;
+
+/** Rates (+ model overrides) of a config as engine rules. */
+export function rulesForConfig(cfg: PricingConfig, modelId?: string | null): PricingRules {
+  const r = cfg.rates;
+  const o = (modelId && cfg.modelOverrides[modelId]) || {};
+  return {
+    weeklyMin: o.weeklyMin ?? r.weeklyMin, extraDay: o.extraDay ?? r.extraDay, month: o.month ?? r.month, extraMonth: o.extraMonth ?? r.extraMonth,
+    cleaning: o.cleaning ?? r.cleaning, insurancePct: r.insurancePct, depositPct: r.depositPct, taxesEnabled: r.taxesEnabled,
+    tpsPct: r.tpsPct, tvqPct: r.tvqPct, balanceHoursBeforeStart: r.balanceHoursBeforeStart,
+  };
+}
+
+export type QuoteRequest = {
+  modelId?: string | null; startAt: Date; endAt: Date; postalCode?: string | null; address?: string | null;
+  hasInsuranceProof?: boolean; zoneId?: string | null; fixedDeliveryFee?: number | null;
+  version?: "published" | "draft"; language?: string;
+};
+export type QuoteResult =
+  | { outcome: "priced"; breakdown: PriceBreakdown; delivery: DeliveryOutcome | null; geo: GeoResult | null; versionId: string; versionStatus: "published" | "draft"; config: PricingConfig }
+  | { outcome: "callback"; reason: string; delivery: DeliveryOutcome; geo: GeoResult | null; versionId: string; versionStatus: "published" | "draft"; config: PricingConfig };
+
+/** Pure-ish computation (reads config, geocodes). Never persists. */
+export async function computeQuote(req: QuoteRequest, q: Q = db()): Promise<QuoteResult> {
+  const v = await configFor(req.version ?? "published", q);
+  const cfg = v.config;
+  const base = { versionId: v.id, versionStatus: v.status, config: cfg };
+  let deliveryFee = 0;
+  let delivery: DeliveryOutcome | null = null;
+  let geo: GeoResult | null = null;
+  if (req.postalCode) {
+    geo = await geocode({ postalCode: req.postalCode, address: req.address });
+    if (!geo.ok) {
+      const reason = geo.reason === "bad_postal_code" ? "bad_postal_code" : "geocode_failed";
+      return { outcome: "callback", reason, delivery: { outcome: "callback", reason }, geo, ...base };
+    }
+    const pt = { lat: geo.lat!, lng: geo.lng! };
+    const near = nearestDepot(cfg.delivery.depots, pt);
+    const road = cfg.delivery.mode !== "zone" && near ? await roadDistanceKm(near.depot, pt, cfg.delivery.roadFactor) : near ? { km: haversineKm(near.depot, pt) * cfg.delivery.roadFactor, source: "estimate" as const } : null;
+    delivery = computeDelivery(cfg.delivery, pt, geo.precision, road);
+    if (delivery.outcome === "callback") return { outcome: "callback", reason: delivery.reason, delivery, geo, ...base };
+    deliveryFee = delivery.fee;
+  } else if (req.fixedDeliveryFee != null) {
+    deliveryFee = req.fixedDeliveryFee;
+  } else if (req.zoneId) {
+    const z = cfg.delivery.zones.find((x) => x.id === req.zoneId);
+    if (z) deliveryFee = z.fee;
+    else {
+      const [legacy] = await q.select().from(schema.deliveryZones).where(eq(schema.deliveryZones.id, req.zoneId));
+      if (!legacy) throw bad("Zone de livraison inconnue", "unknown_zone");
+      deliveryFee = Number(legacy.fee);
+    }
+  }
+  const days = Math.max(1, Math.ceil((req.endAt.getTime() - req.startAt.getTime()) / 86_400_000 - 1e-9));
+  const breakdown = computePrice({
+    startAt: req.startAt, endAt: req.endAt, rules: rulesForConfig(cfg, req.modelId), deliveryFee, hasInsuranceProof: !!req.hasInsuranceProof,
+    seasonPct: seasonPctForRange(torontoDateKey(req.startAt), days, cfg.highSeason), rounding: cfg.rates.rounding,
+  });
+  return { outcome: "priced", breakdown, delivery, geo, ...base };
+}
+
+async function nextNumber(): Promise<string> {
+  const res = (await db().execute(sql`select nextval('quote_number_seq') as n`)) as unknown as { rows: { n: string | number }[] };
+  const n = Number(res.rows[0].n);
+  return `S-${new Date().getFullYear()}-${String(n).padStart(6, "0")}`;
+}
+
+export type SaveOpts = { source: "public" | "internal" | "mcp"; createdBy?: string | null; language?: string; modelName?: string | null };
+
+/** Persists a priced result as a numbered quote. */
+export async function saveQuote(req: QuoteRequest, r: Extract<QuoteResult, { outcome: "priced" }>, o: SaveOpts): Promise<QuoteRow> {
+  const validDays = r.config.rates.quoteValidDays;
+  const [row] = await db().insert(schema.quotes).values({
+    number: await nextNumber(), accessToken: crypto.randomBytes(18).toString("base64url"), pricingVersionId: r.versionId,
+    source: o.source, outcome: "priced", language: o.language ?? "fr", createdBy: o.createdBy ?? null,
+    inputs: {
+      modelId: req.modelId ?? null, modelName: o.modelName ?? null, startAt: req.startAt.toISOString(), endAt: req.endAt.toISOString(),
+      postalCode: req.postalCode ?? null, address: req.address ?? null, hasInsuranceProof: !!req.hasInsuranceProof, zoneId: req.zoneId ?? null,
+    },
+    geo: r.geo as unknown as Record<string, unknown> | null, delivery: r.delivery as unknown as Record<string, unknown> | null,
+    breakdown: r.breakdown as unknown as Record<string, unknown>,
+    total: r.breakdown.total.toFixed(2), deposit: r.breakdown.deposit.toFixed(2),
+    validUntil: new Date(Date.now() + validDays * 86_400_000),
+  }).returning();
+  return row;
+}
+
+export async function modelName(modelId: string | null | undefined): Promise<string | null> {
+  if (!modelId) return null;
+  const [m] = await db().select({ n: schema.trailerModels.name }).from(schema.trailerModels).where(eq(schema.trailerModels.id, modelId));
+  return m?.n ?? null;
+}
+
+export async function loadQuote(id: string, q: Q = db()): Promise<QuoteRow | null> {
+  const [row] = await q.select().from(schema.quotes).where(eq(schema.quotes.id, id));
+  return row ?? null;
+}
+
+/** Full quote for staff screens. */
+export async function quoteJson(q: QuoteRow) {
+  const { config } = q.pricingVersionId
+    ? await db().select().from(schema.pricingVersions).where(eq(schema.pricingVersions.id, q.pricingVersionId)).then((r) => ({ config: r[0]?.data ?? null }))
+    : { config: null };
+  const cfg = config ?? (await publishedConfig()).config;
+  const { accessToken: _t, emailSends: _e, ...rest } = q;
+  return {
+    ...rest, total: q.total == null ? null : Number(q.total), deposit: q.deposit == null ? null : Number(q.deposit),
+    disclaimer: cfg.disclaimer,
+  };
+}
+
+/** What a public visitor may see: no rules, version, zone name, depot, km or coordinates. */
+export function publicQuote(q: QuoteRow, modelNameStr: string | null, startDate: string, endDate: string, cfg: PricingConfig) {
+  const b = q.breakdown as unknown as PriceBreakdown;
+  const inputs = q.inputs as { postalCode?: string | null };
+  return {
+    number: q.number, token: q.accessToken, validUntil: q.validUntil?.toISOString() ?? null, validDays: cfg.rates.quoteValidDays,
+    days: b.days, modelName: modelNameStr, startDate, endDate, postalCode: inputs.postalCode ?? null,
+    lines: b.lines.map((l) => ({ kind: l.kind, quantity: l.quantity, unitAmount: l.unitAmount, amount: l.amount, ...(l.kind === "tps" || l.kind === "tvq" || l.kind === "insurance" ? { note: l.note } : {}) })),
+    insuranceWaived: b.insuranceWaived, subtotal: b.subtotal, tps: b.tps, tvq: b.tvq, total: b.total, deposit: b.deposit, balance: b.balance, balanceDueAt: b.balanceDueAt,
+    disclaimer: disclaimerFor(cfg, q.language),
+  };
+}
+
+// ── Rendering (email + PDF) ──────────────────────────────────────────────────
+const LABELS: Record<string, { fr: string; en: string }> = {
+  base: { fr: "Location (1 à 7 jours)", en: "Rental (1 to 7 days)" },
+  extra_days: { fr: "Jours additionnels", en: "Extra days" },
+  month: { fr: "Location au mois", en: "Monthly rental" },
+  extra_months: { fr: "Mois additionnels", en: "Extra months" },
+  season: { fr: "Ajustement haute saison / arrondi", en: "High season adjustment / rounding" },
+  cleaning: { fr: "Nettoyage", en: "Cleaning" },
+  insurance: { fr: "Assurance", en: "Insurance" },
+  delivery: { fr: "Livraison et récupération", en: "Delivery and pickup" },
+  tps: { fr: "TPS", en: "GST" },
+  tvq: { fr: "TVQ", en: "QST" },
+};
+const label = (l: PriceLine, lang: string) => (LABELS[l.kind]?.[lang === "en" ? "en" : "fr"] ?? l.kind) + (l.quantity > 1 ? ` x ${l.quantity}` : "");
+/** Plain-space currency (PDF base fonts have no narrow no-break space). */
+export const moneyText = (n: number, lang: string) =>
+  new Intl.NumberFormat(lang === "en" ? "en-CA" : "fr-CA", { style: "currency", currency: "CAD" }).format(n).replace(/[  ]/g, " ");
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const dateText = (d: Date, lang: string) => new Intl.DateTimeFormat(lang === "en" ? "en-CA" : "fr-CA", { dateStyle: "long", timeZone: "America/Toronto" }).format(d);
+
+type QuoteView = { number: string; lang: string; modelName: string | null; startAt: Date; endAt: Date; postalCode: string | null; validUntil: Date | null; createdAt: Date; b: PriceBreakdown; disclaimer: string };
+
+function view(q: QuoteRow, lang: string, cfg: PricingConfig): QuoteView {
+  const i = q.inputs as { modelName?: string | null; startAt: string; endAt: string; postalCode?: string | null };
+  return {
+    number: q.number, lang, modelName: i.modelName ?? null, startAt: new Date(i.startAt), endAt: new Date(i.endAt), postalCode: i.postalCode ?? null,
+    validUntil: q.validUntil, createdAt: q.createdAt, b: q.breakdown as unknown as PriceBreakdown, disclaimer: disclaimerFor(cfg, lang),
+  };
+}
+
+export function quoteEmailHtml(v: QuoteView): string {
+  const en = v.lang === "en";
+  const rows = v.b.lines.map((l) => `<tr><td style="padding:5px 10px;border-bottom:1px solid #C0DFF3">${esc(label(l, v.lang))}${l.note ? ` (${esc(l.note)})` : ""}</td><td style="padding:5px 10px;border-bottom:1px solid #C0DFF3;text-align:right">${moneyText(l.amount, v.lang)}</td></tr>`).join("");
+  const t = (fr: string, e: string) => (en ? e : fr);
+  return `<div style="font-family:Arial,sans-serif;color:#333;max-width:620px"><h2 style="color:#0D1C2C">${t("Votre soumission", "Your quote")} ${esc(v.number)}</h2>
+<p>${esc(v.modelName ?? "")}<br>${esc(dateText(v.startAt, v.lang))} &rarr; ${esc(dateText(v.endAt, v.lang))}${v.postalCode ? `<br>${t("Livraison", "Delivery")} : ${esc(v.postalCode)}` : ""}</p>
+<table style="border-collapse:collapse;width:100%">${rows}
+<tr><td style="padding:8px 10px"><b>Total</b></td><td style="padding:8px 10px;text-align:right"><b>${moneyText(v.b.total, v.lang)}</b></td></tr>
+<tr><td style="padding:5px 10px">${t("Dépôt non remboursable", "Non-refundable deposit")}</td><td style="padding:5px 10px;text-align:right">${moneyText(v.b.deposit, v.lang)}</td></tr>
+<tr><td style="padding:5px 10px">${t("Solde", "Balance")}</td><td style="padding:5px 10px;text-align:right">${moneyText(v.b.balance, v.lang)}</td></tr></table>
+${v.validUntil ? `<p>${t("Valide jusqu'au", "Valid until")} ${esc(dateText(v.validUntil, v.lang))}</p>` : ""}
+<p style="font-size:12px;color:#555;border-top:1px solid #C0DFF3;padding-top:10px">${esc(v.disclaimer)}</p>
+<p>Arctic Cargo &mdash; 514 416-4500</p></div>`;
+}
+
+export function quoteEmailText(v: QuoteView): string {
+  const en = v.lang === "en";
+  const t = (fr: string, e: string) => (en ? e : fr);
+  return [
+    `${t("Votre soumission", "Your quote")} ${v.number}`, v.modelName ?? "", `${dateText(v.startAt, v.lang)} -> ${dateText(v.endAt, v.lang)}`, "",
+    ...v.b.lines.map((l) => `${label(l, v.lang)} : ${moneyText(l.amount, v.lang)}`), "",
+    `Total : ${moneyText(v.b.total, v.lang)}`, `${t("Dépôt", "Deposit")} : ${moneyText(v.b.deposit, v.lang)}`, `${t("Solde", "Balance")} : ${moneyText(v.b.balance, v.lang)}`,
+    ...(v.validUntil ? ["", `${t("Valide jusqu'au", "Valid until")} ${dateText(v.validUntil, v.lang)}`] : []), "", v.disclaimer, "", "Arctic Cargo - 514 416-4500",
+  ].join("\n");
+}
+
+export function quotePdf(q: QuoteRow, lang: string, cfg: PricingConfig): Promise<Buffer> {
+  const v = view(q, lang, cfg);
+  const en = lang === "en";
+  const t = (fr: string, e: string) => (en ? e : fr);
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "LETTER", margin: 50, info: { Title: `${t("Soumission", "Quote")} ${q.number}`, Author: "Arctic Cargo" } });
+    const chunks: Buffer[] = [];
+    doc.on("data", (c: Buffer) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+    doc.fillColor("#0D1C2C").fontSize(22).text("Arctic Cargo");
+    doc.fontSize(10).fillColor("#555").text(`${t("Soumission", "Quote")} ${q.number}  |  ${dateText(q.createdAt, lang)}`);
+    if (v.validUntil) doc.text(`${t("Valide jusqu'au", "Valid until")} ${dateText(v.validUntil, lang)}`);
+    doc.moveDown().fillColor("#333").fontSize(11);
+    if (v.modelName) doc.text(v.modelName);
+    doc.text(`${dateText(v.startAt, lang)} - ${dateText(v.endAt, lang)} (${v.b.days} ${t(v.b.days > 1 ? "jours" : "jour", v.b.days > 1 ? "days" : "day")})`);
+    if (v.postalCode) doc.text(`${t("Livraison", "Delivery")} : ${v.postalCode}`);
+    doc.moveDown();
+    const row = (a: string, b: string, bold = false) => {
+      const y = doc.y;
+      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(11).text(a, 50, y, { width: 360 });
+      doc.text(b, 420, y, { width: 142, align: "right" });
+      doc.moveDown(0.3);
+    };
+    for (const l of v.b.lines) row(label(l, lang) + (l.note ? ` (${l.note})` : ""), moneyText(l.amount, lang));
+    doc.moveDown(0.5);
+    row("Total", moneyText(v.b.total, lang), true);
+    row(t("Dépôt non remboursable", "Non-refundable deposit"), moneyText(v.b.deposit, lang));
+    row(t("Solde", "Balance"), moneyText(v.b.balance, lang));
+    doc.moveDown().font("Helvetica").fontSize(9).fillColor("#555").text(v.disclaimer, 50, doc.y, { width: 512 });
+    doc.moveDown().text("Arctic Cargo - 514 416-4500");
+    doc.end();
+  });
+}
+
+/** Emails the quote (HTML + PDF attachment, disclaimer included). */
+export async function emailQuote(q: QuoteRow, to: string, lang: string, cfg: PricingConfig) {
+  const v = view(q, lang, cfg);
+  const pdf = await quotePdf(q, lang, cfg);
+  return deliverEmail({
+    to: [to], subject: `${lang === "en" ? "Your Arctic Cargo quote" : "Votre soumission Arctic Cargo"} ${q.number}`,
+    text: quoteEmailText(v), html: quoteEmailHtml(v), context: `quote:${q.id}`,
+    attachments: [{ filename: `${q.number}.pdf`, content: pdf, contentType: "application/pdf" }],
+  });
+}
+
+export const quoteView = view;

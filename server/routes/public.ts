@@ -10,9 +10,11 @@ import { z } from "zod";
 import { config } from "../config.ts";
 import { db, schema } from "../db/index.ts";
 import { clientIp, rateHit, rateLimit } from "../lib/auth.ts";
-import { HttpError, bad, param, readQuery } from "../lib/http.ts";
-import { readAllSettings, rulesForModel } from "../lib/finance.ts";
-import { computePrice } from "../lib/pricing.ts";
+import { HttpError, bad, param, readJson, readQuery } from "../lib/http.ts";
+import { readAllSettings } from "../lib/finance.ts";
+import { normalizePostalCode } from "../lib/geo.ts";
+import { computeQuote, emailQuote, modelName as lookupModelName, publicQuote, saveQuote } from "../lib/quotes.ts";
+import { configFor, versionRow } from "../lib/pricingVersions.ts";
 import { addDaysKey, torontoDateKey, torontoDayStart } from "../lib/scheduling.ts";
 import { blocking, loadAvailabilityData } from "./schedule.ts";
 import { cleanName, removeFileRow, saveUpload, sniff } from "../lib/files.ts";
@@ -121,13 +123,6 @@ async function modelFree(modelId: string, startAt: Date, endAt: Date) {
   return cand.some((x) => blocking(periods.filter((y) => y.p.trailerId === x.t.id), globalTurn, startAt, endAt).length === 0);
 }
 
-async function estimate(modelId: string, startAt: Date, endAt: Date, proof: boolean) {
-  const rules = await rulesForModel(db(), modelId);
-  const withTaxes = computePrice({ startAt, endAt, rules, hasInsuranceProof: proof });
-  const pre = computePrice({ startAt, endAt, rules: { ...rules, taxesEnabled: false }, hasInsuranceProof: proof });
-  return { subtotal: pre.subtotal, total: withTaxes.total, days: pre.days };
-}
-
 publicRoutes.get("/availability", async (c) => {
   const q = readQuery(c, z.object({ start: DAY, end: DAY }));
   if (q.end < q.start) throw bad("La fin doit suivre le début");
@@ -139,14 +134,59 @@ publicRoutes.get("/availability", async (c) => {
   const models = [];
   for (const m of await activeModels()) {
     const available = await modelFree(m.id, startAt, endAt);
-    let priceFrom: number | null = null, priceWithOwnInsurance: number | null = null;
-    if (available && showPrices) {
-      priceFrom = (await estimate(m.id, startAt, endAt, false)).subtotal;
-      priceWithOwnInsurance = (await estimate(m.id, startAt, endAt, true)).subtotal;
-    }
-    models.push({ modelId: m.id, available, priceFrom, priceWithOwnInsurance });
+    // Prices are only given by POST /quote, once the delivery postal code is known.
+    models.push({ modelId: m.id, available, priceFrom: null as number | null, priceWithOwnInsurance: null as number | null });
   }
   return c.json({ start: q.start, end: q.end, days, showPrices, models });
+});
+
+// ── Quotes (postal code required) ────────────────────────────────────────────
+const quoteBody = z.object({
+  modelId: z.string().regex(UUID_RE, "modèle invalide"),
+  startDate: DAY,
+  endDate: DAY,
+  deliveryTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("10:00"),
+  postalCode: z.string().trim().min(1).max(20),
+  address: z.string().trim().max(500).default(""),
+  hasOwnInsurance: z.union([z.boolean(), z.enum(["yes", "no", "true", "false"]).transform((v) => v === "yes" || v === "true")]).default(false),
+  language: z.enum(["fr", "en"]).default("fr"),
+});
+
+publicRoutes.post("/quote", async (c) => {
+  const key = `pub-quote:${ip(c)}`;
+  if (!rateLimit(key, 60, 3600_000)) throw new HttpError(429, "Trop de demandes, réessayez plus tard", "rate_limited");
+  rateHit(key);
+  const b = await readJson(c, quoteBody);
+  if (!normalizePostalCode(b.postalCode)) throw new HttpError(400, "Code postal invalide", "bad_postal_code");
+  if (b.startDate < torontoDateKey(new Date())) throw bad("La date de début est passée", "past_date");
+  if (b.endDate < b.startDate) throw bad("La fin doit suivre le début");
+  const { startAt, endAt } = requestWindow(b.startDate, b.endDate, b.deliveryTime);
+  if ((endAt.getTime() - startAt.getTime()) / 86400_000 > 366) throw bad("Plage trop longue");
+  const name = await lookupModelName(b.modelId);
+  if (!name) throw bad("Modèle inconnu", "unknown_model");
+  const settings = await readAllSettings();
+  if (settings.public_show_prices === "false") return c.json({ outcome: "callback" });
+  const req = { modelId: b.modelId, startAt, endAt, postalCode: b.postalCode, address: b.address || null, hasInsuranceProof: b.hasOwnInsurance };
+  const r = await computeQuote(req);
+  if (r.outcome === "callback") return c.json({ outcome: "callback" });
+  const row = await saveQuote(req, r, { source: "public", language: b.language, modelName: name });
+  const { disclaimer, ...quote } = publicQuote(row, name, b.startDate, b.endDate, r.config);
+  return c.json({ outcome: "priced", quote, disclaimer });
+});
+
+publicRoutes.post("/quote/:number/email", async (c) => {
+  const key = `pub-quote-mail:${ip(c)}`;
+  if (!rateLimit(key, 5, 3600_000)) throw new HttpError(429, "Trop de demandes, réessayez plus tard", "rate_limited");
+  rateHit(key);
+  const b = await readJson(c, z.object({ token: z.string().min(1).max(100), email: z.string().trim().email().max(200), language: z.enum(["fr", "en"]).default("fr") }));
+  const [q] = await db().select().from(schema.quotes).where(eq(schema.quotes.number, (c.req.param("number") ?? "").slice(0, 20).toUpperCase()));
+  const a = Buffer.from(q?.accessToken ?? ""), t = Buffer.from(b.token);
+  if (!q || q.source !== "public" || a.length !== t.length || !crypto.timingSafeEqual(a, t)) throw new HttpError(404, "Introuvable", "not_found");
+  if (q.emailSends >= 5) throw new HttpError(429, "Limite d'envois atteinte pour cette soumission", "rate_limited");
+  const cfg = q.pricingVersionId ? (await versionRow(q.pricingVersionId)).data : (await configFor("published")).config;
+  await db().update(schema.quotes).set({ emailSends: q.emailSends + 1 }).where(eq(schema.quotes.id, q.id));
+  await emailQuote(q, b.email.toLowerCase(), b.language, cfg);
+  return c.json({ ok: true });
 });
 
 // ── Booking requests ─────────────────────────────────────────────────────────
@@ -161,6 +201,9 @@ const bookingBody = z.object({
   phone: str(40).min(7, "téléphone invalide"),
   billingAddress: str(500).min(1, "requis"),
   deliveryAddress: str(500).min(1, "requis"),
+  deliveryPostalCode: str(20).min(1, "requis"),
+  quoteNumber: str(40).default(""),
+  quoteToken: str(100).default(""),
   deliveryTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM attendu").default("10:00"),
   pickupAddress: str(500).default(""),
   hasOwnInsurance: z.enum(["yes", "no", "true", "false"]).default("no").transform((v) => v === "yes" || v === "true"),
@@ -204,19 +247,42 @@ publicRoutes.post("/booking-requests", async (c) => {
   }
 
   const settings = await readAllSettings();
-  const est = await estimate(b.modelId, startAt, endAt, !!file || b.hasOwnInsurance);
+  if (!normalizePostalCode(b.deliveryPostalCode)) {
+    if (file) await removeFileRow(file.id).catch(() => {});
+    throw new HttpError(400, "Code postal invalide", "bad_postal_code");
+  }
+  const proof = !!file || b.hasOwnInsurance;
+  const qreq = { modelId: b.modelId, startAt, endAt, postalCode: b.deliveryPostalCode, address: b.deliveryAddress, hasInsuranceProof: proof };
+  const qres = await computeQuote(qreq);
+  // Reuse the quote the visitor saw when it still matches; otherwise price again.
+  let quoteRow: Awaited<ReturnType<typeof saveQuote>> | null = null;
+  if (qres.outcome === "priced") {
+    const [seen] = b.quoteNumber ? await db().select().from(schema.quotes).where(eq(schema.quotes.number, b.quoteNumber.toUpperCase())) : [];
+    const i = (seen?.inputs ?? {}) as { modelId?: string; startAt?: string; endAt?: string; postalCode?: string; hasInsuranceProof?: boolean };
+    const same = !!seen && seen.source === "public" && seen.accessToken === b.quoteToken && i.modelId === b.modelId && i.startAt === startAt.toISOString()
+      && i.endAt === endAt.toISOString() && normalizePostalCode(i.postalCode) === normalizePostalCode(b.deliveryPostalCode) && !!i.hasInsuranceProof === proof
+      && Number(seen.total) === qres.breakdown.total;
+    quoteRow = same ? seen : await saveQuote(qreq, qres, { source: "public", language: b.language, modelName: model.name });
+  }
+  const est = qres.outcome === "priced"
+    ? { subtotal: qres.breakdown.subtotal, total: qres.breakdown.total, days: qres.breakdown.days }
+    : null;
   const values = {
+    quoteId: quoteRow?.id ?? null, deliveryPostalCode: normalizePostalCode(b.deliveryPostalCode)!,
+
     id: requestId, status: "new" as const, modelId: b.modelId, startDate: b.startDate, endDate: b.endDate,
     company: b.company, contactName: b.contactName, email: b.email.toLowerCase(), phone: b.phone,
     billingAddress: b.billingAddress, deliveryAddress: b.deliveryAddress, deliveryTime: b.deliveryTime,
     pickupAddress: b.pickupAddress || b.deliveryAddress, hasOwnInsurance: b.hasOwnInsurance || !!file,
-    insuranceFileId: file?.id ?? null, notes: b.notes, language: b.language, priceEstimate: est,
+    insuranceFileId: file?.id ?? null, notes: b.notes, language: b.language,
+    priceEstimate: est ? { ...est, quoteNumber: quoteRow?.number } : { callback: qres.outcome === "callback" ? qres.reason : null },
     ip: ip(c), userAgent: (c.req.header("user-agent") ?? "").slice(0, 300),
   };
   let row: Awaited<ReturnType<typeof insertWithHold>>;
   let unit: string | null = null;
   try {
-    row = await insertWithHold(values, holdHours(settings));
+    // Outside zones / uncertain location: never hold a trailer on a price we cannot give, staff calls back.
+    row = qres.outcome === "priced" ? await insertWithHold(values, holdHours(settings)) : null;
     if (!row) {
       // Nothing free (or taken in the meantime): silently becomes a callback request, no hold.
       [row] = await db().insert(schema.bookingRequests).values({ ...values, type: "callback" }).returning();
@@ -231,7 +297,9 @@ publicRoutes.post("/booking-requests", async (c) => {
   }
 
   try {
-    await sendStaffEmail(row!, model.name, unit, est, file ? { filename: file.filename, content: file.content, contentType: file.contentType } : undefined);
+    if (quoteRow) await db().update(schema.quotes).set({ bookingRequestId: row!.id }).where(eq(schema.quotes.id, quoteRow.id));
+    await sendStaffEmail(row!, model.name, unit, est, file ? { filename: file.filename, content: file.content, contentType: file.contentType } : undefined,
+      { quote: quoteRow, cfg: qres.config, callbackReason: qres.outcome === "callback" ? qres.reason : null });
     await sendCustomerEmail(row!, model.name);
   } catch (e) {
     console.error("[booking] courriel impossible :", e);
@@ -242,6 +310,7 @@ publicRoutes.post("/booking-requests", async (c) => {
     outcome: r.type === "booking" ? "held" : "callback",
     holdHours: r.type === "booking" ? holdHours(settings) : null,
     reference: r.id.slice(0, 8).toUpperCase(),
-    request: { modelName: model.name, startDate: r.startDate, endDate: r.endDate, days: est.days, company: r.company, contactName: r.contactName, email: r.email },
+    quote: quoteRow ? { number: quoteRow.number } : null,
+    request: { modelName: model.name, startDate: r.startDate, endDate: r.endDate, days: est?.days ?? Math.max(1, Math.round((endAt.getTime() - startAt.getTime()) / 86400_000)), company: r.company, contactName: r.contactName, email: r.email },
   }, 201);
 });

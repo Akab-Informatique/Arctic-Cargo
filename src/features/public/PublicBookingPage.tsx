@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, todayKey } from "@/lib/format";
 import { addMonthsKey, diffDays, startOfMonthKey } from "@/features/calendar/lib";
 import "./i18n";
+import "./i18n.quote";
 import { publicApi, type BookingResponse, type DayState } from "./api";
 import { isPastKey, lastDayOfMonthKey, useMediaQuery, validKey } from "./lib";
 import PublicLayout from "./PublicLayout";
@@ -16,6 +17,7 @@ import BookingCalendar from "./BookingCalendar";
 import { ModelCards } from "./ModelCards";
 import ResultCard from "./ResultCard";
 import BookingForm from "./BookingForm";
+import QuotePanel, { POSTAL_RE, type QuoteInputs } from "./QuotePanel";
 
 function useDocMeta(title: string, description: string) {
   useEffect(() => {
@@ -62,6 +64,12 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
   const [stage, setStage] = useState<"select" | "form" | "done">("select");
   const [done, setDone] = useState<BookingResponse | null>(null);
   const [formKey, setFormKey] = useState(0);
+  const [qin, setQin] = useState<QuoteInputs>({ postalCode: "", address: "", ownInsurance: false });
+  const [debAddr, setDebAddr] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setDebAddr(qin.address.trim()), 600);
+    return () => clearTimeout(id);
+  }, [qin.address]);
   const [announce, setAnnounce] = useState("");
   const topRef = useRef<HTMLDivElement>(null);
   const desktop = useMediaQuery("(min-width: 1024px)");
@@ -109,6 +117,25 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
     queryFn: () => publicApi.availability(start!, end!),
     enabled: !!start && !!end && stage !== "done",
     staleTime: 30_000,
+  });
+
+  const postalValid = POSTAL_RE.test(qin.postalCode.trim());
+  const modelAvailable = !!availQ.data?.models.find((m) => m.modelId === modelId)?.available;
+  const quoteQ = useQuery({
+    queryKey: ["pub", "quote", modelId, start, end, qin.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), debAddr, qin.ownInsurance, lang],
+    queryFn: () =>
+      publicApi.quote({
+        modelId: modelId!,
+        startDate: start!,
+        endDate: end!,
+        postalCode: qin.postalCode.trim().toUpperCase(),
+        address: debAddr || undefined,
+        hasOwnInsurance: qin.ownInsurance,
+        language: lang,
+      }),
+    enabled: !!start && !!end && !!modelId && postalValid && modelAvailable && stage !== "done",
+    staleTime: 60_000,
+    retry: false,
   });
 
   function pick(day: string) {
@@ -161,7 +188,6 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
   }
 
   const days = availQ.data?.days ?? (start && end ? diffDays(start, end) + 1 : 0);
-  const quote = availQ.data?.models.find((m) => m.modelId === modelId);
 
   let body;
   if (stage === "done" && done) {
@@ -175,6 +201,12 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
         <dl className="mx-auto mt-6 grid max-w-md gap-x-6 gap-y-3 rounded-lg bg-[#EEF6FC] p-5 text-left text-sm sm:grid-cols-[9rem_1fr]">
           <dt className="font-medium text-navy">{t("pub.done.reference")}</dt>
           <dd className="font-mono font-semibold">{done.reference}</dd>
+          {done.quote?.number ? (
+            <>
+              <dt className="font-medium text-navy">{t("pubq.quoteRef")}</dt>
+              <dd className="font-mono font-semibold">{done.quote.number}</dd>
+            </>
+          ) : null}
           <dt className="font-medium text-navy">{t("pub.form.model")}</dt>
           <dd>{done.request.modelName}</dd>
           <dt className="font-medium text-navy">{t("pub.form.dates")}</dt>
@@ -318,7 +350,9 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
                 setStage("form");
                 setTimeout(toTop, 30);
               }}
-            />
+            >
+              <QuotePanel inputs={qin} onInputs={setQin} loading={quoteQ.isFetching} error={quoteQ.error} result={quoteQ.data} />
+            </ResultCard>
           )}
         </div>
         {model && start && end && (
@@ -326,8 +360,9 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
             <BookingForm
               key={formKey}
               model={model}
-              quote={quote}
-              showPrices={!!availQ.data?.showPrices}
+              inputs={qin}
+              onInputs={setQin}
+              quoteResult={quoteQ.data}
               start={start}
               end={end}
               days={days}

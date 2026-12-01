@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, NativeSelect } from "./shared";
 import { PriceBreakdown } from "./PriceBreakdown";
 import "./i18n";
+import "./i18n.quote";
+import type { PricingSimPriced } from "@/lib/types";
 
 function useDebouncedKey(key: string, ms: number): string {
   const [d, setD] = useState(key);
@@ -27,7 +29,12 @@ export interface PricingState {
   turnaround: string;
   override: string;
   overrideReason: string;
+  postalCode: string;
+  deliveryNote: string;
+  quoteId: string;
 }
+
+const POSTAL_RE = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/;
 
 export function PricingFields({ value, onChange, trailerId, startIso, endIso, globalTurnaround, canOverride, locked }: {
   value: PricingState;
@@ -41,15 +48,33 @@ export function PricingFields({ value, onChange, trailerId, startIso, endIso, gl
 }) {
   const { t } = useTranslation();
   const zones = useQuery({ queryKey: ["delivery-zones", "active"], queryFn: () => api.deliveryZones.list(true), staleTime: 60_000 });
-  const dk = useDebouncedKey(JSON.stringify([trailerId, startIso, endIso, value.zoneId, value.hasInsurance]), 400);
-  const [dTrailer, dStart, dEnd, dZone, dIns] = JSON.parse(dk) as [string, string, string, string, boolean];
+  const dk = useDebouncedKey(JSON.stringify([trailerId, startIso, endIso, value.zoneId, value.hasInsurance, value.postalCode.trim(), value.deliveryNote.trim()]), 400);
+  const [dTrailer, dStart, dEnd, dZone, dIns, dPostal, dNote] = JSON.parse(dk) as [string, string, string, string, boolean, string, string];
+  const postalFilled = value.postalCode.trim() !== "";
+  const postalOk = POSTAL_RE.test(dPostal);
   const ready = !!dTrailer && !!dStart && !!dEnd && dEnd > dStart;
   const quote = useQuery({
     queryKey: ["quote", dk],
-    queryFn: () => api.pricing.quote({ trailerId: dTrailer, startAt: dStart, endAt: dEnd, zoneId: dZone || null, hasInsuranceProof: dIns }),
-    enabled: ready,
+    queryFn: async () => {
+      if (postalOk) {
+        return api.pricing.simulate({
+          trailerId: dTrailer, startAt: dStart, endAt: dEnd, postalCode: dPostal.toUpperCase(), address: dNote || undefined,
+          hasInsuranceProof: dIns, version: "published", save: true,
+        });
+      }
+      return { outcome: "priced" as const, ...(await api.pricing.quote({ trailerId: dTrailer, startAt: dStart, endAt: dEnd, zoneId: dZone || null, hasInsuranceProof: dIns })) };
+    },
+    enabled: ready && (!postalFilled || postalOk),
     staleTime: 30_000,
   });
+  const qd = quote.data;
+  const priced = qd && qd.outcome === "priced" ? (qd as PricingSimPriced) : null;
+  const callback = qd && qd.outcome === "callback" ? qd : null;
+  const newQuoteId = postalOk && priced?.quote ? priced.quote.id : "";
+  useEffect(() => {
+    if (value.quoteId !== newQuoteId) onChange({ quoteId: newQuoteId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newQuoteId]);
   const overrideNum = value.override.trim() === "" ? null : Number(value.override.replace(",", "."));
   const override = overrideNum !== null && isFinite(overrideNum) ? overrideNum : null;
 
@@ -57,12 +82,21 @@ export function PricingFields({ value, onChange, trailerId, startIso, endIso, gl
     <section className="flex flex-col gap-4 rounded-lg border bg-card p-4">
       <h2 className="text-base">{t("price.title")}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("price.zone")}>
-          <NativeSelect value={value.zoneId} onChange={(e) => onChange({ zoneId: e.target.value })} disabled={locked}>
-            <option value="">{t("price.noZone")}</option>
-            {(zones.data ?? []).map((z) => <option key={z.id} value={z.id}>{z.name} · {formatMoney(z.fee)}</option>)}
-          </NativeSelect>
+        <Field label={t("price.postal")} hint={postalFilled && !postalOk ? <span className="text-destructive">{t("price.postalBad")}</span> : t("price.postalHint")}>
+          <Input value={value.postalCode} maxLength={7} className="uppercase" disabled={locked} onChange={(e) => onChange({ postalCode: e.target.value })} />
         </Field>
+        {postalFilled ? (
+          <Field label={t("price.deliveryNote")}>
+            <Input value={value.deliveryNote} maxLength={300} disabled={locked} onChange={(e) => onChange({ deliveryNote: e.target.value })} />
+          </Field>
+        ) : (
+          <Field label={t("price.zoneLegacy")}>
+            <NativeSelect value={value.zoneId} onChange={(e) => onChange({ zoneId: e.target.value })} disabled={locked}>
+              <option value="">{t("price.noZone")}</option>
+              {(zones.data ?? []).map((z) => <option key={z.id} value={z.id}>{z.name} · {formatMoney(z.fee)}</option>)}
+            </NativeSelect>
+          </Field>
+        )}
         <Field label={t("price.turnaround")}>
           <Input type="number" min={0} max={720} step={1} value={value.turnaround} placeholder={t("price.turnaroundPlaceholder", { hours: globalTurnaround })} onChange={(e) => onChange({ turnaround: e.target.value })} />
         </Field>
@@ -87,12 +121,17 @@ export function PricingFields({ value, onChange, trailerId, startIso, endIso, gl
       ) : null}
 
       <div className="rounded-md border bg-background p-3">
-        {!ready ? <p className="text-sm text-muted-foreground">{t("price.pickToQuote")}</p>
+        {postalFilled && !postalOk ? <p className="text-sm text-muted-foreground">{t("price.postalBad")}</p>
+          : !ready ? <p className="text-sm text-muted-foreground">{t("price.pickToQuote")}</p>
           : quote.isError ? <p role="alert" className="text-sm text-destructive">{errorMessage(quote.error, t) || t("price.quoteError")}</p>
-          : quote.data ? (
+          : callback ? (
+            <p role="alert" className="rounded-md border border-warning/50 bg-warning/10 p-2 text-sm">{t("price.callbackWarning")}</p>
+          ) : priced ? (
             <div className={quote.isFetching ? "opacity-60" : undefined}>
-              <p className="mb-2 text-xs text-muted-foreground">{t("price.days", { count: quote.data.days })}</p>
-              <PriceBreakdown quote={quote.data} override={override} overrideReason={value.overrideReason} />
+              <p className="mb-2 text-xs text-muted-foreground">
+                {t("price.days", { count: priced.days })}{priced.quote ? ` · ${t("price.quoteNumber", { number: priced.quote.number })}` : ""}
+              </p>
+              <PriceBreakdown quote={priced} override={override} overrideReason={value.overrideReason} />
             </div>
           ) : <p className="text-sm text-muted-foreground">{t("price.calculating")}</p>}
       </div>

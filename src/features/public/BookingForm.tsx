@@ -7,23 +7,26 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDate } from "@/lib/format";
-import { PublicApiError, publicApi, type BookingResponse, type ModelQuote, type PublicModel } from "./api";
-import { fileProblem, money } from "./lib";
+import { PublicApiError, publicApi, type BookingResponse, type PublicModel, type PublicQuoteResponse } from "./api";
+import { fileProblem } from "./lib";
+import "./i18n.quote";
+import { POSTAL_RE, money2, type QuoteInputs } from "./QuotePanel";
 
 type FieldName =
   | "company" | "contactName" | "email" | "phone" | "billingAddress"
-  | "deliveryAddress" | "deliveryTime" | "pickupAddress" | "insuranceFile" | "consent";
+  | "deliveryPostalCode" | "deliveryAddress" | "deliveryTime" | "pickupAddress" | "insuranceFile" | "consent";
 const STEP_FIELDS: FieldName[][] = [
   ["company", "contactName", "email", "phone", "billingAddress"],
-  ["deliveryAddress", "deliveryTime", "pickupAddress", "insuranceFile"],
+  ["deliveryPostalCode", "deliveryAddress", "deliveryTime", "pickupAddress", "insuranceFile"],
   ["consent"],
 ];
 const stepOfField = (f: string) => STEP_FIELDS.findIndex((s) => (s as string[]).includes(f));
 
 interface Props {
   model: PublicModel;
-  quote: ModelQuote | undefined;
-  showPrices: boolean;
+  inputs: QuoteInputs;
+  onInputs: (v: QuoteInputs) => void;
+  quoteResult: PublicQuoteResponse | undefined;
   start: string;
   end: string;
   days: number;
@@ -62,7 +65,6 @@ export default function BookingForm(p: Props) {
     deliveryAddress: "", deliveryTime: "10:00", pickupAddress: "", notes: "", website: "",
   });
   const [pickupSame, setPickupSame] = useState(true);
-  const [insurance, setInsurance] = useState<"yes" | "no">("no");
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
@@ -72,7 +74,7 @@ export default function BookingForm(p: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
-  const e_ = (k: FieldName) => t(`pub.form.errors.${errors[k]}`, { defaultValue: errors[k] ?? "" });
+  const e_ = (k: FieldName) => (errors[k]?.startsWith("postal") ? t(`pubq.${errors[k]}`) : t(`pub.form.errors.${errors[k]}`, { defaultValue: errors[k] ?? "" }));
   const aria = (k: FieldName, hint?: boolean) => ({
     id: `f-${k}`,
     "aria-invalid": errors[k] ? true : undefined,
@@ -98,6 +100,8 @@ export default function BookingForm(p: Props) {
       req("billingAddress", v.billingAddress);
     } else if (s === 1) {
       req("deliveryAddress", v.deliveryAddress);
+      if (!p.inputs.postalCode.trim()) r.deliveryPostalCode = "postalRequired";
+      else if (!POSTAL_RE.test(p.inputs.postalCode.trim())) r.deliveryPostalCode = "postalBad";
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.deliveryTime)) r.deliveryTime = v.deliveryTime ? "time" : "required";
       if (!pickupSame) req("pickupAddress", v.pickupAddress);
       if (file) {
@@ -143,9 +147,14 @@ export default function BookingForm(p: Props) {
     fd.set("phone", v.phone.trim());
     fd.set("billingAddress", v.billingAddress.trim());
     fd.set("deliveryAddress", v.deliveryAddress.trim());
+    fd.set("deliveryPostalCode", p.inputs.postalCode.trim().toUpperCase());
+    if (p.quoteResult?.outcome === "priced") {
+      fd.set("quoteNumber", p.quoteResult.quote.number);
+      fd.set("quoteToken", p.quoteResult.quote.token);
+    }
     fd.set("deliveryTime", v.deliveryTime);
     fd.set("pickupAddress", pickupSame ? "" : v.pickupAddress.trim());
-    fd.set("hasOwnInsurance", insurance);
+    fd.set("hasOwnInsurance", p.inputs.ownInsurance ? "yes" : "no");
     if (file) fd.set("insuranceFile", file);
     fd.set("notes", v.notes.trim());
     fd.set("language", lang);
@@ -252,6 +261,9 @@ export default function BookingForm(p: Props) {
         </div>
 
         <div className={cn("grid gap-5 sm:grid-cols-2", step !== 1 && "hidden")}>
+          <Field id="f-deliveryPostalCode" label={t("pubq.postal")} error={errors.deliveryPostalCode && e_("deliveryPostalCode")}>
+            <Input {...aria("deliveryPostalCode")} className={`${input} uppercase`} maxLength={7} autoComplete="postal-code" value={p.inputs.postalCode} onChange={(e) => p.onInputs({ ...p.inputs, postalCode: e.target.value })} />
+          </Field>
           <div className="sm:col-span-2">
             <Field id="f-deliveryAddress" label={t("pub.form.deliveryAddress")} error={errors.deliveryAddress && e_("deliveryAddress")}>
               <Input {...aria("deliveryAddress")} className={input} value={v.deliveryAddress} onChange={set("deliveryAddress")} />
@@ -281,10 +293,10 @@ export default function BookingForm(p: Props) {
                   key={o}
                   className={cn(
                     "flex h-11 min-w-24 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium focus-within:ring-[3px] focus-within:ring-navy",
-                    insurance === o ? "border-navy bg-navy text-white" : "bg-white hover:border-primary",
+                    (p.inputs.ownInsurance ? "yes" : "no") === o ? "border-navy bg-navy text-white" : "bg-white hover:border-primary",
                   )}
                 >
-                  <input type="radio" name="hasOwnInsurance" value={o} checked={insurance === o} onChange={() => setInsurance(o)} className="sr-only" />
+                  <input type="radio" name="hasOwnInsurance" value={o} checked={(p.inputs.ownInsurance ? "yes" : "no") === o} onChange={() => p.onInputs({ ...p.inputs, ownInsurance: o === "yes" })} className="sr-only" />
                   {t(`pub.form.${o}`)}
                 </label>
               ))}
@@ -344,7 +356,7 @@ export default function BookingForm(p: Props) {
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.estimate")}</dt>
             <dd>
-              {p.showPrices && p.quote?.priceFrom != null ? t("pub.form.estimateValue", { price: money(p.quote.priceFrom, lang) }) : t("pub.form.estimateNone")}
+              {p.quoteResult?.outcome === "priced" ? `${money2(p.quoteResult.quote.total, lang)} (${t("pubq.quoteNo", { number: p.quoteResult.quote.number })})` : t("pub.form.estimateNone")}
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.contact")}</dt>
             <dd>

@@ -2,6 +2,8 @@
 import { and, asc, eq, inArray, lte, ne } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
 import { readAllSettings } from "./finance.ts";
+import type { PricingConfig } from "../../shared/pricingConfig.ts";
+import { quoteView, type QuoteRow } from "./quotes.ts";
 import { parseRecipients, sendEmail } from "./mailer.ts";
 import { addDaysKey, findConflicts, torontoDayStart, withTrailerLock } from "./scheduling.ts";
 
@@ -128,6 +130,7 @@ export type Estimate = { subtotal: number; total: number; days: number } | null;
 export async function sendStaffEmail(
   r: Req, modelName: string, unitNumber: string | null, estimate: Estimate,
   file?: { filename: string; content: Buffer; contentType: string },
+  q?: { quote: QuoteRow | null; cfg: PricingConfig; callbackReason: string | null },
 ) {
   const settings = await readAllSettings();
   const to = parseRecipients(settings.booking_request_emails ?? "info@arctic-cargo.com");
@@ -150,6 +153,14 @@ export async function sendStaffEmail(
   ];
   if (estimate) rows.push(["Estimation", `${money(estimate.subtotal, "fr")} avant taxes (${estimate.days} jour${estimate.days > 1 ? "s" : ""}, hors livraison) — ${money(estimate.total, "fr")} taxes incluses`]);
   if (!callback && unitNumber && r.holdExpiresAt) rows.push(["Remorque retenue", `${unitNumber} jusqu'au ${when(r.holdExpiresAt)}`]);
+  if (q?.quote) {
+    const v = quoteView(q.quote, "fr", q.cfg);
+    rows.push(["Soumission", `${q.quote.number} - total ${money(v.b.total, "fr")}, dépôt ${money(v.b.deposit, "fr")}${v.validUntil ? `, valide jusqu'au ${when(v.validUntil)}` : ""}`]);
+    rows.push(["Détail du prix", v.b.lines.map((l) => `${l.kind}${l.quantity > 1 ? ` x${l.quantity}` : ""} : ${money(l.amount, "fr")}`).join("\n")]);
+    rows.push(["Avis", v.disclaimer]);
+  } else if (q?.callbackReason) {
+    rows.push(["Livraison", `Prix non calculé (${q.callbackReason}) : à confirmer par téléphone. Code postal : ${r.deliveryPostalCode}`]);
+  }
   rows.push(["Reçue le", when(r.createdAt)]);
   const intro = callback
     ? "Aucune remorque de ce modèle n'est libre pour ces dates : aucune remorque n'a été retenue. Veuillez rappeler le client."

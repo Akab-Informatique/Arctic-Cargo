@@ -50,7 +50,7 @@ export function rulesFromSettings(settings: Record<string, string>, modelOverrid
 }
 
 export type LineKind =
-  | "base" | "extra_days" | "month" | "extra_months" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
+  | "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
 export type PriceLine = { kind: LineKind; quantity: number; unitAmount: number; amount: number; note?: string };
 
 export type PriceBreakdown = {
@@ -65,6 +65,7 @@ export type PriceBreakdown = {
   deposit: number;
   balance: number;
   balanceDueAt: string; // ISO
+  seasonPct: number;
   rules: PricingRules;
 };
 
@@ -74,7 +75,38 @@ export type PriceInput = {
   rules: PricingRules;
   deliveryFee?: number; // $, zone fee (round trip)
   hasInsuranceProof?: boolean;
+  /** Average high-season % over the rental days (see seasonPctForRange). */
+  seasonPct?: number;
+  rounding?: "none" | "dollar" | "five" | "ten";
 };
+
+const STEP = { none: 0, dollar: 1, five: 5, ten: 10 } as const;
+/** Rounds an amount in cents to the rule (nearest). */
+export function roundCents(c: number, rule: keyof typeof STEP = "none"): number {
+  const step = STEP[rule] * 100;
+  return step ? Math.round(c / step) * step : c;
+}
+
+/** Average % of the high-season ranges over the days of a rental (days outside any range count 0). Ranges: MM-DD (recurring, may wrap) or YYYY-MM-DD. */
+export function seasonPctForRange(
+  startKey: string, days: number,
+  cfg: { enabled: boolean; ranges: { recurring: boolean; start: string; end: string; pct: number }[] },
+): number {
+  if (!cfg.enabled || !cfg.ranges.length) return 0;
+  let sum = 0;
+  const d0 = new Date(`${startKey}T12:00:00Z`);
+  for (let i = 0; i < days; i++) {
+    const key = new Date(d0.getTime() + i * 86_400_000).toISOString().slice(0, 10);
+    const md = key.slice(5);
+    let hit: number | null = null;
+    for (const r of cfg.ranges) {
+      const v = r.recurring ? r.start <= r.end ? md >= r.start && md <= r.end : md >= r.start || md <= r.end : key >= r.start && key <= r.end;
+      if (v) { hit = r.pct; break; }
+    }
+    sum += hit ?? 0;
+  }
+  return sum / days;
+}
 
 const cents = (d: number) => Math.round(d * 100);
 const dollars = (c: number) => c / 100;
@@ -119,18 +151,28 @@ export function computePrice(input: PriceInput): PriceBreakdown {
   const days = billableDays(input.startAt, input.endAt);
   const base = rentalBaseCents(days, r);
   const lines: PriceLine[] = [...base.lines];
-  let subtotal = base.total;
+  const rounding = input.rounding ?? "none";
+  const seasonPct = input.seasonPct ?? 0;
+  let rental = base.total;
+  const seasonAdj = seasonPct ? pct(base.total, seasonPct) : 0;
+  rental += seasonAdj;
+  const roundDelta = roundCents(rental, rounding) - rental;
+  rental += roundDelta;
+  if (seasonAdj + roundDelta !== 0) {
+    lines.push({ kind: "season", quantity: 1, unitAmount: dollars(seasonAdj + roundDelta), amount: dollars(seasonAdj + roundDelta), note: seasonPct ? `${Math.round(seasonPct * 100) / 100}%` : undefined });
+  }
+  let subtotal = rental;
 
   const clean = cents(r.cleaning);
   if (clean > 0) { lines.push({ kind: "cleaning", quantity: 1, unitAmount: dollars(clean), amount: dollars(clean) }); subtotal += clean; }
 
   const waived = !!input.hasInsuranceProof;
   if (!waived && r.insurancePct > 0) {
-    const ins = pct(base.total, r.insurancePct);
+    const ins = pct(rental, r.insurancePct);
     lines.push({ kind: "insurance", quantity: 1, unitAmount: dollars(ins), amount: dollars(ins), note: `${r.insurancePct}%` });
     subtotal += ins;
   }
-  const del = cents(input.deliveryFee ?? 0);
+  const del = roundCents(cents(input.deliveryFee ?? 0), rounding);
   if (del > 0) { lines.push({ kind: "delivery", quantity: 1, unitAmount: dollars(del), amount: dollars(del) }); subtotal += del; }
 
   let tps = 0, tvq = 0;
@@ -143,7 +185,7 @@ export function computePrice(input: PriceInput): PriceBreakdown {
   const total = subtotal + tps + tvq;
   const deposit = pct(total, r.depositPct);
   return {
-    days, lines, rentalBase: dollars(base.total), insuranceWaived: waived,
+    days, lines, rentalBase: dollars(rental), seasonPct, insuranceWaived: waived,
     subtotal: dollars(subtotal), tps: dollars(tps), tvq: dollars(tvq), total: dollars(total),
     deposit: dollars(deposit), balance: dollars(total - deposit),
     balanceDueAt: new Date(input.startAt.getTime() - r.balanceHoursBeforeStart * 3600_000).toISOString(),

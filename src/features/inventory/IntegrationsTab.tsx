@@ -5,12 +5,13 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
-import type { MailjetIntegration } from "@/lib/types";
+import type { GoogleMapsIntegration, MailjetIntegration } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Field, Panel, Pill, QueryBoundary, useMutate } from "./shared";
 import "./i18n.api";
+import "@/features/pricing/i18n";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -121,6 +122,55 @@ function MailjetForm({ data, canEdit }: { data: MailjetIntegration; canEdit: boo
   );
 }
 
+function GoogleMapsForm({ data, canEdit }: { data: GoogleMapsIntegration; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [enabled, setEnabled] = useState(data.enabled);
+  const [apiKey, setApiKey] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutate(
+    () => api.integrations.saveGoogleMaps({ enabled, secrets: { apiKey: apiKey.trim() || undefined } }),
+    { invalidate: [["integrations"]], success: t("apiAdmin.int.saved"), onSuccess: () => setApiKey("") },
+  );
+  const test = useMutate(() => api.integrations.testGoogleMaps(), {
+    invalidate: [["integrations"]],
+    onSuccess: (r) => (r.ok ? toast.success(t("pricing.gmaps.testOk")) : toast.error(t("apiAdmin.int.testFail", { error: r.error }))),
+  });
+  const state = !data.enabled ? "off" : data.lastTestOk === true ? "ok" : data.lastTestOk === false ? "failed" : "untested";
+  const submit = () => {
+    if (enabled && !data.secrets.apiKey && !apiKey.trim()) return setError(t("apiAdmin.int.incomplete"));
+    setError(null);
+    save.mutate();
+  };
+  return (
+    <Panel
+      title={t("pricing.gmaps.title")}
+      actions={<Pill tone={{ ok: "ok", failed: "danger", untested: "info", off: "muted" }[state] as "ok"}>{t(`apiAdmin.int.s.${state}`)}</Pill>}
+    >
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <p className="text-sm text-muted-foreground">{t("pricing.gmaps.desc")}</p>
+        <Field label={t("apiAdmin.int.enabled")} error={error}>
+          <Switch checked={enabled} disabled={!canEdit} onCheckedChange={setEnabled} aria-label={t("apiAdmin.int.enabled")} />
+        </Field>
+        <div className="max-w-xl">
+          <SecretField id="gm-key" label={t("apiAdmin.int.apiKey")} masked={data.secrets.apiKey} value={apiKey} onChange={setApiKey} disabled={!canEdit} />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("apiAdmin.int.lastTest")} : {data.lastTestAt ? formatDateTime(data.lastTestAt) : t("apiAdmin.int.noTest")}
+          {data.lastTestOk === false && data.lastError ? ` — ${data.lastError}` : ""}
+        </p>
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={save.isPending}>{t("common.save")}</Button>
+            <Button type="button" variant="outline" disabled={test.isPending || !data.secrets.apiKey} onClick={() => test.mutate()}>
+              {test.isPending ? t("apiAdmin.int.testing") : t("apiAdmin.int.test")}
+            </Button>
+          </div>
+        )}
+      </form>
+    </Panel>
+  );
+}
+
 export function IntegrationsTab() {
   const canEdit = useCan()("api", "edit");
   const q = useQuery({ queryKey: ["integrations"], queryFn: api.integrations.list });
@@ -129,9 +179,15 @@ export function IntegrationsTab() {
       <MailStatusCard />
       <QueryBoundary query={q} rows={3}>
         {(list) => {
-          const mj = list.find((i) => i.provider === "mailjet");
+          const mj = list.find((i): i is MailjetIntegration => i.provider === "mailjet");
           // keyed on the saved state so the form re-initialises after a save
-          return mj ? <MailjetForm key={`${mj.enabled}|${mj.lastTestAt}|${mj.secrets.apiKey}|${mj.secrets.secretKey}|${JSON.stringify(mj.config)}`} data={mj} canEdit={canEdit} /> : null;
+          const gm = list.find((i): i is GoogleMapsIntegration => i.provider === "google_maps");
+          return (
+            <>
+              {mj ? <MailjetForm key={`${mj.enabled}|${mj.lastTestAt}|${mj.secrets.apiKey}|${mj.secrets.secretKey}|${JSON.stringify(mj.config)}`} data={mj} canEdit={canEdit} /> : null}
+              {gm ? <GoogleMapsForm key={`${gm.enabled}|${gm.lastTestAt}|${gm.secrets.apiKey}`} data={gm} canEdit={canEdit} /> : null}
+            </>
+          );
         }}
       </QueryBoundary>
     </div>

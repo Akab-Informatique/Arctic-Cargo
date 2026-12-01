@@ -209,6 +209,7 @@ export const rentals = pgTable("rentals", {
   zoneId: uuid("zone_id").references(() => deliveryZones.id),
   hasInsuranceProof: boolean("has_insurance_proof").notNull().default(false),
   insuranceFileId: uuid("insurance_file_id"),
+  quoteId: uuid("quote_id"),
   /** Computed price breakdown (see server/lib/pricing.ts), frozen when the pricing inputs last changed. */
   pricing: jsonb("pricing").$type<Record<string, unknown> | null>(),
   totalOverride: numeric("total_override", { precision: 12, scale: 2 }),
@@ -328,6 +329,8 @@ export const bookingRequests = pgTable("booking_requests", {
   notes: text("notes").notNull().default(""),
   language: text("language").notNull().default("fr"),
   priceEstimate: jsonb("price_estimate").$type<Record<string, unknown> | null>(),
+  quoteId: uuid("quote_id"),
+  deliveryPostalCode: text("delivery_postal_code").notNull().default(""),
   ip: text("ip").notNull().default(""),
   userAgent: text("user_agent").notNull().default(""),
   holdExpiresAt: ts("hold_expires_at"),
@@ -336,3 +339,50 @@ export const bookingRequests = pgTable("booking_requests", {
   handledAt: ts("handled_at"),
   rentalId: uuid("rental_id"),
 }, (t) => [index("booking_requests_status_idx").on(t.status, t.createdAt)]);
+
+// ── Versioned pricing, geocoding, quotes ─────────────────────────────────────
+/** One row per pricing configuration. The engine always uses the single `published` version. */
+export const pricingVersions = pgTable("pricing_versions", {
+  id: id(),
+  status: text("status", { enum: ["draft", "published", "archived"] }).notNull().default("draft"),
+  data: jsonb("data").$type<import("../../shared/pricingConfig.ts").PricingConfig>().notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),
+  publishedAt: ts("published_at"),
+  notes: text("notes").notNull().default(""),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index("pricing_versions_status_idx").on(t.status)]);
+
+/** Cache of external (Google) geocoding results, keyed by normalised query. */
+export const geocodeCache = pgTable("geocode_cache", {
+  key: text("key").primaryKey(),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  precision: text("precision").notNull(),
+  source: text("source").notNull().default("google"),
+  label: text("label").notNull().default(""),
+  createdAt: createdAt(),
+});
+
+export const quotes = pgTable("quotes", {
+  id: id(),
+  number: text("number").notNull().unique(), // S-2026-000123
+  accessToken: text("access_token").notNull(),
+  pricingVersionId: uuid("pricing_version_id").references(() => pricingVersions.id),
+  source: text("source", { enum: ["public", "internal", "mcp"] }).notNull(),
+  outcome: text("outcome", { enum: ["priced", "callback"] }).notNull().default("priced"),
+  inputs: jsonb("inputs").$type<Record<string, unknown>>().notNull(),
+  geo: jsonb("geo").$type<Record<string, unknown> | null>(),
+  delivery: jsonb("delivery").$type<Record<string, unknown> | null>(),
+  breakdown: jsonb("breakdown").$type<Record<string, unknown> | null>(),
+  total: numeric("total", { precision: 12, scale: 2 }),
+  deposit: numeric("deposit", { precision: 12, scale: 2 }),
+  validUntil: ts("valid_until"),
+  language: text("language").notNull().default("fr"),
+  bookingRequestId: uuid("booking_request_id"),
+  rentalId: uuid("rental_id"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  emailSends: integer("email_sends").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [index("quotes_created_idx").on(t.createdAt)]);

@@ -5,11 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import type { ModelPricing, TrailerModel, TrailerModelInput } from "@/lib/types";
+import type { TrailerModel, TrailerModelInput } from "@/lib/types";
 import { Can } from "@/components/Can";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import "@/features/pricing/i18n";
 import { PhotoGallery } from "./PhotoGallery";
 import {
   ConfirmDialog, EmptyState, Field, PageHeader, Panel, QueryBoundary, TableWrap, isNum, numOrNull, numStr, str,
@@ -65,9 +66,7 @@ export function ModelsListPage() {
   );
 }
 
-const PRICING_KEYS = ["weeklyMin", "extraDay", "month", "extraMonth", "cleaning"] as const;
-
-interface FormState { name: string; description: string; lengthFt: string; widthFt: string; tempMinC: string; tempMaxC: string; capacityNotes: string; pricing: Record<(typeof PRICING_KEYS)[number], string> }
+interface FormState { name: string; description: string; lengthFt: string; widthFt: string; tempMinC: string; tempMaxC: string; capacityNotes: string }
 
 function ModelForm({ model }: { model?: TrailerModel }) {
   const { t } = useTranslation();
@@ -77,7 +76,6 @@ function ModelForm({ model }: { model?: TrailerModel }) {
   const [f, setF] = useState<FormState>({
     name: model?.name ?? "", description: str(model?.description), lengthFt: numStr(model?.lengthFt), widthFt: numStr(model?.widthFt),
     tempMinC: numStr(model?.tempMinC), tempMaxC: numStr(model?.tempMaxC), capacityNotes: str(model?.capacityNotes),
-    pricing: Object.fromEntries(PRICING_KEYS.map((k) => [k, numStr(model?.pricing?.[k])])) as FormState["pricing"],
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: keyof FormState, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -97,13 +95,9 @@ function ModelForm({ model }: { model?: TrailerModel }) {
     if (!f.name.trim()) e.name = t("inv.common.required");
     for (const k of ["lengthFt", "widthFt", "tempMinC", "tempMaxC"] as const) if (!isNum(f[k])) e[k] = t("inv.models.numberInvalid");
     if (!e.tempMinC && !e.tempMaxC && f.tempMinC.trim() && f.tempMaxC.trim() && Number(f.tempMinC) > Number(f.tempMaxC)) e.tempMinC = t("inv.models.tempOrder");
-    for (const k of PRICING_KEYS) if (!isNum(f.pricing[k]) || Number(f.pricing[k]) < 0) e[`p_${k}`] = t("inv.models.numberInvalid");
     setErrors(e);
     if (Object.keys(e).length) return;
-    const pricing: ModelPricing = {};
-    for (const k of PRICING_KEYS) if (f.pricing[k].trim() !== "") pricing[k] = Number(f.pricing[k]);
     save.mutate({
-      pricing,
       name: f.name.trim(), description: f.description, lengthFt: numOrNull(f.lengthFt), widthFt: numOrNull(f.widthFt),
       tempMinC: numOrNull(f.tempMinC), tempMaxC: numOrNull(f.tempMaxC), capacityNotes: f.capacityNotes,
     });
@@ -129,14 +123,9 @@ function ModelForm({ model }: { model?: TrailerModel }) {
             </Field>
             <div className="sm:col-span-2 lg:col-span-4">
               <h3 className="mb-1 text-sm font-medium">{t("inv.pricing.group")}</h3>
-              <p className="mb-3 text-xs text-muted-foreground">{t("inv.pricing.hint")}</p>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                {PRICING_KEYS.map((k) => (
-                  <Field key={k} label={t(`inv.pricing.${k}`)} error={errors[`p_${k}`]} htmlFor={`mp-${k}`}>
-                    <Input id={`mp-${k}`} inputMode="decimal" value={f.pricing[k]} onChange={(e) => setF((s) => ({ ...s, pricing: { ...s.pricing, [k]: e.target.value } }))} />
-                  </Field>
-                ))}
-              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("pricing.modelsNote")} <Link to="/pricing" className="font-medium text-primary underline">{t("pricing.modelsNoteLink")}</Link>
+              </p>
             </div>
           </fieldset>
         </Panel>

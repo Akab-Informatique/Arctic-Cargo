@@ -1,4 +1,6 @@
+import type { PricingConfig, PricingVersion } from "@shared/pricingConfig";
 import type {
+  GoogleMapsInput, GoogleMapsIntegration, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
   AgendaEvent, AuditFilters, BookingRequest, BookingRequestDetail, BookingRequestFilters, BookingRequestList, BookingRequestStatus, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
   CustomerInput, Dashboard, DocumentFilters, DocumentPatch, DocumentUploadInput, FileRecord, MaintenanceDue,
   MaintenanceDueFilters, MaintenanceDueInput, MaintenanceRecord, MaintenanceRecordInput, Me, PermissionsCatalog, Period,
@@ -144,9 +146,11 @@ export const api = {
   },
   apiLog: (f: ApiLogFilters = {}) => get<ApiLogPage>("/api-log", f as Query),
   integrations: {
-    list: () => get<MailjetIntegration[]>("/integrations"),
+    list: () => get<(MailjetIntegration | GoogleMapsIntegration)[]>("/integrations"),
     mailStatus: () => get<MailStatus>("/integrations/mail-status"),
     saveMailjet: (i: MailjetInput) => put<MailjetIntegration>("/integrations/mailjet", i),
+    saveGoogleMaps: (i: GoogleMapsInput) => put<GoogleMapsIntegration>("/integrations/google_maps", i),
+    testGoogleMaps: () => post<{ ok: boolean; error: string; integration: GoogleMapsIntegration }>("/integrations/google_maps/test"),
     testMailjet: () => post<{ ok: boolean; to: string; error: string; integration: MailjetIntegration }>("/integrations/mailjet/test"),
   },
   publicSettings: () => get<{ turnaroundHours: number }>("/public-settings"),
@@ -230,6 +234,15 @@ export const api = {
   },
   pricing: {
     quote: (b: QuoteInput) => post<Quote>("/pricing/quote", b),
+    config: () => get<{ published: PricingVersion; draft: PricingVersion | null }>("/pricing/config"),
+    saveDraft: (data: PricingConfig, notes?: string) => put<PricingVersion>("/pricing/draft", { data, notes }),
+    discardDraft: () => del("/pricing/draft"),
+    publish: (notes?: string) => post<{ published: PricingVersion }>("/pricing/publish", { notes }),
+    versions: () => get<PricingVersion[]>("/pricing/versions"),
+    restore: (id: string) => post<PricingVersion>(`/pricing/versions/${id}/restore`),
+    simulate: (b: PricingQuoteSimInput) => post<PricingSimResult>("/pricing/quote", b),
+    quotes: (limit = 50) => get<{ items: PricingQuoteListItem[] }>("/pricing/quotes", { limit }),
+    quoteById: (id: string) => get<unknown>(`/pricing/quotes/${id}`),
   },
 
   periods: {

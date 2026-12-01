@@ -2,7 +2,9 @@
 import { eq, inArray } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
 import { bad } from "./http.ts";
-import { computePrice, paymentSummary, rulesFromSettings, type PriceBreakdown, type PricingRules } from "./pricing.ts";
+import { paymentSummary, type PriceBreakdown, type PricingRules } from "./pricing.ts";
+import { computeQuote, rulesForConfig } from "./quotes.ts";
+import { publishedConfig } from "./pricingVersions.ts";
 import type { Q } from "./scheduling.ts";
 
 type Rental = typeof schema.rentals.$inferSelect;
@@ -20,20 +22,18 @@ export async function zoneFee(q: Q, zoneId: string | null | undefined): Promise<
   return Number(z.fee);
 }
 
-export async function rulesForModel(q: Q, modelId: string | null | undefined, settings?: Record<string, string>): Promise<PricingRules> {
-  const s = settings ?? (await readAllSettings(q));
-  let override: Record<string, number> = {};
-  if (modelId) {
-    const [m] = await q.select({ pricing: schema.trailerModels.pricing }).from(schema.trailerModels).where(eq(schema.trailerModels.id, modelId));
-    override = m?.pricing ?? {};
-  }
-  return rulesFromSettings(s, override);
+/** Rules of the PUBLISHED pricing version for a model. */
+export async function rulesForModel(_q: Q, modelId: string | null | undefined): Promise<PricingRules> {
+  return rulesForConfig((await publishedConfig(_q)).config, modelId);
 }
 
 export type QuoteInput = {
   modelId?: string | null; trailerId?: string | null; startAt: Date; endAt: Date; zoneId?: string | null; hasInsuranceProof?: boolean;
+  /** Delivery fee frozen from a linked quote (postal-code pricing). */
+  fixedDeliveryFee?: number | null;
 };
 
+/** Breakdown of the published version (legacy flat zone fee or a frozen quote delivery fee; no geocoding here). */
 export async function buildQuote(q: Q, i: QuoteInput): Promise<PriceBreakdown> {
   let modelId = i.modelId ?? null;
   if (i.trailerId) {
@@ -41,8 +41,9 @@ export async function buildQuote(q: Q, i: QuoteInput): Promise<PriceBreakdown> {
     if (!t) throw bad("Remorque inconnue", "unknown_trailer");
     modelId = t.modelId;
   }
-  const rules = await rulesForModel(q, modelId);
-  return computePrice({ startAt: i.startAt, endAt: i.endAt, rules, deliveryFee: await zoneFee(q, i.zoneId), hasInsuranceProof: !!i.hasInsuranceProof });
+  const r = await computeQuote({ modelId, startAt: i.startAt, endAt: i.endAt, zoneId: i.zoneId, fixedDeliveryFee: i.fixedDeliveryFee, hasInsuranceProof: i.hasInsuranceProof }, q);
+  if (r.outcome !== "priced") throw bad("Prix impossible", "no_price");
+  return r.breakdown;
 }
 
 /** A customer proof counts when a file exists and it has not expired by the end of the rental. */
@@ -63,8 +64,7 @@ export async function financeFor(rows: Rental[], now = new Date()): Promise<Map<
   if (!rows.length) return out;
   const P = schema.rentalPayments;
   const pays = await db().select().from(P).where(inArray(P.rentalId, rows.map((r) => r.id)));
-  const settings = await readAllSettings();
-  const base = rulesFromSettings(settings);
+  const base = rulesForConfig((await publishedConfig()).config);
   for (const r of rows) {
     out.set(r.id, paymentSummary({
       total: effectiveTotal(r),

@@ -285,7 +285,7 @@ export interface DeliveryZoneInput {
 export interface DeliveryZone extends DeliveryZoneInput {
   id: string;
 }
-export type QuoteLineKind = "base" | "extra_days" | "month" | "extra_months" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
+export type QuoteLineKind = "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
 export interface QuoteLine {
   kind: QuoteLineKind;
   quantity: number;
@@ -408,6 +408,7 @@ export interface RentalInput {
   totalOverride?: number | null;
   totalOverrideReason?: string | null;
   turnaroundHours?: number | null;
+  quoteId?: string | null;
   force?: boolean;
 }
 export interface Rental extends Omit<RentalInput, "force">, Partial<RentalFinance> {
@@ -485,6 +486,7 @@ export type BookingRequestStatus = "new" | "accepted" | "declined" | "cancelled"
 export type BookingRequestType = "booking" | "callback";
 export interface BookingRequest {
   id: string;
+  quote?: StoredQuote | null;
   status: BookingRequestStatus;
   type: BookingRequestType;
   modelId: string;
@@ -514,7 +516,26 @@ export interface BookingRequest {
   handledAt: ISODateTime | null;
   rentalId: string | null;
 }
+export interface StoredQuote {
+  id: string;
+  number: string;
+  source: "public" | "internal" | "mcp";
+  outcome: "priced" | "callback";
+  versionId: string;
+  inputs: Record<string, unknown>;
+  geo: import("@shared/pricingConfig").GeoResult | null;
+  delivery: import("@shared/pricingConfig").DeliveryOutcome | null;
+  breakdown: Partial<Quote> | null;
+  total: number | null;
+  deposit: number | null;
+  validUntil: ISODateTime | null;
+  createdAt: ISODateTime;
+  disclaimer: { fr: string; en: string } | null;
+  bookingRequestId: string | null;
+  rentalId: string | null;
+}
 export interface BookingRequestDetail extends BookingRequest {
+  quote?: StoredQuote | null;
   insuranceFile: { id: string; originalName: string; mime: string; size: number } | null;
   matchedCustomerId: string | null;
   hold: { periodId: string; expiresAt: ISODateTime; active: boolean } | null;
@@ -556,3 +577,34 @@ export interface MailjetInput {
   secrets: { apiKey?: string; secretKey?: string };
 }
 export interface MailStatus { provider: "mailjet" | "smtp" | "log"; mailjetConfigured: boolean; mailjetEnabled: boolean; smtpConfigured: boolean }
+
+// ---------- pricing admin (Tarification) ----------
+export interface PricingQuoteSimInput {
+  modelId?: string; trailerId?: string; startAt: string; endAt: string; zoneId?: string; postalCode?: string; address?: string;
+  hasInsuranceProof?: boolean; version?: "published" | "draft"; save?: boolean;
+}
+export interface PricingSimPriced extends Quote {
+  outcome: "priced";
+  quote: { id: string; number: string; validUntil: ISODateTime } | null;
+  delivery: import("@shared/pricingConfig").DeliveryOutcome | null;
+  geo: import("@shared/pricingConfig").GeoResult | null;
+  versionId: string; versionStatus: import("@shared/pricingConfig").PricingVersionStatus;
+  disclaimer: { fr: string; en: string }; validDays: number;
+}
+export interface PricingSimCallback {
+  outcome: "callback"; reason: string;
+  delivery: import("@shared/pricingConfig").DeliveryOutcome;
+  geo: import("@shared/pricingConfig").GeoResult | null;
+  versionId: string; versionStatus: import("@shared/pricingConfig").PricingVersionStatus;
+}
+export type PricingSimResult = PricingSimPriced | PricingSimCallback;
+export interface PricingQuoteListItem {
+  id: string; number: string; source: "public" | "internal" | "mcp"; outcome: "priced" | "callback"; total: number | null;
+  validUntil: ISODateTime | null; createdAt: ISODateTime; postalCode: string | null; modelName: string | null; startAt: ISODateTime; endAt: ISODateTime;
+}
+export interface GoogleMapsIntegration {
+  provider: "google_maps"; enabled: boolean; config: Record<string, never>;
+  secrets: { apiKey: string | null };
+  lastTestAt: ISODateTime | null; lastTestOk: boolean | null; lastError: string;
+}
+export interface GoogleMapsInput { enabled: boolean; secrets: { apiKey?: string } }
