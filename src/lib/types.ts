@@ -438,6 +438,17 @@ export interface AvailabilityQuery {
   start: string;
   end: string;
   modelId?: string;
+  depot?: Depot;
+}
+export interface DailyAvailability {
+  date: string;
+  available: number;
+  total: number;
+}
+export interface PartialTrailer extends AvailableTrailer {
+  freeDays: number;
+  totalDays: number;
+  conflicts: { id: string; kind: "rental" | "maintenance" | "block"; startAt: ISODateTime; endAt: ISODateTime; title: string }[];
 }
 
 export type AgendaType = "delivery" | "pickup";

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  CalendarDays, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Truck, UserCircle, Users, Wrench,
+  CalendarDays, CalendarSearch, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Truck, UserCircle, Users, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, useCan } from "@/lib/auth";
@@ -23,6 +23,7 @@ const MAIN: NavEntry[] = [
   { to: "/models", labelKey: "nav.models", icon: Container, gate: { module: "models" } },
   { to: "/maintenance", labelKey: "nav.maintenance", icon: Wrench, gate: { module: "maintenance" } },
   { to: "/calendar", labelKey: "nav.calendar", icon: CalendarDays, gate: { module: "calendar" } },
+  { to: "/availability", labelKey: "nav.availability", icon: CalendarSearch, gate: { module: "calendar" } },
   { to: "/agenda", labelKey: "nav.agenda", icon: ClipboardList, gate: { module: "agenda" } },
   { to: "/customers", labelKey: "nav.customers", icon: Users, gate: { module: "customers" } },
 ];

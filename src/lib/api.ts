@@ -1,5 +1,5 @@
 import type {
-  AgendaEvent, AuditFilters, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, CompleteDueInput, Conflict, Customer,
+  AgendaEvent, AuditFilters, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
   CustomerInput, Dashboard, DocumentFilters, DocumentPatch, DocumentUploadInput, FileRecord, MaintenanceDue,
   MaintenanceDueFilters, MaintenanceDueInput, MaintenanceRecord, MaintenanceRecordInput, Me, PermissionsCatalog, Period,
   PeriodInput, PeriodPatch, PeriodRange, PermissionOverride, Rental, RentalFilters, RentalInput, RentalStatus, Role,
@@ -230,6 +230,8 @@ export const api = {
     removeInsuranceProof: (id: string) => del<Rental>(`/rentals/${id}/insurance-proof`),
   },
   availability: (q: AvailabilityQuery) => get<AvailableTrailer[]>("/availability", q as unknown as Query),
+  availabilityPartial: (q: AvailabilityQuery) => get<PartialTrailer[]>("/availability/partial", q as unknown as Query),
+  availabilityDaily: (q: { start: string; end: string; modelId?: string; depot?: string }) => get<DailyAvailability[]>("/availability/daily", q),
   agenda: (start: string, end: string) => get<AgendaEvent[]>("/agenda", { start, end }),
   dashboard: () => get<Dashboard>("/dashboard"),
 };

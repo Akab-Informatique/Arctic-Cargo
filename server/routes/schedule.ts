@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db, schema } from "../db/index.ts";
 import { audit, requireAuth, requireModule, requirePermission, type Env } from "../lib/auth.ts";
 import { addDays, bad, isoDate, notFound, param, readJson, readQuery, today, uuidSchema } from "../lib/http.ts";
-import { auditForced, bufferMs, checkConflicts, findConflicts, turnaroundHours, usableTrailer, withTrailerLock, type Conflict } from "../lib/scheduling.ts";
+import { addDaysKey, auditForced, checkConflicts, findConflicts, periodBlocks, torontoDateKey, torontoDayStart, turnaroundHours, usableTrailer, withTrailerLock, type Conflict } from "../lib/scheduling.ts";
 import { dueRows, documentsWithFiles } from "./fleet.ts";
 import { buildQuote, customerProofValid, effectiveTotal, financeFor, type Finance } from "../lib/finance.ts";
 import { notifyNewRental } from "../lib/mailer.ts";
@@ -389,31 +389,84 @@ rentalsRoutes.delete("/:id", async (c) => {
 // ── Availability ─────────────────────────────────────────────────────────────
 export const availabilityRoutes = new Hono<Env>();
 
-availabilityRoutes.get("/", requirePermission("calendar", "view"), async (c) => {
-  const raw = c.req.query();
-  const q = z.object({ start: isoDate, end: isoDate, modelId: uuidSchema.optional() }).parse({ ...raw, modelId: raw.modelId ?? raw.model_id });
-  if (q.end <= q.start) throw bad("La fin doit suivre le début");
-  const globalTurn = await turnaroundHours();
-  const MAXB = 720 * 3600_000;
+const depotSchema = z.enum(["saint-jerome", "lanoraie"]);
+const MAXB = 720 * 3600_000;
+
+/** Candidate trailers (not archived / out of service) plus their periods around [from, to). */
+async function loadAvailabilityData(from: Date, to: Date, f: { modelId?: string; depot?: "saint-jerome" | "lanoraie" }) {
   const cand = await db()
     .select({ t: T, modelName: schema.trailerModels.name })
     .from(T)
     .leftJoin(schema.trailerModels, eq(schema.trailerModels.id, T.modelId))
-    .where(and(eq(T.archived, false), ne(T.status, "out_of_service"), q.modelId ? eq(T.modelId, q.modelId) : undefined))
+    .where(and(eq(T.archived, false), ne(T.status, "out_of_service"), f.modelId ? eq(T.modelId, f.modelId) : undefined, f.depot ? eq(T.depot, f.depot) : undefined))
     .orderBy(T.unitNumber);
   const periods = await db()
     .select({ p: P, rStatus: R.status, rTurn: R.turnaroundHours })
     .from(P)
     .leftJoin(R, eq(R.id, P.rentalId))
-    .where(and(lt(P.startAt, new Date(q.end.getTime() + MAXB)), gt(P.endAt, new Date(q.start.getTime() - MAXB))));
-  const busy = new Set<string>();
-  for (const { p, rStatus, rTurn } of periods) {
-    if (rStatus === "cancelled") continue;
-    // the new rental uses the global turnaround; an existing rental leaving first uses its own
-    const b = p.kind === "rental" ? bufferMs(p.endAt <= q.start ? rTurn : null, globalTurn) : 0;
-    if (p.startAt.getTime() - b < q.end.getTime() && p.endAt.getTime() + b > q.start.getTime()) busy.add(p.trailerId);
-  }
+    .where(and(lt(P.startAt, new Date(to.getTime() + MAXB)), gt(P.endAt, new Date(from.getTime() - MAXB))));
+  const globalTurn = await turnaroundHours();
+  return { cand, periods, globalTurn };
+}
+type AvPeriods = Awaited<ReturnType<typeof loadAvailabilityData>>["periods"];
+const blocking = (periods: AvPeriods, globalTurn: number, s: Date, e: Date) =>
+  periods.filter(({ p, rStatus, rTurn }) => periodBlocks(p, { status: rStatus, turnaroundHours: rTurn }, s, e, globalTurn));
+
+availabilityRoutes.get("/", requirePermission("calendar", "view"), async (c) => {
+  const raw = c.req.query();
+  const q = z.object({ start: isoDate, end: isoDate, modelId: uuidSchema.optional(), depot: depotSchema.optional() }).parse({ ...raw, modelId: raw.modelId ?? raw.model_id });
+  if (q.end <= q.start) throw bad("La fin doit suivre le début");
+  const { cand, periods, globalTurn } = await loadAvailabilityData(q.start, q.end, q);
+  const busy = new Set(blocking(periods, globalTurn, q.start, q.end).map((x) => x.p.trailerId));
   return c.json(cand.filter((x) => !busy.has(x.t.id)).map((x) => ({ ...x.t, modelName: x.modelName })));
+});
+
+/** Trailers free for only part of [start, end): they have conflicts but at least one free Toronto day in the window. */
+availabilityRoutes.get("/partial", requirePermission("calendar", "view"), async (c) => {
+  const q = readQuery(c, z.object({ start: isoDate, end: isoDate, modelId: uuidSchema.optional(), depot: depotSchema.optional() }));
+  if (q.end <= q.start) throw bad("La fin doit suivre le début");
+  const { cand, periods, globalTurn } = await loadAvailabilityData(q.start, q.end, q);
+  const firstKey = torontoDateKey(q.start);
+  const lastKey = torontoDateKey(new Date(q.end.getTime() - 1));
+  const days: { s: Date; e: Date }[] = [];
+  for (let k = firstKey, i = 0; k <= lastKey && i < 400; k = addDaysKey(k, 1), i++) {
+    days.push({ s: torontoDayStart(k), e: torontoDayStart(addDaysKey(k, 1)) });
+  }
+  const out = [];
+  for (const x of cand) {
+    const mine = periods.filter((y) => y.p.trailerId === x.t.id);
+    const conflicts = blocking(mine, globalTurn, q.start, q.end);
+    if (!conflicts.length) continue;
+    const freeDays = days.filter((d) => blocking(mine, globalTurn, d.s, d.e).length === 0).length;
+    if (freeDays === 0) continue;
+    out.push({
+      ...x.t, modelName: x.modelName, freeDays, totalDays: days.length,
+      conflicts: conflicts
+        .map(({ p }) => ({ id: p.id, kind: p.kind, startAt: p.startAt, endAt: p.endAt, title: p.title }))
+        .sort((a, b) => a.startAt.getTime() - b.startAt.getTime()),
+    });
+  }
+  return c.json(out);
+});
+
+/** Free trailers per Toronto day (start/end are YYYY-MM-DD, both inclusive). */
+availabilityRoutes.get("/daily", requirePermission("calendar", "view"), async (c) => {
+  const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date invalide").refine((s) => !isNaN(Date.parse(`${s}T00:00:00Z`)), "date invalide");
+  const q = readQuery(c, z.object({ start: day, end: day, modelId: uuidSchema.optional(), depot: depotSchema.optional() }));
+  if (q.end < q.start) throw bad("La fin doit suivre le début");
+  const keys: string[] = [];
+  for (let k = q.start; k <= q.end; k = addDaysKey(k, 1)) {
+    keys.push(k);
+    if (keys.length > 100) throw bad("Plage trop longue (100 jours maximum)");
+  }
+  const { cand, periods, globalTurn } = await loadAvailabilityData(torontoDayStart(q.start), torontoDayStart(addDaysKey(q.end, 1)), q);
+  const byTrailer = new Map<string, AvPeriods>();
+  for (const x of periods) byTrailer.set(x.p.trailerId, [...(byTrailer.get(x.p.trailerId) ?? []), x]);
+  return c.json(keys.map((date) => {
+    const s = torontoDayStart(date), e = torontoDayStart(addDaysKey(date, 1));
+    const available = cand.filter((x) => blocking(byTrailer.get(x.t.id) ?? [], globalTurn, s, e).length === 0).length;
+    return { date, available, total: cand.length };
+  }));
 });
 
 // ── Agenda & dashboard ───────────────────────────────────────────────────────

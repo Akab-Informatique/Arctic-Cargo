@@ -97,3 +97,48 @@ export async function usableTrailer(q: Q, trailerId: string) {
   }
   return tr;
 }
+
+/**
+ * Does an existing period make a trailer unavailable for a new rental over [s, e)?
+ * Cancelled rentals never block; rental periods carry a turnaround buffer (the existing rental's own
+ * override when it leaves first, else the global setting); maintenance/block have none.
+ */
+export function periodBlocks(
+  p: { kind: string; startAt: Date; endAt: Date },
+  rental: { status: string | null; turnaroundHours: number | null },
+  s: Date,
+  e: Date,
+  globalHours: number,
+): boolean {
+  if (rental.status === "cancelled") return false;
+  const b = p.kind === "rental" ? bufferMs(p.endAt <= s ? rental.turnaroundHours : null, globalHours) : 0;
+  return p.startAt.getTime() - b < e.getTime() && p.endAt.getTime() + b > s.getTime();
+}
+
+const TZ = "America/Toronto";
+const tzFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+const asUtcMs = (t: number) => {
+  const p = Object.fromEntries(tzFmt.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));
+};
+
+/** Instant of 00:00 (America/Toronto) on a YYYY-MM-DD day (DST safe). */
+export function torontoDayStart(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  const guess = Date.UTC(y, m - 1, d);
+  let t = guess - (asUtcMs(guess) - guess);
+  const off = asUtcMs(t) - guess; // non-zero when the offset differs at the corrected instant (DST switch)
+  if (off !== 0) t -= off;
+  return new Date(t);
+}
+
+/** YYYY-MM-DD of an instant in America/Toronto. */
+export function torontoDateKey(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+export function addDaysKey(key: string, n: number): string {
+  const d = new Date(`${key}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}

@@ -1,0 +1,53 @@
+import { addTranslations } from "@/i18n";
+
+addTranslations("fr", "translation", {
+  nav: { availability: "Disponibilités" },
+  pages: { availability: "Disponibilités" },
+  avail2: {
+    subtitle: "Choisissez une date de début puis une date de fin pour voir les remorques libres.",
+    start: "Début", end: "Fin", model: "Modèle", depot: "Dépôt", allDepots: "Tous les dépôts",
+    depots: { "saint-jerome": "Saint-Jérôme", lanoraie: "Lanoraie" },
+    today: "Aujourd'hui", prev: "Mois précédent", next: "Mois suivant", clear: "Effacer",
+    freeCount: "{{count}} remorque(s) libre(s) ce jour", legendFew: "Peu", legendMany: "Beaucoup", legendNone: "Aucune",
+    legendTitle: "Remorques libres par jour",
+    dailyError: "Impossible de charger les disponibilités par jour.",
+    hint: "Cliquez sur une date de début, puis sur une date de fin. Un seul clic = une journée.",
+    selection: "Du {{start}} au {{end}}", selectionOne: "Le {{start}} (1 jour)",
+    nights: "{{count}} jour(s)", window: "Location du {{start}} 10 h au {{end}} 10 h", windowNote: "Heure par défaut : 10 h.",
+    resultsTitle: "Remorques disponibles", free: "{{count}} remorque(s) libre(s) pour toute la période",
+    none: "Aucune remorque libre pour toute la période.", noSelection: "Sélectionnez une période dans le calendrier.",
+    loadError: "Impossible de charger les remorques disponibles.", retry: "Réessayer",
+    unit: "Unité", noModel: "Sans modèle", from: "à partir de", quoteNote: "Estimation sans zone de livraison ni preuve d'assurance.",
+    reserve: "Réserver", dims: "{{l}} × {{w}} pi", temp: "{{min}} à {{max}} °C",
+    partialTitle: "Partiellement disponibles ({{count}})", partialHint: "Libres seulement une partie de la période : utile pour proposer d'autres dates.",
+    partialFree: "{{free}} jour(s) libre(s) sur {{total}}", conflicts: "Périodes en conflit",
+    kind: { rental: "Location", maintenance: "Entretien", block: "Blocage" },
+    invalidRange: "La fin doit suivre le début.",
+  },
+});
+
+addTranslations("en", "translation", {
+  nav: { availability: "Availability" },
+  pages: { availability: "Availability" },
+  avail2: {
+    subtitle: "Pick a start date then an end date to see which trailers are free.",
+    start: "Start", end: "End", model: "Model", depot: "Depot", allDepots: "All depots",
+    depots: { "saint-jerome": "Saint-Jérôme", lanoraie: "Lanoraie" },
+    today: "Today", prev: "Previous month", next: "Next month", clear: "Clear",
+    freeCount: "{{count}} trailer(s) free this day", legendFew: "Few", legendMany: "Many", legendNone: "None",
+    legendTitle: "Free trailers per day",
+    dailyError: "Could not load daily availability.",
+    hint: "Click a start date, then an end date. A single click = one day.",
+    selection: "From {{start}} to {{end}}", selectionOne: "On {{start}} (1 day)",
+    nights: "{{count}} day(s)", window: "Rental from {{start}} 10:00 to {{end}} 10:00", windowNote: "Default time: 10:00.",
+    resultsTitle: "Available trailers", free: "{{count}} trailer(s) free for the whole period",
+    none: "No trailer is free for the whole period.", noSelection: "Select a period in the calendar.",
+    loadError: "Could not load available trailers.", retry: "Retry",
+    unit: "Unit", noModel: "No model", from: "from", quoteNote: "Estimate with no delivery zone and no proof of insurance.",
+    reserve: "Book", dims: "{{l}} × {{w}} ft", temp: "{{min}} to {{max}} °C",
+    partialTitle: "Partially available ({{count}})", partialHint: "Free for only part of the period: handy to suggest other dates.",
+    partialFree: "{{free}} of {{total}} day(s) free", conflicts: "Conflicting periods",
+    kind: { rental: "Rental", maintenance: "Maintenance", block: "Block" },
+    invalidRange: "The end must be after the start.",
+  },
+});

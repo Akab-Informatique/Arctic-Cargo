@@ -379,6 +379,33 @@ describe("scheduling", () => {
     expect((await admin.get(`/availability?start=${at("2030-09-04T09:00:00")}&end=${at("2030-09-05T00:00:00")}&model_id=${model}`)).body).toHaveLength(2);
   });
 
+  it("daily availability counts free trailers per Toronto day", async () => {
+    const model = (await admin.post("/trailer-models", { name: "Daily model" })).body.id;
+    const a = (await admin.post("/trailers", { unitNumber: "DY-1", modelId: model, depot: "lanoraie" })).body.id;
+    await admin.post("/trailers", { unitNumber: "DY-2", modelId: model, depot: "saint-jerome" });
+    await admin.post("/trailers", { unitNumber: "DY-3", modelId: model, status: "out_of_service" });
+    // Toronto is UTC-4 in July: rental 2030-07-10 08:00 local .. 2030-07-12 08:00 local
+    await mk(a, "2030-07-10T12:00:00", "2030-07-12T12:00:00");
+    const d = await admin.get(`/availability/daily?start=2030-07-08&end=2030-07-15&modelId=${model}`);
+    expect(d.status).toBe(200);
+    expect(d.body).toHaveLength(8);
+    expect(d.body[0].total).toBe(2);
+    const m = Object.fromEntries(d.body.map((x: { date: string; available: number }) => [x.date, x.available]));
+    expect(m["2030-07-08"]).toBe(2);
+    expect(m["2030-07-10"]).toBe(1);
+    expect(m["2030-07-11"]).toBe(1);
+    expect(m["2030-07-12"]).toBe(1); // still busy at 08:00 + turnaround buffer
+    expect(m["2030-07-15"]).toBe(2);
+    const dep = await admin.get(`/availability/daily?start=2030-07-10&end=2030-07-10&modelId=${model}&depot=lanoraie`);
+    expect(dep.body).toEqual([{ date: "2030-07-10", available: 0, total: 1 }]);
+    expect((await admin.get("/availability/daily?start=2030-07-10&end=2030-01-01")).status).toBe(400);
+    const part = await admin.get(`/availability/partial?start=${at("2030-07-07T14:00:00")}&end=${at("2030-07-10T14:00:00")}&modelId=${model}`);
+    expect(part.body).toHaveLength(1);
+    expect(part.body[0].unitNumber).toBe("DY-1");
+    expect(part.body[0].freeDays).toBeGreaterThanOrEqual(1);
+    expect(part.body[0].conflicts).toHaveLength(1);
+  });
+
   it("keeps exactly one rental period in sync (create, dates, trailer, cancel, delete)", async () => {
     const tr1 = (await admin.post("/trailers", { unitNumber: "SYN-1" })).body.id;
     const tr2 = (await admin.post("/trailers", { unitNumber: "SYN-2" })).body.id;
