@@ -249,6 +249,13 @@ settingsRoutes.put("/", async (c) => {
   if ("notify_new_rental_emails" in body && body.notify_new_rental_emails.trim() && parseRecipients(body.notify_new_rental_emails).length !== body.notify_new_rental_emails.split(/[,;\s]+/).filter(Boolean).length) {
     throw bad("notify_new_rental_emails contient une adresse invalide");
   }
+  if ("booking_request_emails" in body && body.booking_request_emails.trim() && parseRecipients(body.booking_request_emails).length !== body.booking_request_emails.split(/[,;s]+/).filter(Boolean).length) {
+    throw bad("booking_request_emails contient une adresse invalide");
+  }
+  if ("booking_hold_hours" in body && !(/^d+$/.test(body.booking_hold_hours) && Number(body.booking_hold_hours) >= 1 && Number(body.booking_hold_hours) <= 720)) throw bad("booking_hold_hours doit être un entier entre 1 et 720");
+  for (const k of ["public_show_prices", "public_show_few_left"]) {
+    if (k in body && !["true", "false"].includes(body[k])) throw bad(`${k} doit être true ou false`);
+  }
   for (const [key, value] of Object.entries(body)) {
     await db().insert(schema.settings).values({ key, value }).onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedAt: new Date() } });
   }

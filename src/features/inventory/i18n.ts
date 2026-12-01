@@ -47,7 +47,7 @@ const fr = {
   periods: {
     upcoming: "Périodes à venir", empty: "Aucune période à venir.", add: "Ajouter une période", addTitle: "Nouvelle période",
     kind: "Type", start: "Début", end: "Fin", titleLabel: "Titre", notes: "Notes", endAfterStart: "La fin doit suivre le début.",
-    kinds: { rental: "Location", maintenance: "Entretien", block: "Blocage" }, conflictTitle: "Conflit de calendrier",
+    kinds: { rental: "Location", maintenance: "Entretien", block: "Blocage", hold: "Demande en attente" }, conflictTitle: "Conflit de calendrier",
     force: "Forcer malgré le conflit", readOnlyHint: "Les locations se gèrent depuis le calendrier.", created: "Période ajoutée",
   },
   models: {
@@ -153,7 +153,7 @@ const en: typeof fr = {
   periods: {
     upcoming: "Upcoming periods", empty: "No upcoming periods.", add: "Add a period", addTitle: "New period",
     kind: "Type", start: "Start", end: "End", titleLabel: "Title", notes: "Notes", endAfterStart: "The end must be after the start.",
-    kinds: { rental: "Rental", maintenance: "Maintenance", block: "Block" }, conflictTitle: "Calendar conflict",
+    kinds: { rental: "Rental", maintenance: "Maintenance", block: "Block", hold: "Pending request" }, conflictTitle: "Calendar conflict",
     force: "Force despite the conflict", readOnlyHint: "Rentals are managed from the calendar.", created: "Period added",
   },
   models: {

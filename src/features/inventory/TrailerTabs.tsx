@@ -129,7 +129,7 @@ function DocumentDialog({ trailerId, doc, onClose, invalidate }: { trailerId: st
 }
 
 // ---------- periods ----------
-const KIND_TONE: Record<PeriodKind, "info" | "warning" | "muted"> = { rental: "info", maintenance: "warning", block: "muted" };
+const KIND_TONE: Record<PeriodKind, "info" | "warning" | "muted"> = { rental: "info", maintenance: "warning", block: "muted", hold: "info" };
 
 export function PeriodsTab({ trailerId }: { trailerId: string }) {
   const { t } = useTranslation();

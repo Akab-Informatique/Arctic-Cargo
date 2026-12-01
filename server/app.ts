@@ -13,6 +13,8 @@ import {
 } from "./routes/fleet.ts";
 import { deliveryZonesRoutes, pricingRoutes } from "./routes/finance.ts";
 import { agendaRoutes, availabilityRoutes, publicSettingsRoutes, dashboardRoutes, periodsRoutes, rentalsRoutes } from "./routes/schedule.ts";
+import { publicRoutes } from "./routes/public.ts";
+import { bookingRoutes } from "./routes/booking.ts";
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -47,6 +49,8 @@ export function createApp() {
   api.route("/pricing", pricingRoutes);
   api.route("/delivery-zones", deliveryZonesRoutes);
   api.route("/dashboard", dashboardRoutes);
+  api.route("/public", publicRoutes);
+  api.route("/booking-requests", bookingRoutes);
   api.notFound((c) => c.json({ error: "Introuvable", code: "not_found" }, 404));
   app.route("/api", api);
 

@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  CalendarDays, CalendarSearch, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Truck, UserCircle, Users, Wrench,
+  CalendarDays, CalendarSearch, Inbox, ClipboardList, Container, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShipWheel, Truck, UserCircle, Users, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, useCan } from "@/lib/auth";
+import { api } from "@/lib/api";
+import "@/features/booking/i18n";
 import { setLocale, currentLocale } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -15,7 +18,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 type Gate = { module: Parameters<ReturnType<typeof useCan>>[0] } | { flag: "audit.view" };
-interface NavEntry { to: string; labelKey: string; icon: LucideIcon; gate: Gate; end?: boolean }
+interface NavEntry { to: string; labelKey: string; icon: LucideIcon; gate: Gate; end?: boolean; badge?: "bookingNew" }
 
 const MAIN: NavEntry[] = [
   { to: "/", labelKey: "nav.dashboard", icon: LayoutDashboard, gate: { module: "dashboard" }, end: true },
@@ -25,6 +28,7 @@ const MAIN: NavEntry[] = [
   { to: "/calendar", labelKey: "nav.calendar", icon: CalendarDays, gate: { module: "calendar" } },
   { to: "/availability", labelKey: "nav.availability", icon: CalendarSearch, gate: { module: "calendar" } },
   { to: "/agenda", labelKey: "nav.agenda", icon: ClipboardList, gate: { module: "agenda" } },
+  { to: "/booking-requests", labelKey: "nav.bookingRequests", icon: Inbox, gate: { module: "booking_requests" }, badge: "bookingNew" },
   { to: "/customers", labelKey: "nav.customers", icon: Users, gate: { module: "customers" } },
 ];
 const ADMIN: NavEntry[] = [
@@ -37,6 +41,13 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
   const can = useCan();
   const visible = (e: NavEntry) => ("flag" in e.gate ? can.flag(e.gate.flag) : can(e.gate.module, "view"));
+  const canBooking = can("booking_requests", "view");
+  const newCount = useQuery({
+    queryKey: ["booking-requests", "new-count"], queryFn: api.bookingRequests.newCount,
+    enabled: canBooking, refetchInterval: 60_000,
+  });
+  const badgeCount = canBooking ? (newCount.data?.count ?? 0) : 0;
+  const badgeLabel = t("booking.pending", { count: badgeCount }) + (newCount.data ? ` (${t("booking.pendingDetail", { booking: newCount.data.bookingCount, callback: newCount.data.callbackCount })})` : "");
   const main = MAIN.filter(visible);
   const admin = ADMIN.filter(visible);
   const link = (e: NavEntry) => (
@@ -53,7 +64,15 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
       }
     >
       <e.icon className="size-4 shrink-0" />
-      <span>{t(e.labelKey)}</span>
+      <span className="flex-1">{t(e.labelKey)}</span>
+      {e.badge === "bookingNew" && badgeCount > 0 ? (
+        <span
+          className="min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-center text-xs font-semibold leading-none text-primary-foreground"
+          aria-label={badgeLabel} title={badgeLabel} role="status"
+        >
+          {badgeCount > 99 ? "99+" : badgeCount}
+        </span>
+      ) : null}
     </NavLink>
   );
   return (

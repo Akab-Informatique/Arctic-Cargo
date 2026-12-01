@@ -1,5 +1,5 @@
 import type {
-  AgendaEvent, AuditFilters, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
+  AgendaEvent, AuditFilters, BookingRequest, BookingRequestDetail, BookingRequestFilters, BookingRequestList, BookingRequestStatus, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
   CustomerInput, Dashboard, DocumentFilters, DocumentPatch, DocumentUploadInput, FileRecord, MaintenanceDue,
   MaintenanceDueFilters, MaintenanceDueInput, MaintenanceRecord, MaintenanceRecordInput, Me, PermissionsCatalog, Period,
   PeriodInput, PeriodPatch, PeriodRange, PermissionOverride, Rental, RentalFilters, RentalInput, RentalStatus, Role,
@@ -185,6 +185,15 @@ export const api = {
     complete: (id: string, i: CompleteDueInput = {}) => post<MaintenanceDue>(`/maintenance-due/${id}/complete`, i),
   },
 
+  bookingRequests: {
+    list: (f: BookingRequestFilters = {}) => get<BookingRequestList>("/booking-requests", f as Query),
+    newCount: () => get<{ count: number; bookingCount: number; callbackCount: number }>("/booking-requests/new-count"),
+    get: (id: string) => get<BookingRequestDetail>(`/booking-requests/${id}`),
+    accept: (id: string) => post<{ request: BookingRequest; customerId: string; trailerId: string | null; modelId: string }>(`/booking-requests/${id}/accept`),
+    extend: (id: string) => post<{ request: BookingRequest }>(`/booking-requests/${id}/extend`),
+    decline: (id: string, message?: string) => post<{ request: BookingRequest }>(`/booking-requests/${id}/decline`, { message }),
+    patch: (id: string, i: { status?: BookingRequestStatus; rentalId?: string | null }) => patch<{ request: BookingRequest }>(`/booking-requests/${id}`, i),
+  },
   customers: {
     list: (search?: string) => get<Customer[]>("/customers", { search }),
     get: (id: string) => get<Customer>(`/customers/${id}`),

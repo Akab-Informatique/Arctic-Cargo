@@ -19,6 +19,9 @@ import {
   addDaysKey, addMonthsKey, atTimeIso, dayPos, dayStartIso, daysInMonth, fmtKey, nowKey, startOfMonthKey, startOfWeekKey,
 } from "./lib";
 import "./i18n";
+import { HoldPanel } from "@/features/booking/HoldPanel";
+import { countdown, useNow } from "@/features/booking/countdown";
+import "@/features/booking/i18n";
 
 type View = "week" | "2weeks" | "month";
 const DAY_W: Record<View, number> = { week: 128, "2weeks": 76, month: 42 };
@@ -27,6 +30,7 @@ const LANE_H = 28;
 
 function barStyle(p: Period, status?: string): { className: string; style?: React.CSSProperties } {
   if (p.kind === "maintenance") return { className: "bg-[#F2B33D] text-[#0D1C2C] border-[#c98f1d]" };
+  if (p.kind === "hold") return { className: "border-dashed border-2 text-[#3b1d8f] border-[#8B5CF6]", style: { backgroundImage: "repeating-linear-gradient(45deg,#ddd0fd 0 6px,#efe8fe 6px 12px)" } };
   if (p.kind === "block") return { className: "bg-[#9AA5B1] text-white border-[#7b8794]" };
   switch (status) {
     case "tentative":
@@ -57,6 +61,7 @@ function assignLanes(periods: Period[]): { items: Lane[]; lanes: number } {
 
 export default function CalendarPage() {
   const { t } = useTranslation();
+  const now = useNow();
   const can = useCan();
   const bufferHours = useTurnaroundHours();
 
@@ -323,7 +328,9 @@ export default function CalendarPage() {
                           const width = Math.max(8, (e - s) * W);
                           const top = 6 + lane * LANE_H;
                           const bs = barStyle(p, status);
-                          const label = p.kind === "rental" ? (rental?.customerCompany ?? p.rental?.customerCompany ?? p.title ?? "") : (p.title || t(`cal.kind.${p.kind}`));
+                          const hold = p.kind === "hold" ? countdown(t, p.expiresAt ?? p.bookingRequest?.expiresAt, now) : null;
+                          const baseLabel = p.kind === "rental" ? (rental?.customerCompany ?? p.rental?.customerCompany ?? p.title ?? "") : p.kind === "hold" ? (p.bookingRequest?.company ?? p.title ?? t("cal.kind.hold")) : (p.title || t(`cal.kind.${p.kind}`));
+                          const label = hold ? `${baseLabel} · ${hold.text}` : baseLabel;
                           const buf = p.rental?.turnaroundHours ?? rental?.turnaroundHours ?? bufferHours;
                           const overdue = (p.rental?.paymentStatus ?? rental?.paymentStatus) === "overdue";
                           const tailEnd = Math.min(days, dayPos(p.endAt, startKey) + buf / 24);
@@ -350,7 +357,7 @@ export default function CalendarPage() {
                                 style={{ left, width, top, height: LANE_H - 6, ...bs.style }}
                               >
                                 {overdue ? <span className="mr-1 size-2 shrink-0 rounded-full bg-destructive ring-1 ring-white" title={t("pay.overdueBadge")} aria-label={t("pay.overdueBadge")} /> : null}
-                                <span className="truncate">{label}</span>
+                                <span className={cn("truncate", hold?.urgent && "text-[#b42318]")}>{label}</span>
                               </button>
                               {rental ? <Markers rental={rental} startKey={startKey} days={days} W={W} top={top} /> : null}
                             </div>
@@ -367,8 +374,9 @@ export default function CalendarPage() {
       )}
       {canCreate ? <p className="flex items-center gap-1.5 text-xs text-muted-foreground print:hidden"><Plus className="size-3" />{t("cal.dragHint")}</p> : null}
 
+      <HoldPanel period={selectedPeriod?.kind === "hold" ? selectedPeriod : null} onClose={() => setSelected(null)} />
       <PeriodPanel
-        period={selectedPeriod}
+        period={selectedPeriod?.kind === "hold" ? null : selectedPeriod}
         rental={selectedPeriod?.rentalId ? rentalMap.get(selectedPeriod.rentalId) ?? null : null}
         onClose={() => setSelected(null)}
         onEdit={(p) => { setSelected(null); setEditing(p); }}
@@ -413,6 +421,7 @@ function Legend() {
       {item("bg-[#3b8fc7] border-[#2a6f9e]", t("cal.legend.confirmed"))}
       {item("bg-[#F2B33D] border-[#c98f1d]", t("cal.legend.maintenance"))}
       {item("bg-[#9AA5B1] border-[#7b8794]", t("cal.legend.block"))}
+      {item("border-dashed border-[#8B5CF6]", t("cal.legend.hold"), { backgroundImage: "repeating-linear-gradient(45deg,#ddd0fd 0 3px,#efe8fe 3px 6px)" })}
       {item("border-dashed border-primary/60", t("cal.legend.buffer"), { backgroundImage: "repeating-linear-gradient(45deg, rgba(103,177,226,.35) 0 3px, transparent 3px 6px)" })}
       <span className="inline-flex items-center gap-1"><Truck className="size-3.5 text-success" />{t("cal.legend.delivery")}</span>
       <span className="inline-flex items-center gap-1"><PackageCheck className="size-3.5 text-warning" />{t("cal.legend.pickup")}</span>

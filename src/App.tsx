@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Outlet, useLocation, useRoutes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -8,6 +9,7 @@ import NotFound from "@/pages/NotFound";
 import { ForcedChangePassword, ForcedTotpSetup } from "@/pages/ForcedPages";
 import inventoryRoutes from "@/features/inventory/routes";
 import calendarRoutes from "@/features/calendar/routes";
+import bookingRoutes from "@/features/booking/routes";
 
 /** Guard: login required, then forced password change, then forced 2FA setup. */
 function RequireAuth() {
@@ -21,9 +23,14 @@ function RequireAuth() {
   return <Outlet />;
 }
 
+const PublicBookingPage = lazy(() => import("@/features/public/PublicBookingPage"));
+const publicFallback = <div className="flex min-h-screen items-center justify-center text-muted-foreground" role="status">…</div>;
+
 function AppRoutes() {
   return useRoutes([
     { path: "/login", element: <LoginPage /> },
+    { path: "/reserver", element: <Suspense fallback={publicFallback}><PublicBookingPage lang="fr" /></Suspense> },
+    { path: "/book", element: <Suspense fallback={publicFallback}><PublicBookingPage lang="en" /></Suspense> },
     {
       element: <RequireAuth />,
       children: [
@@ -32,6 +39,7 @@ function AppRoutes() {
           children: [
             ...inventoryRoutes,
             ...calendarRoutes,
+            ...bookingRoutes,
             { path: "/account", element: <AccountPage /> },
             { path: "*", element: <NotFound /> },
           ],

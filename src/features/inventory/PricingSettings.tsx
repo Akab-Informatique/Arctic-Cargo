@@ -16,6 +16,7 @@ import {
   tableCls, tdCls, thCls, trCls, useDisclosure, useMutate,
 } from "./shared";
 import "./i18n.pricing";
+import "@/features/booking/i18n";
 
 const NUM_KEYS = [
   ["price_weekly_min", "weeklyMin", "700"], ["price_extra_day", "extraDay", "100"], ["price_month", "month", "1700"],
@@ -33,6 +34,12 @@ function TarifsForm({ settings, canEdit }: { settings: Record<string, string>; c
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(keys.map(([k, , d]) => [k, settings[k] ?? d])));
   const [taxes, setTaxes] = useState((settings.taxes_enabled ?? "true") !== "false");
   const [emails, setEmails] = useState(settings.notify_new_rental_emails ?? "");
+  const [bookingEmails, setBookingEmails] = useState(settings.booking_request_emails ?? "info@arctic-cargo.com");
+  const [showPrices, setShowPrices] = useState((settings.public_show_prices ?? "true") !== "false");
+  const [showFewLeft, setShowFewLeft] = useState((settings.public_show_few_left ?? "false") === "true");
+  const [holdHours, setHoldHours] = useState(settings.booking_hold_hours ?? "24");
+  const [holdErr, setHoldErr] = useState<string | null>(null);
+  const [bookingErr, setBookingErr] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const save = useMutate(
     () => api.settings.update({
@@ -40,6 +47,10 @@ function TarifsForm({ settings, canEdit }: { settings: Record<string, string>; c
       ...Object.fromEntries(keys.map(([k]) => [k, clean(v[k])])),
       taxes_enabled: taxes ? "true" : "false",
       notify_new_rental_emails: emails.split(",").map((x) => x.trim()).filter(Boolean).join(", "),
+      booking_request_emails: bookingEmails.split(",").map((x) => x.trim()).filter(Boolean).join(", "),
+      booking_hold_hours: holdHours.trim(),
+      public_show_prices: showPrices ? "true" : "false",
+      public_show_few_left: showFewLeft ? "true" : "false",
     }),
     { invalidate: [["settings"]], success: t("inv.tarifs.saved") },
   );
@@ -49,7 +60,12 @@ function TarifsForm({ settings, canEdit }: { settings: Record<string, string>; c
     }
     const list = emails.split(",").map((x) => x.trim()).filter(Boolean);
     if (list.some((x) => !/^\S+@\S+\.\S+$/.test(x))) return setErr(t("inv.tarifs.emailsInvalid"));
+    const bList = bookingEmails.split(",").map((x) => x.trim()).filter(Boolean);
+    if (bList.some((x) => !/^\S+@\S+\.\S+$/.test(x))) { setErr(null); return setBookingErr(t("inv.tarifs.emailsInvalid")); }
+    if (!/^\d+$/.test(holdHours.trim()) || Number(holdHours) < 1 || Number(holdHours) > 720) { setErr(null); setBookingErr(null); return setHoldErr(t("inv.booking.holdHoursInvalid")); }
     setErr(null);
+    setBookingErr(null);
+    setHoldErr(null);
     save.mutate();
   };
   const num = ([k, label]: readonly [string, string, string]) => (
@@ -70,6 +86,23 @@ function TarifsForm({ settings, canEdit }: { settings: Record<string, string>; c
       <Field label={t("inv.tarifs.notifyEmails")} hint={t("inv.tarifs.notifyHelp")} htmlFor="notify" error={err}>
         <Input id="notify" value={emails} disabled={!canEdit} onChange={(e) => setEmails(e.target.value)} placeholder="a@exemple.com, b@exemple.com" />
       </Field>
+      <div className="space-y-3">
+        <h3 className="text-sm font-medium">{t("inv.booking.title")}</h3>
+        <Field label={t("inv.booking.emails")} hint={t("inv.booking.emailsHelp")} htmlFor="booking-emails" error={bookingErr}>
+          <Input id="booking-emails" value={bookingEmails} disabled={!canEdit} onChange={(e) => setBookingEmails(e.target.value)} placeholder="info@arctic-cargo.com" />
+        </Field>
+        <Field label={t("inv.booking.holdHours")} hint={t("inv.booking.holdHoursHelp")} htmlFor="hold-hours" error={holdErr}>
+          <Input id="hold-hours" inputMode="numeric" className="max-w-32" value={holdHours} disabled={!canEdit} onChange={(e) => setHoldHours(e.target.value)} />
+        </Field>
+        <div className="flex items-start gap-2">
+          <Switch id="show-prices" checked={showPrices} disabled={!canEdit} onCheckedChange={setShowPrices} className="mt-0.5" />
+          <div><Label htmlFor="show-prices">{t("inv.booking.showPrices")}</Label><p className="text-xs text-muted-foreground">{t("inv.booking.showPricesHelp")}</p></div>
+        </div>
+        <div className="flex items-start gap-2">
+          <Switch id="show-few-left" checked={showFewLeft} disabled={!canEdit} onCheckedChange={setShowFewLeft} className="mt-0.5" />
+          <div><Label htmlFor="show-few-left">{t("inv.booking.showFewLeft")}</Label><p className="text-xs text-muted-foreground">{t("inv.booking.showFewLeftHelp")}</p></div>
+        </div>
+      </div>
       {canEdit && <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>{t("common.save")}</Button></div>}
     </form>
   );

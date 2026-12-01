@@ -1,0 +1,362 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleCheck, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate, todayKey } from "@/lib/format";
+import { addMonthsKey, diffDays, startOfMonthKey } from "@/features/calendar/lib";
+import "./i18n";
+import { publicApi, type BookingResponse, type DayState } from "./api";
+import { isPastKey, lastDayOfMonthKey, useMediaQuery, validKey } from "./lib";
+import PublicLayout from "./PublicLayout";
+import BookingCalendar from "./BookingCalendar";
+import { ModelCards } from "./ModelCards";
+import ResultCard from "./ResultCard";
+import BookingForm from "./BookingForm";
+
+function useDocMeta(title: string, description: string) {
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title = title;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const created = !meta;
+    const prevDesc = meta?.content ?? "";
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "description";
+      document.head.appendChild(meta);
+    }
+    meta.content = description;
+    return () => {
+      document.title = prevTitle;
+      if (created) meta?.remove();
+      else if (meta) meta.content = prevDesc;
+    };
+  }, [title, description]);
+}
+
+export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
+  const { t, i18n } = useTranslation();
+  useLayoutEffect(() => {
+    if (i18n.language !== lang) void i18n.changeLanguage(lang);
+  }, [lang, i18n]);
+  useDocMeta(t("pub.metaTitle"), t("pub.metaDesc"));
+
+  const qc = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const embed = params.get("embed") === "1";
+  const today = todayKey();
+
+  let start = validKey(params.get("start"));
+  let end = validKey(params.get("end"));
+  if (!start || isPastKey(start)) start = null;
+  if (!start) end = null;
+  else if (!end || end < start) end = start;
+  const modelParam = params.get("model");
+
+  const [awaitingEnd, setAwaitingEnd] = useState(false);
+  const [monthStart, setMonthStart] = useState(() => startOfMonthKey(start ?? today));
+  const [stage, setStage] = useState<"select" | "form" | "done">("select");
+  const [done, setDone] = useState<BookingResponse | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const [announce, setAnnounce] = useState("");
+  const topRef = useRef<HTMLDivElement>(null);
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  const monthCount = desktop ? 2 : 1;
+
+  const update = useCallback(
+    (patch: { start?: string | null; end?: string | null; model?: string | null }) => {
+      setParams(
+        (prev) => {
+          const n = new URLSearchParams(prev);
+          for (const [k, val] of Object.entries(patch)) {
+            if (val) n.set(k, val);
+            else n.delete(k);
+          }
+          return n;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
+
+  const modelsQ = useQuery({ queryKey: ["pub", "models"], queryFn: publicApi.models, staleTime: 5 * 60_000 });
+  const models = modelsQ.data ?? [];
+  const modelId = models.find((m) => m.id === modelParam)?.id ?? models[0]?.id ?? null;
+  const model = models.find((m) => m.id === modelId) ?? null;
+
+  // Fetch the visible months plus the following one (prefetch), at most 3 months <= 100 days.
+  const dailyStart = monthStart < today ? today : monthStart;
+  const dailyEnd = lastDayOfMonthKey(addMonthsKey(monthStart, monthCount));
+  const dailyQ = useQuery({
+    queryKey: ["pub", "daily", dailyStart, dailyEnd],
+    queryFn: () => publicApi.daily(dailyStart, dailyEnd),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+  const states = useMemo(() => {
+    const m = new Map<string, DayState>();
+    if (modelId) for (const d of dailyQ.data?.days ?? []) if (d.models[modelId]) m.set(d.date, d.models[modelId]);
+    return m;
+  }, [dailyQ.data, modelId]);
+
+  const availQ = useQuery({
+    queryKey: ["pub", "availability", start, end],
+    queryFn: () => publicApi.availability(start!, end!),
+    enabled: !!start && !!end && stage !== "done",
+    staleTime: 30_000,
+  });
+
+  function pick(day: string) {
+    if (!start || !awaitingEnd) {
+      update({ start: day, end: day });
+      setAwaitingEnd(true);
+      setAnnounce(t("pub.calendar.pickEnd", { start: formatDate(day) }));
+    } else if (day < start) {
+      update({ start: day, end: day });
+    } else {
+      update({ end: day });
+      setAwaitingEnd(false);
+    }
+  }
+  function setRange(s: string | null, e: string | null) {
+    setAwaitingEnd(false);
+    update({ start: s, end: e });
+    if (s) setMonthStart(startOfMonthKey(s));
+  }
+  function reset() {
+    setRange(null, null);
+  }
+
+  const selectionText = !start
+    ? t("pub.calendar.none")
+    : awaitingEnd
+      ? t("pub.calendar.pickEnd", { start: formatDate(start) })
+      : end && end !== start
+        ? t("pub.calendar.range", { start: formatDate(start), end: formatDate(end), count: diffDays(start, end) + 1 })
+        : t("pub.calendar.one", { start: formatDate(start) });
+
+  useEffect(() => {
+    if (!awaitingEnd && start) setAnnounce(selectionText);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awaitingEnd, start, end]);
+
+  function toTop() {
+    topRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }
+
+  function refreshAvailability() {
+    void qc.invalidateQueries({ queryKey: ["pub", "daily"] });
+    void qc.invalidateQueries({ queryKey: ["pub", "availability"] });
+  }
+
+  function backToCalendar() {
+    refreshAvailability();
+    setStage("select");
+    setTimeout(toTop, 30);
+  }
+
+  const days = availQ.data?.days ?? (start && end ? diffDays(start, end) + 1 : 0);
+  const quote = availQ.data?.models.find((m) => m.modelId === modelId);
+
+  let body;
+  if (stage === "done" && done) {
+    body = (
+      <section aria-labelledby="pub-done-h" className="mx-auto max-w-2xl rounded-xl border bg-white p-6 text-center shadow-sm sm:p-10" role="status">
+        <CircleCheck className="mx-auto size-14 text-emerald-600" aria-hidden="true" />
+        <h2 id="pub-done-h" tabIndex={-1} className="mt-4 text-2xl font-semibold text-navy">
+          {t("pub.done.title")}
+        </h2>
+        <p className="mt-2 text-muted-foreground">{done.outcome === "held" && done.holdHours ? t("pub.done.leadHeld", { hours: done.holdHours, email: done.request.email }) : t("pub.done.leadCallback", { email: done.request.email })}</p>
+        <dl className="mx-auto mt-6 grid max-w-md gap-x-6 gap-y-3 rounded-lg bg-[#EEF6FC] p-5 text-left text-sm sm:grid-cols-[9rem_1fr]">
+          <dt className="font-medium text-navy">{t("pub.done.reference")}</dt>
+          <dd className="font-mono font-semibold">{done.reference}</dd>
+          <dt className="font-medium text-navy">{t("pub.form.model")}</dt>
+          <dd>{done.request.modelName}</dd>
+          <dt className="font-medium text-navy">{t("pub.form.dates")}</dt>
+          <dd>
+            {done.request.startDate === done.request.endDate
+              ? formatDate(done.request.startDate)
+              : `${formatDate(done.request.startDate)} → ${formatDate(done.request.endDate)}`}{" "}
+            ({t("pub.result.length", { count: done.request.days })})
+          </dd>
+          <dt className="font-medium text-navy">{t("pub.form.contact")}</dt>
+          <dd>
+            {done.request.contactName} · {done.request.company}
+            <br />
+            {done.request.email}
+          </dd>
+        </dl>
+        <p className="mt-5 text-sm text-muted-foreground">{t("pub.done.note")}</p>
+        <Button
+          type="button"
+          className="mt-6 h-11 px-8"
+          onClick={() => {
+            setDone(null);
+            setStage("select");
+            setFormKey((k) => k + 1);
+            setRange(null, null);
+            refreshAvailability();
+          }}
+        >
+          {t("pub.done.again")}
+        </Button>
+      </section>
+    );
+  } else {
+    body = (
+      <>
+        <div className={stage === "form" ? "hidden" : "space-y-12"}>
+          <section aria-labelledby="pub-models-h">
+            <h2 id="pub-models-h" className="mb-4 text-xl font-semibold text-navy">
+              {t("pub.stepModel")}
+            </h2>
+            {modelsQ.isPending ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-72 w-full" />
+                ))}
+              </div>
+            ) : modelsQ.isError ? (
+              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+                {t("pub.modelsError")}
+                <Button type="button" size="sm" variant="outline" onClick={() => void modelsQ.refetch()}>
+                  {t("pub.retry")}
+                </Button>
+              </div>
+            ) : models.length === 0 ? (
+              <p className="text-muted-foreground">{t("pub.modelsEmpty")}</p>
+            ) : (
+              <ModelCards models={models} value={modelId} onChange={(id) => update({ model: id })} />
+            )}
+          </section>
+
+          <section aria-labelledby="pub-dates-h">
+            <h2 id="pub-dates-h" className="mb-1 text-xl font-semibold text-navy">
+              {t("pub.stepDates")}
+            </h2>
+            {model && <p className="mb-4 text-sm text-muted-foreground">{t("pub.calendar.forModel", { model: model.name })}</p>}
+            <div className="rounded-xl border bg-white p-4 shadow-sm sm:p-6">
+              <BookingCalendar
+                monthStart={monthStart}
+                monthCount={monthCount}
+                onMonthChange={setMonthStart}
+                states={states}
+                loading={dailyQ.isFetching}
+                error={dailyQ.isError}
+                onRetry={() => void dailyQ.refetch()}
+                start={start}
+                end={end}
+                awaitingEnd={awaitingEnd}
+                onPick={pick}
+              />
+              <div className="mt-6 flex flex-col gap-4 border-t pt-5 lg:flex-row lg:items-end lg:justify-between">
+                <p className="text-sm font-medium text-navy" aria-hidden="true">
+                  {selectionText}
+                </p>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label htmlFor="pub-start" className="mb-1 block text-xs font-medium text-muted-foreground">
+                      {t("pub.calendar.startInput")}
+                    </label>
+                    <Input
+                      id="pub-start"
+                      type="date"
+                      min={today}
+                      value={start ?? ""}
+                      className="h-11 w-44 bg-white"
+                      onChange={(e) => {
+                        const k = validKey(e.target.value);
+                        if (!k) return setRange(null, null);
+                        setRange(k, end && end >= k ? end : k);
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="pub-end" className="mb-1 block text-xs font-medium text-muted-foreground">
+                      {t("pub.calendar.endInput")}
+                    </label>
+                    <Input
+                      id="pub-end"
+                      type="date"
+                      min={start ?? today}
+                      value={end ?? ""}
+                      disabled={!start}
+                      className="h-11 w-44 bg-white"
+                      onChange={(e) => {
+                        const k = validKey(e.target.value);
+                        if (k && start) setRange(start, k < start ? start : k);
+                      }}
+                    />
+                  </div>
+                  <Button type="button" variant="outline" className="h-11" onClick={reset} disabled={!start}>
+                    <RotateCcw /> {t("pub.calendar.reset")}
+                  </Button>
+                </div>
+              </div>
+              <p className="sr-only" role="status" aria-live="polite">
+                {announce}
+              </p>
+            </div>
+          </section>
+
+          {start && end && modelId && (
+            <ResultCard
+              models={models}
+              modelId={modelId}
+              start={start}
+              end={end}
+              loading={!availQ.isError && !(availQ.data && availQ.data.start === start && availQ.data.end === end)}
+              error={availQ.isError}
+              data={availQ.data && availQ.data.start === start && availQ.data.end === end ? availQ.data : undefined}
+              onRetry={() => void availQ.refetch()}
+              onBook={() => {
+                setStage("form");
+                setTimeout(toTop, 30);
+              }}
+            />
+          )}
+        </div>
+        {model && start && end && (
+          <div className={stage === "form" ? "mx-auto max-w-3xl" : "hidden"}>
+            <BookingForm
+              key={formKey}
+              model={model}
+              quote={quote}
+              showPrices={!!availQ.data?.showPrices}
+              start={start}
+              end={end}
+              days={days}
+              onBack={backToCalendar}
+              onDone={(r) => {
+                setDone(r);
+                setStage("done");
+                setTimeout(() => {
+                  toTop();
+                  document.getElementById("pub-done-h")?.focus();
+                }, 50);
+              }}
+            />
+          </div>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <PublicLayout embed={embed}>
+      <div ref={topRef} className="scroll-mt-4" />
+      <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <section className={embed ? "py-6" : "py-10 sm:py-14"}>
+          <h1 className="text-3xl font-semibold normal-case tracking-normal text-navy sm:text-4xl">{t("pub.heroTitle")}</h1>
+          <p className="mt-3 max-w-2xl text-base text-muted-foreground sm:text-lg">{t("pub.heroSub")}</p>
+        </section>
+        {body}
+      </div>
+    </PublicLayout>
+  );
+}

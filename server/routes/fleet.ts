@@ -331,7 +331,7 @@ filesRoutes.get("/:id", requireAuth, async (c) => {
   const id = param(c);
   const [row] = await dbq().select().from(f).where(eq(f.id, id));
   if (!row) throw notFound();
-  const mod = row.ownerType === "trailer" ? "trailers" : row.ownerType === "model" ? "models" : row.ownerType === "customer" ? "customers" : row.ownerType === "rental" ? "rentals" : "documents";
+  const mod = row.ownerType === "trailer" ? "trailers" : row.ownerType === "model" ? "models" : row.ownerType === "customer" ? "customers" : row.ownerType === "rental" ? "rentals" : row.ownerType === "booking_request" ? "booking_requests" : "documents";
   if (!c.get("auth").permissions.includes(`${mod}.view`)) throw new HttpError(403, "Permission refusée", "forbidden", { permission: `${mod}.view` });
   const bytes = await readFileBytes(row.storagePath).catch(() => null);
   if (!bytes) throw notFound();

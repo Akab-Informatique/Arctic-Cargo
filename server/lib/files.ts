@@ -32,8 +32,8 @@ export function cleanName(name: string): string {
 export async function saveUpload(
   value: unknown,
   kind: Kind,
-  owner: { type: "trailer" | "model" | "document" | "customer" | "rental"; id: string },
-  userId: string,
+  owner: { type: "trailer" | "model" | "document" | "customer" | "rental" | "booking_request"; id: string },
+  userId: string | null,
   sortOrder = 0,
 ) {
   if (!(value instanceof File)) throw new HttpError(400, "Fichier manquant (champ `file`)", "file_required");

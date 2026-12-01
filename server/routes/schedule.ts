@@ -22,18 +22,20 @@ export const periodsRoutes = new Hono<Env>();
 periodsRoutes.get("/", requirePermission("calendar", "view"), async (c) => {
   const q = readQuery(c, z.object({ start: isoDate, end: isoDate, trailerId: uuidSchema.optional() }));
   const rows = await db()
-    .select({ p: P, unit: T.unitNumber, rId: R.id, company: C.company, rStatus: R.status, rental: R })
+    .select({ p: P, unit: T.unitNumber, rId: R.id, company: C.company, rStatus: R.status, rental: R, br: schema.bookingRequests })
     .from(P)
     .innerJoin(T, eq(T.id, P.trailerId))
     .leftJoin(R, eq(R.id, P.rentalId))
     .leftJoin(C, eq(C.id, R.customerId))
-    .where(and(lt(P.startAt, q.end), gt(P.endAt, q.start), q.trailerId ? eq(P.trailerId, q.trailerId) : undefined))
+    .leftJoin(schema.bookingRequests, eq(schema.bookingRequests.id, P.bookingRequestId))
+    .where(and(lt(P.startAt, q.end), gt(P.endAt, q.start), q.trailerId ? eq(P.trailerId, q.trailerId) : undefined, sql`(${P.kind} <> 'hold' or ${P.expiresAt} > now())`))
     .orderBy(asc(P.startAt));
   const fin = await financeFor(rows.filter((r) => r.rId).map((r) => r.rental!));
   const globalTurn = await turnaroundHours();
   return c.json(rows.map((r) => ({
     ...r.p,
     trailerUnitNumber: r.unit,
+    bookingRequest: r.p.kind === "hold" && r.br ? { id: r.br.id, company: r.br.company, contactName: r.br.contactName, status: r.br.status, expiresAt: r.p.expiresAt } : null,
     rental: r.rId ? {
       id: r.rId, customerCompany: r.company, status: r.rStatus,
       turnaroundHours: r.rental!.turnaroundHours ?? globalTurn, paymentStatus: fin.get(r.rId)?.paymentStatus ?? null,
@@ -75,6 +77,7 @@ periodsRoutes.patch("/:id", requirePermission("calendar", "edit"), async (c) => 
   const [cur] = await db().select().from(P).where(eq(P.id, id));
   if (!cur) throw notFound();
   if (cur.kind === "rental") throw bad("Les périodes de location se modifient via la location", "rental_period");
+  if (cur.kind === "hold") throw bad("Une retenue se gère depuis la demande de réservation", "hold_period");
   const next = { trailerId: b.trailerId ?? cur.trailerId, kind: b.kind ?? cur.kind, startAt: b.startAt ?? cur.startAt, endAt: b.endAt ?? cur.endAt };
   if (next.endAt <= next.startAt) throw bad("La fin doit suivre le début");
   const { force, ...vals } = b;
@@ -97,6 +100,7 @@ periodsRoutes.delete("/:id", requirePermission("calendar", "edit"), async (c) =>
   const [cur] = await db().select().from(P).where(eq(P.id, id));
   if (!cur) throw notFound();
   if (cur.kind === "rental") throw bad("Les périodes de location se suppriment via la location", "rental_period");
+  if (cur.kind === "hold") throw bad("Une retenue se gère depuis la demande de réservation", "hold_period");
   await db().delete(P).where(eq(P.id, id));
   await audit(c, "delete", "period", id, { trailerId: cur.trailerId, kind: cur.kind });
   return c.json({ ok: true });
@@ -393,7 +397,7 @@ const depotSchema = z.enum(["saint-jerome", "lanoraie"]);
 const MAXB = 720 * 3600_000;
 
 /** Candidate trailers (not archived / out of service) plus their periods around [from, to). */
-async function loadAvailabilityData(from: Date, to: Date, f: { modelId?: string; depot?: "saint-jerome" | "lanoraie" }) {
+export async function loadAvailabilityData(from: Date, to: Date, f: { modelId?: string; depot?: "saint-jerome" | "lanoraie" }) {
   const cand = await db()
     .select({ t: T, modelName: schema.trailerModels.name })
     .from(T)
@@ -409,7 +413,7 @@ async function loadAvailabilityData(from: Date, to: Date, f: { modelId?: string;
   return { cand, periods, globalTurn };
 }
 type AvPeriods = Awaited<ReturnType<typeof loadAvailabilityData>>["periods"];
-const blocking = (periods: AvPeriods, globalTurn: number, s: Date, e: Date) =>
+export const blocking = (periods: AvPeriods, globalTurn: number, s: Date, e: Date) =>
   periods.filter(({ p, rStatus, rTurn }) => periodBlocks(p, { status: rStatus, turnaroundHours: rTurn }, s, e, globalTurn));
 
 availabilityRoutes.get("/", requirePermission("calendar", "view"), async (c) => {

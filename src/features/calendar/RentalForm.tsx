@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Info, Plus, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useCan } from "@/lib/auth";
@@ -18,6 +18,7 @@ import { PricingFields, type PricingState } from "./RentalPricingFields";
 import { ConflictList, ErrorBox, Field, NativeSelect, RentalStatusBadge, useConflictGuard, useTurnaroundHours } from "./shared";
 import { localConflicts, useInvalidateSchedule } from "./lib";
 import "./i18n";
+import "@/features/booking/i18n";
 
 function useDebounced<T>(v: T, ms = 250): T {
   const [d, setD] = useState(v);
@@ -133,20 +134,29 @@ export default function RentalForm() {
   const [sp] = useSearchParams();
   const navigate = useNavigate();
   const invalidate = useInvalidateSchedule();
+  const qc = useQueryClient();
   const guard = useConflictGuard();
   const bufferHours = useTurnaroundHours();
 
   const existing = useQuery({ queryKey: ["rentals", "one", id], queryFn: () => api.rentals.get(id!), enabled: editing });
-  const trailers = useQuery({ queryKey: ["trailers", "form"], queryFn: () => api.trailers.list({ archived: false }) });
+  const requestId = editing ? null : sp.get("requestId");
+  const prefillModelId = editing ? null : sp.get("modelId");
+  const trailers = useQuery({
+    queryKey: ["trailers", "form", prefillModelId ?? ""],
+    queryFn: () => api.trailers.list({ archived: false, ...(prefillModelId ? { modelId: prefillModelId } : {}) }),
+  });
+  const fromRequest = useQuery({
+    queryKey: ["booking-requests", "one", requestId], queryFn: () => api.bookingRequests.get(requestId!), enabled: !!requestId,
+  });
 
   const [customer, setCustomer] = useState<{ id: string; label: string } | null>(null);
   const [trailerId, setTrailerId] = useState(sp.get("trailerId") ?? "");
   const [start, setStart] = useState(() => toLocalInput(sp.get("start")));
   const [end, setEnd] = useState(() => toLocalInput(sp.get("end")));
-  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState(() => (editing ? "" : sp.get("deliveryAddress") ?? ""));
   const [deliveryAt, setDeliveryAt] = useState(() => at10(toLocalInput(sp.get("start"))));
   const [deliveryAssignedTo, setDeliveryAssignedTo] = useState("");
-  const [pickupAddress, setPickupAddress] = useState("");
+  const [pickupAddress, setPickupAddress] = useState(() => (editing ? "" : sp.get("pickupAddress") ?? sp.get("deliveryAddress") ?? ""));
   const [pickupAt, setPickupAt] = useState(() => at10(toLocalInput(sp.get("end"))));
   const [pickupAssignedTo, setPickupAssignedTo] = useState("");
   const [status, setStatus] = useState<RentalStatus>("tentative");
@@ -167,7 +177,16 @@ export default function RentalForm() {
   useEffect(() => {
     if (!editing && !insTouched.current && customerFull.data) setPricing((x) => ({ ...x, hasInsurance: !!customerFull.data.insuranceValid }));
   }, [editing, customerFull.data]);
-  const touched = useRef({ pickupAddress: false, deliveryAt: false, pickupAt: false });
+  const touched = useRef({ pickupAddress: !!sp.get("pickupAddress"), deliveryAt: false, pickupAt: false });
+  // prefill the customer from ?customerId= (new rental only)
+  const prefillCustomerId = editing ? null : sp.get("customerId");
+  const prefillCustomer = useQuery({
+    queryKey: ["customers", "one", prefillCustomerId], queryFn: () => api.customers.get(prefillCustomerId!),
+    enabled: !!prefillCustomerId && can("customers", "view"),
+  });
+  useEffect(() => {
+    if (prefillCustomer.data) setCustomer((c) => c ?? { id: prefillCustomer.data.id, label: prefillCustomer.data.company });
+  }, [prefillCustomer.data]);
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -256,6 +275,9 @@ export default function RentalForm() {
       (r) => {
         toast.success(t("rental.form.saved"));
         invalidate();
+        if (requestId && !editing) {
+          void api.bookingRequests.patch(requestId, { rentalId: r.id }).catch(() => undefined).finally(() => void qc.invalidateQueries({ queryKey: ["booking-requests"] }));
+        }
         navigate(`/rentals/${r.id}`);
       },
     );
@@ -272,6 +294,14 @@ export default function RentalForm() {
         </Button>
         <h1 className="text-2xl">{editing ? t("pages.rentalsEdit") : t("pages.rentalsNew")}</h1>
       </div>
+
+      {requestId && fromRequest.data ? (
+        <p role="status" className="flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm">
+          <Info className="size-4 shrink-0" />
+          {t("booking.form.fromRequest", { company: fromRequest.data.company })}
+          <Link className="text-primary underline" to={`/booking-requests/${requestId}`}>{t("booking.form.viewRequest")}</Link>
+        </p>
+      ) : null}
 
       {locked ? <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">{t("rental.form.locked")}</p> : null}
 

@@ -16,6 +16,12 @@ export type Conflict = { id: string; kind: string; startAt: Date; endAt: Date; t
 
 const MAX_BUFFER_MS = 720 * 3600_000;
 
+/** Rentals and holds carry a turnaround buffer; maintenance/blocks do not. */
+export const isRentalLike = (kind: string) => kind === "rental" || kind === "hold";
+/** A hold (24 h booking-request reservation) past its expiry no longer occupies the trailer. */
+export const holdExpired = (p: { kind: string; expiresAt?: Date | null }, nowMs = Date.now()) =>
+  p.kind === "hold" && !!p.expiresAt && p.expiresAt.getTime() <= nowMs;
+
 /**
  * Turnaround (ms) required after a rental: its own override, else the global setting.
  */
@@ -29,12 +35,13 @@ export const bufferMs = (own: number | null | undefined, globalHours: number) =>
  */
 export async function findConflicts(
   q: Q,
-  p: { trailerId: string; startAt: Date; endAt: Date; kind: "rental" | "maintenance" | "block"; excludePeriodId?: string; excludeRentalId?: string; turnaroundHours?: number | null },
+  p: { trailerId: string; startAt: Date; endAt: Date; kind: "rental" | "maintenance" | "block" | "hold"; excludePeriodId?: string; excludeRentalId?: string; turnaroundHours?: number | null },
 ): Promise<Conflict[]> {
   const globalHours = await turnaroundHours(q);
   const ownBuf = bufferMs(p.turnaroundHours, globalHours);
   const t = schema.trailerPeriods;
-  const widen = p.kind === "rental" ? MAX_BUFFER_MS : 0;
+  const widen = isRentalLike(p.kind) ? MAX_BUFFER_MS : 0;
+  const nowMs = Date.now();
   const rows = await q
     .select({ period: t, rentalStatus: schema.rentals.status, rentalTurn: schema.rentals.turnaroundHours })
     .from(t)
@@ -50,9 +57,10 @@ export async function findConflicts(
   const ps = p.startAt.getTime(), pe = p.endAt.getTime();
   return rows
     .filter((r) => r.rentalStatus !== "cancelled")
+    .filter((r) => !holdExpired(r.period, nowMs))
     .filter((r) => {
       const s = r.period.startAt.getTime(), e = r.period.endAt.getTime();
-      if (p.kind !== "rental" || r.period.kind !== "rental") return s < pe && e > ps;
+      if (!isRentalLike(p.kind) || !isRentalLike(r.period.kind)) return s < pe && e > ps;
       // existing rental first -> its turnaround; new rental first -> its own turnaround
       const gap = e <= ps ? bufferMs(r.rentalTurn, globalHours) : pe <= s ? ownBuf : 0;
       if (e <= ps) return ps - e < gap;
@@ -104,14 +112,15 @@ export async function usableTrailer(q: Q, trailerId: string) {
  * override when it leaves first, else the global setting); maintenance/block have none.
  */
 export function periodBlocks(
-  p: { kind: string; startAt: Date; endAt: Date },
+  p: { kind: string; startAt: Date; endAt: Date; expiresAt?: Date | null },
   rental: { status: string | null; turnaroundHours: number | null },
   s: Date,
   e: Date,
   globalHours: number,
 ): boolean {
   if (rental.status === "cancelled") return false;
-  const b = p.kind === "rental" ? bufferMs(p.endAt <= s ? rental.turnaroundHours : null, globalHours) : 0;
+  if (holdExpired(p)) return false;
+  const b = isRentalLike(p.kind) ? bufferMs(p.endAt <= s ? rental.turnaroundHours : null, globalHours) : 0;
   return p.startAt.getTime() - b < e.getTime() && p.endAt.getTime() + b > s.getTime();
 }
 

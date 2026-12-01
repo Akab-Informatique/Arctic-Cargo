@@ -355,7 +355,7 @@ export interface RentalPayments {
 }
 
 // ---------- scheduling ----------
-export type PeriodKind = "rental" | "maintenance" | "block";
+export type PeriodKind = "rental" | "maintenance" | "block" | "hold";
 export interface Period {
   id: string;
   trailerId: string;
@@ -367,6 +367,9 @@ export interface Period {
   notes: string | null;
   rentalId: string | null;
   rental?: { id: string; customerCompany: string; status: RentalStatus; turnaroundHours?: number | null; paymentStatus?: PaymentStatus } | null;
+  /** Holds only (kind "hold"). */
+  expiresAt?: ISODateTime | null;
+  bookingRequest?: { id: string; company: string; contactName: string; status: BookingRequestStatus; expiresAt: ISODateTime | null } | null;
 }
 export interface PeriodInput {
   trailerId: string;
@@ -448,7 +451,7 @@ export interface DailyAvailability {
 export interface PartialTrailer extends AvailableTrailer {
   freeDays: number;
   totalDays: number;
-  conflicts: { id: string; kind: "rental" | "maintenance" | "block"; startAt: ISODateTime; endAt: ISODateTime; title: string }[];
+  conflicts: { id: string; kind: "rental" | "maintenance" | "block" | "hold"; startAt: ISODateTime; endAt: ISODateTime; title: string }[];
 }
 
 export type AgendaType = "delivery" | "pickup";
@@ -476,3 +479,45 @@ export interface Dashboard {
   maintenanceDue: (MaintenanceDue & { trailerUnitNumber: string; overdue: boolean })[];
   documentsExpiring: (TrailerDocument & { trailerUnitNumber: string })[];
 }
+
+// ---------- booking requests (public customer requests) ----------
+export type BookingRequestStatus = "new" | "accepted" | "declined" | "cancelled" | "expired";
+export type BookingRequestType = "booking" | "callback";
+export interface BookingRequest {
+  id: string;
+  status: BookingRequestStatus;
+  type: BookingRequestType;
+  modelId: string;
+  modelName?: string | null;
+  trailerId: string | null;
+  trailerUnitNumber: string | null;
+  holdExpiresAt: ISODateTime | null;
+  priceEstimate: { subtotal: number; total: number; days: number } | null;
+  startDate: string;
+  endDate: string;
+  company: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  billingAddress: string;
+  deliveryAddress: string;
+  deliveryTime: string;
+  pickupAddress: string;
+  hasOwnInsurance: boolean;
+  insuranceFileId: string | null;
+  notes: string;
+  language: "fr" | "en";
+  ip: string;
+  userAgent: string;
+  createdAt: ISODateTime;
+  handledBy: string | null;
+  handledAt: ISODateTime | null;
+  rentalId: string | null;
+}
+export interface BookingRequestDetail extends BookingRequest {
+  insuranceFile: { id: string; originalName: string; mime: string; size: number } | null;
+  matchedCustomerId: string | null;
+  hold: { periodId: string; expiresAt: ISODateTime; active: boolean } | null;
+}
+export interface BookingRequestList { items: BookingRequest[]; total: number }
+export interface BookingRequestFilters { status?: BookingRequestStatus; type?: BookingRequestType; limit?: number; offset?: number }

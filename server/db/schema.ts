@@ -133,7 +133,7 @@ export const trailers = pgTable("trailers", {
 /** Generic uploaded files (photos and documents). Bytes live in DATA_DIR/uploads/<storagePath>. */
 export const files = pgTable("files", {
   id: id(),
-  ownerType: text("owner_type", { enum: ["trailer", "model", "document", "customer", "rental"] }).notNull(),
+  ownerType: text("owner_type", { enum: ["trailer", "model", "document", "customer", "rental", "booking_request"] }).notNull(),
   ownerId: uuid("owner_id").notNull(),
   originalName: text("original_name").notNull(),
   mime: text("mime").notNull(),
@@ -224,7 +224,10 @@ export const rentals = pgTable("rentals", {
 export const trailerPeriods = pgTable("trailer_periods", {
   id: id(),
   trailerId: uuid("trailer_id").notNull().references(() => trailers.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["rental", "maintenance", "block"] }).notNull(),
+  kind: text("kind", { enum: ["rental", "maintenance", "block", "hold"] }).notNull(),
+  /** hold = temporary reservation created by a public booking request. */
+  bookingRequestId: uuid("booking_request_id"),
+  expiresAt: ts("expires_at"),
   startAt: ts("start_at").notNull(),
   endAt: ts("end_at").notNull(),
   title: text("title").notNull().default(""),
@@ -258,3 +261,35 @@ export const emailLog = pgTable("email_log", {
   error: text("error").notNull().default(""),
   context: text("context").notNull().default(""), // e.g. "new_rental:<id>"
 });
+
+/** Public booking requests (type booking = trailer held for a while; callback = no trailer free, staff calls back). */
+export const bookingRequests = pgTable("booking_requests", {
+  id: id(),
+  type: text("type", { enum: ["booking", "callback"] }).notNull().default("booking"),
+  status: text("status", { enum: ["new", "accepted", "declined", "cancelled", "expired"] }).notNull().default("new"),
+  modelId: uuid("model_id").references(() => trailerModels.id),
+  /** Trailer held for this request (internal only, never exposed publicly). */
+  trailerId: uuid("trailer_id").references(() => trailers.id),
+  startDate: text("start_date").notNull(), // YYYY-MM-DD
+  endDate: text("end_date").notNull(),
+  company: text("company").notNull().default(""),
+  contactName: text("contact_name").notNull().default(""),
+  email: text("email").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  billingAddress: text("billing_address").notNull().default(""),
+  deliveryAddress: text("delivery_address").notNull().default(""),
+  deliveryTime: text("delivery_time").notNull().default("10:00"),
+  pickupAddress: text("pickup_address").notNull().default(""),
+  hasOwnInsurance: boolean("has_own_insurance").notNull().default(false),
+  insuranceFileId: uuid("insurance_file_id"),
+  notes: text("notes").notNull().default(""),
+  language: text("language").notNull().default("fr"),
+  priceEstimate: jsonb("price_estimate").$type<Record<string, unknown> | null>(),
+  ip: text("ip").notNull().default(""),
+  userAgent: text("user_agent").notNull().default(""),
+  holdExpiresAt: ts("hold_expires_at"),
+  createdAt: createdAt(),
+  handledBy: uuid("handled_by").references(() => users.id),
+  handledAt: ts("handled_at"),
+  rentalId: uuid("rental_id"),
+}, (t) => [index("booking_requests_status_idx").on(t.status, t.createdAt)]);

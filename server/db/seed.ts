@@ -23,6 +23,7 @@ export async function seedSettings() {
     price_insurance_pct: "16", price_deposit_pct: "25", balance_hours_before_start: "48",
     taxes_enabled: "true", tax_tps_pct: "5", tax_tvq_pct: "9.975",
     notify_new_rental_emails: "",
+    booking_request_emails: "info@arctic-cargo.com", public_show_prices: "true", public_show_few_left: "false", booking_hold_hours: "24",
   };
   for (const [key, value] of Object.entries(defaults)) await db().insert(schema.settings).values({ key, value }).onConflictDoNothing();
 }

@@ -6,7 +6,10 @@ const env = (k: string) => (process.env[k] ?? "").trim();
 
 export const smtpConfigured = () => !!env("SMTP_HOST");
 
-export type Mail = { to: string[]; subject: string; text: string; context?: string };
+export type Mail = {
+  to: string[]; subject: string; text: string; html?: string; replyTo?: string; context?: string;
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+};
 
 /**
  * Sends an email with nodemailer when SMTP_HOST is configured; otherwise logs it to the console.
@@ -23,7 +26,9 @@ export async function sendEmail(m: Mail): Promise<"sent" | "logged" | "failed"> 
         host: env("SMTP_HOST"), port, secure: port === 465,
         auth: env("SMTP_USER") ? { user: env("SMTP_USER"), pass: env("SMTP_PASS") } : undefined,
       });
-      await transport.sendMail({ from: env("SMTP_FROM") || env("SMTP_USER"), to: m.to.join(", "), subject: m.subject, text: m.text });
+      await transport.sendMail({ from: env("SMTP_FROM") || env("SMTP_USER"), to: m.to.join(", "), subject: m.subject, text: m.text,
+        ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments?.length ? { attachments: m.attachments } : {}),
+      });
       status = "sent";
     } catch (e) {
       status = "failed";
@@ -34,7 +39,9 @@ export async function sendEmail(m: Mail): Promise<"sent" | "logged" | "failed"> 
     console.log(`[mail] SMTP non configuré — courriel journalisé\nÀ : ${m.to.join(", ")}\nObjet : ${m.subject}\n${m.text}`);
   }
   try {
-    await db().insert(schema.emailLog).values({ to: m.to.join(", "), subject: m.subject, body: m.text, status, error, context: m.context ?? "" });
+    await db().insert(schema.emailLog).values({ to: m.to.join(", "), subject: m.subject, body: m.attachments?.length ? `${m.text}
+
+[Pièces jointes : ${m.attachments.map((a) => a.filename).join(", ")}]` : m.text, status, error, context: m.context ?? "" });
   } catch (e) {
     console.error("[mail] journal impossible :", e);
   }

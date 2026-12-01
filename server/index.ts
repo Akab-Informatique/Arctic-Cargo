@@ -3,9 +3,11 @@ import { config } from "./config.ts";
 import { closeDb, initDb } from "./db/index.ts";
 import { runSeed } from "./db/seed.ts";
 import { createApp } from "./app.ts";
+import { startHoldCleanup } from "./lib/booking.ts";
 
 await initDb();
 await runSeed();
+startHoldCleanup();
 
 const host = config.production ? "0.0.0.0" : "127.0.0.1";
 const server = serve({ fetch: createApp().fetch, port: config.port, hostname: host }, (info) => {
