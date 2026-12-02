@@ -224,6 +224,11 @@ trailersRoutes.delete("/:id", requirePermission("trailers", "delete"), async (c)
   if (!row) throw notFound();
   const [{ n }] = await dbq().select({ n: count() }).from(schema.rentals).where(eq(schema.rentals.trailerId, id));
   if (Number(n) > 0) throw new HttpError(409, "Cette remorque a des locations : archivez-la plutôt que de la supprimer", "has_rentals");
+  const BR = schema.bookingRequests;
+  const [{ open }] = await dbq().select({ open: count() }).from(BR).where(and(eq(BR.trailerId, id), eq(BR.status, "new")));
+  if (Number(open) > 0) throw new HttpError(409, "Cette remorque est retenue par une demande de réservation en attente : traitez la demande d'abord", "has_open_request");
+  // Closed requests keep their history but no longer point to the deleted trailer.
+  await dbq().update(BR).set({ trailerId: null }).where(eq(BR.trailerId, id));
   const docs = await dbq().select().from(schema.documents).where(eq(schema.documents.trailerId, id));
   for (const d of docs) await removeFileRow(d.fileId);
   for (const p of (await photosOf("trailer", [id])).get(id) ?? []) await removeFileRow(p.id);
