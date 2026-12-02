@@ -230,4 +230,24 @@ describe("internal endpoints permissions", () => {
     expect(hold.bookingRequest.company).toBe("Acme Inc.");
     expect(hold.expiresAt).toBeTruthy();
   });
+  it("delete: removes request + hold, nulls quote link, refuses accepted+rental, blocks model delete", async () => {
+    const r = nextRange();
+    await book({ ...r, email: "del@acme.example" });
+    const row = (await t.db.select().from(t.schema.bookingRequests)).find((x) => x.email === "del@acme.example")!;
+    const [q] = await t.db.insert(t.schema.quotes).values({ number: "S-TEST-DEL", accessToken: "tok", source: "internal", bookingRequestId: row.id, inputs: {} } as never).returning();
+    // model is referenced by a request -> clear 409 instead of a 500
+    const m = await admin.del(`/trailer-models/${modelA}`);
+    expect(m.status).toBe(409);
+    expect(m.body.code ?? m.body.error).toBeTruthy();
+    expect((await admin.del(`/booking-requests/${row.id}`)).status).toBe(200);
+    expect((await t.db.select().from(t.schema.bookingRequests)).some((x) => x.id === row.id)).toBe(false);
+    expect((await t.db.select().from(t.schema.trailerPeriods)).some((x) => x.bookingRequestId === row.id)).toBe(false);
+    const [q2] = await t.db.select().from(t.schema.quotes).where((await import("drizzle-orm")).eq(t.schema.quotes.id, q.id));
+    expect(q2.bookingRequestId).toBeNull();
+    expect((await admin.del(`/booking-requests/${row.id}`)).status).toBe(404);
+    // accepted + linked rental is kept
+    await t.db.insert(t.schema.bookingRequests).values({ modelId: modelA, startDate: r.startDate, endDate: r.endDate, status: "accepted", rentalId: crypto.randomUUID() });
+    const kept = (await t.db.select().from(t.schema.bookingRequests)).find((x) => x.rentalId)!;
+    expect((await admin.del(`/booking-requests/${kept.id}`)).status).toBe(409);
+  });
 });

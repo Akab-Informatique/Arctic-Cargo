@@ -216,6 +216,7 @@ export const api = {
     accept: (id: string) => post<{ request: BookingRequest; customerId: string; trailerId: string | null; modelId: string }>(`/booking-requests/${id}/accept`),
     extend: (id: string) => post<{ request: BookingRequest }>(`/booking-requests/${id}/extend`),
     decline: (id: string, message?: string) => post<{ request: BookingRequest }>(`/booking-requests/${id}/decline`, { message }),
+    remove: (id: string) => del(`/booking-requests/${id}`),
     patch: (id: string, i: { status?: BookingRequestStatus; rentalId?: string | null }) => patch<{ request: BookingRequest }>(`/booking-requests/${id}`, i),
   },
   customers: {

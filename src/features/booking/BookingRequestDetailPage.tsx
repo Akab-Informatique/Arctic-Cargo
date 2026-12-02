@@ -11,7 +11,7 @@ import { formatBytes, formatDate, formatDateTime, formatMoney } from "@/lib/form
 import type { BookingRequestStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorBox } from "@/features/calendar/shared";
+import { ConfirmDialog, ErrorBox } from "@/features/calendar/shared";
 import { RequestStatusBadge, RequestTypeBadge } from "./shared";
 import { DeclineDialog } from "./DeclineDialog";
 import { countdown, useNow } from "./countdown";
@@ -45,6 +45,8 @@ export default function BookingRequestDetailPage() {
   const can = useCan();
   const canEdit = can("booking_requests", "edit");
   const [declining, setDeclining] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const canDelete = can("booking_requests", "delete");
   const now = useNow();
 
   const q = useQuery({ queryKey: ["booking-requests", "one", id], queryFn: () => api.bookingRequests.get(id) });
@@ -68,6 +70,11 @@ export default function BookingRequestDetailPage() {
       e instanceof ApiError && e.code === "trailer_taken" ? t("hold.taken") : e instanceof ApiError && e.code === "no_hold" ? t("hold.noHold") : errorMessage(e, t),
     ),
   });
+  const remove = useMutation({
+    mutationFn: () => api.bookingRequests.remove(id),
+    onSuccess: () => { toast.success(t("booking.detail.deleted")); void qc.invalidateQueries({ queryKey: ["booking-requests"] }); navigate("/booking-requests"); },
+    onError: (e) => { setConfirmDelete(false); toast.error(errorMessage(e, t)); },
+  });
   const setStatus = useMutation({
     mutationFn: (status: BookingRequestStatus) => api.bookingRequests.patch(id, { status }),
     onSuccess: () => done("booking.detail.updated"),
@@ -77,7 +84,7 @@ export default function BookingRequestDetailPage() {
   if (q.isLoading) return <Skeleton className="h-96 w-full" />;
   if (q.isError || !q.data) return <ErrorBox message={(q.error && errorMessage(q.error, t)) || t("booking.detail.loadError")} onRetry={() => void q.refetch()} />;
   const r = q.data;
-  const busy = accept.isPending || extend.isPending || setStatus.isPending;
+  const busy = accept.isPending || extend.isPending || setStatus.isPending || remove.isPending;
   const mapLink = (a: string) => (a ? <a className="text-primary underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`}>{a}</a> : "");
 
   return (
@@ -128,6 +135,10 @@ export default function BookingRequestDetailPage() {
             </>
           )}
         </div>
+      ) : null}
+
+      {canDelete ? (
+        <div><Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy}>{t("booking.detail.delete")}</Button></div>
       ) : null}
 
       <div className="grid gap-5 md:grid-cols-2">
@@ -200,6 +211,7 @@ export default function BookingRequestDetailPage() {
         </Card>
       </div>
 
+      <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} busy={remove.isPending} title={t("booking.detail.deleteTitle")} description={t("booking.detail.deleteBody")} confirmLabel={t("booking.detail.delete")} onConfirm={() => remove.mutate()} />
       <DeclineDialog id={id} open={declining} onOpenChange={setDeclining} onDone={() => void qc.invalidateQueries({ queryKey: ["booking-requests"] })} />
     </div>
   );

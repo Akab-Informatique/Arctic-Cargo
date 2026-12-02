@@ -39,6 +39,17 @@ async function detail(id: string) {
   };
 }
 
+bookingRoutes.delete("/:id", async (c) => {
+  const id = param(c);
+  const r = await load(id);
+  if (r.status === "accepted" && r.rentalId) throw new HttpError(409, "Cette demande acceptée est liée à une location et ne peut pas être supprimée", "linked_to_rental");
+  await removeHold(id);
+  await db().update(schema.quotes).set({ bookingRequestId: null }).where(eq(schema.quotes.bookingRequestId, id));
+  await db().delete(BR).where(eq(BR.id, id));
+  await audit(c, "delete", "booking_request", id, { company: r.company, email: r.email });
+  return c.json({ ok: true });
+});
+
 bookingRoutes.get("/new-count", async (c) => {
   await expireHolds();
   const rows = await db().select({ type: BR.type, n: sql<number>`count(*)::int` }).from(BR).where(eq(BR.status, "new")).groupBy(BR.type);

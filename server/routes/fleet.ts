@@ -89,7 +89,8 @@ modelsRoutes.delete("/:id", requirePermission("models", "delete"), async (c) => 
   const [row] = await dbq().select().from(schema.trailerModels).where(eq(schema.trailerModels.id, id));
   if (!row) throw notFound();
   const [{ n }] = await dbq().select({ n: count() }).from(schema.trailers).where(eq(schema.trailers.modelId, id));
-  if (Number(n) > 0) throw new HttpError(409, "Des remorques utilisent ce modèle", "model_in_use");
+  const [{ n: nReq }] = await dbq().select({ n: count() }).from(schema.bookingRequests).where(eq(schema.bookingRequests.modelId, id));
+  if (Number(n) > 0 || Number(nReq) > 0) throw new HttpError(409, "Ce modèle est utilisé par des remorques ou des demandes de réservation", "model_in_use");
   for (const p of (await photosOf("model", [id])).get(id) ?? []) await removeFileRow(p.id);
   await dbq().delete(schema.trailerModels).where(eq(schema.trailerModels.id, id));
   await audit(c, "delete", "model", id, { name: row.name });
