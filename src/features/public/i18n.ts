@@ -19,6 +19,10 @@ addTranslations("fr", "translation", {
     dims: "{{l}} × {{w}} pi",
     temp: "{{min}} °C à {{max}} °C",
     noPhoto: "Photo à venir",
+    selectModel: "Choisir ce modèle",
+    selectedModel: "Modèle choisi",
+    clickToPlay: "Cliquez pour jouer",
+    animTitle: "Animation interactive : {{name}}",
     calendar: {
       prev: "Mois précédent",
       next: "Mois suivant",
@@ -153,6 +157,10 @@ addTranslations("en", "translation", {
     dims: "{{l}} × {{w}} ft",
     temp: "{{min}} °C to {{max}} °C",
     noPhoto: "Photo coming soon",
+    selectModel: "Select this model",
+    selectedModel: "Selected",
+    clickToPlay: "Click to play",
+    animTitle: "Interactive animation: {{name}}",
     calendar: {
       prev: "Previous month",
       next: "Next month",

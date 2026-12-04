@@ -5,9 +5,11 @@ import { HttpError } from "./http.ts";
 
 /** Public booking pages that may be embedded in an iframe on the marketing site. */
 const EMBEDDABLE = /^\/(reserver|book|paiement\/[^/]+|payment\/[^/]+)\/?$/;
+/** Interactive trailer animation (static files) shown in an iframe on the booking page. */
+const ANATOMIE = /^\/anatomie\//;
 const CROSS_ORIGIN_RESOURCE = /^\/(\.well-known|oauth|mcp)(\/|$)/;
 
-export const isEmbeddablePath = (pathname: string) => EMBEDDABLE.test(pathname);
+export const isEmbeddablePath = (pathname: string) => EMBEDDABLE.test(pathname) || ANATOMIE.test(pathname);
 
 export function buildCsp(frameAncestors: string): string {
   const d = [
@@ -17,7 +19,7 @@ export function buildCsp(frameAncestors: string): string {
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self' data:",
     "connect-src 'self' https://challenges.cloudflare.com",
-    "frame-src https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com",
+    "frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://hooks.stripe.com",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -34,7 +36,9 @@ export const securityHeaders: MiddlewareHandler = async (c, next) => {
   const path = new URL(c.req.url).pathname;
   const embed = isEmbeddablePath(path);
   const h = c.res.headers;
-  h.set("Content-Security-Policy", buildCsp(embed ? (config.embedOrigins.join(" ") || "'none'") : "'none'"));
+  h.set("Content-Security-Policy", buildCsp(
+    ANATOMIE.test(path) ? ["'self'", ...config.embedOrigins].join(" ") : embed ? (config.embedOrigins.join(" ") || "'none'") : "'none'",
+  ));
   if (embed) h.delete("X-Frame-Options");
   else h.set("X-Frame-Options", "DENY");
   h.set("X-Content-Type-Options", "nosniff");

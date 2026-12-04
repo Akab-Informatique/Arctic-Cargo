@@ -178,6 +178,23 @@ describe("security headers", () => {
   });
 });
 
+describe("security headers: /anatomie", () => {
+  it("lets the booking page iframe /anatomie/* from 'self', frameable by self and embed origins only", async () => {
+    const r = await t.app.request("/anatomie/remorque.html");
+    const csp = r.headers.get("content-security-policy")!;
+    expect(csp).toContain("frame-ancestors 'self' https://arctic-cargo.com https://www.arctic-cargo.com");
+    expect(csp).toContain("frame-src 'self' https://challenges.cloudflare.com");
+    expect(csp).not.toContain("unsafe-eval");
+    expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com");
+    expect(r.headers.get("x-frame-options")).toBeNull();
+    const page = (await t.app.request("/reserver")).headers.get("content-security-policy")!;
+    expect(page).toContain("frame-src 'self' ");
+    const api = (await t.app.request("/api/health")).headers.get("content-security-policy")!;
+    expect(api).toContain("frame-ancestors 'none'");
+    expect((await t.app.request("/anatomie")).headers.get("x-frame-options")).toBe("DENY");
+  });
+});
+
 describe("CSRF", () => {
   const login = (headers: Record<string, string>, body = JSON.stringify({ email: "x@y.co", password: "whatever-1" })) =>
     t.app.request("/api/auth/login", { method: "POST", headers: { "content-type": "application/json", ...headers }, body });

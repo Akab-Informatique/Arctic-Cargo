@@ -60,7 +60,7 @@ button[aria-pressed="true"] .rm-dot{background:var(--anatomy-cold);box-shadow:0 
 .rm-ctl button{min-height:40px;min-width:40px}
 .rm-seg button{min-height:40px}
 .rm-set button{min-width:40px;min-height:40px}
-.rm-embed{background:transparent}
+.rm-embed,:root:has(.rm-embed){background:#fff;color-scheme:light}
 .rm-embed .iso-page{width:100%;margin:0;padding:0}
 .rm-embed .iso-figure{margin:0}
 .rm-embed .iso-legend,.rm-embed [data-corner="fig"],.rm-embed [data-corner="title"],.rm-embed [data-corner="hint"]{display:none}
