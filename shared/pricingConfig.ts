@@ -85,19 +85,19 @@ export type SelectedOption = { id: string; quantity: number };
 export const DEFAULT_OPTIONS: PricingOption[] = [
   {
     id: "extra-stair",
-    name: { fr: "Escalier supplémentaire", en: "Extra step stair" },
+    name: { fr: "Escalier", en: "Stair" },
     description: {
-      fr: "Un escalier est déjà inclus avec chaque location. Ajoutez-en un autre au besoin.",
-      en: "One stair is already included with every rental. Add another one if needed.",
+      fr: "Escalier d'accès à la remorque. Non inclus par défaut : ajoutez-le si vous en avez besoin.",
+      en: "Access stair for the trailer. Not included by default: add it if you need it.",
     },
     price: 150, billing: "flat", maxQuantity: 2, taxable: true, active: true, sortOrder: 10,
   },
   {
     id: "extra-cable",
-    name: { fr: "Câble supplémentaire", en: "Extra power cable" },
+    name: { fr: "Rallonge électrique", en: "Extension cord" },
     description: {
-      fr: "Les câbles standards (20 pi 220 V et 25 pi 110 V) sont déjà inclus avec chaque location. Ajoutez un câble supplémentaire au besoin.",
-      en: "The standard cables (20 ft 220 V and 25 ft 110 V) are already included with every rental. Add an extra cable if needed.",
+      fr: "Rallonge pour brancher la remorque au bâtiment (20 pi 220 V ou 25 pi 110 V). Non incluse par défaut : ajoutez-la si vous en avez besoin.",
+      en: "Extension cord to plug the trailer into the building (20 ft 220 V or 25 ft 110 V). Not included by default: add it if you need it.",
     },
     price: 100, billing: "flat", maxQuantity: 2, taxable: true, active: true, sortOrder: 20,
   },
