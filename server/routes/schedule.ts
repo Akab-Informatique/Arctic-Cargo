@@ -1,3 +1,4 @@
+import { depositSendStatus, rentalContractPdf, rentalQuotePdf, sendDepositLink } from "../lib/rentalDocs.ts";
 import { Hono } from "hono";
 import { and, asc, eq, gt, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -395,6 +396,19 @@ rentalsRoutes.delete("/:id/payments/:paymentId", async (c) => {
   if (!row) throw notFound();
   await audit(c, "payment_delete", "rental", id, { paymentId, kind: row.kind, amount: Number(row.amount) });
   return c.json(await paymentsPayload(id));
+});
+
+// ── Staff documents (quote / contract PDFs) and deposit link email ──────────
+const pdfResponse = (c: import("hono").Context, f: { pdf: Buffer; filename: string }) =>
+  c.body(new Uint8Array(f.pdf), 200, { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${f.filename}"`, "Cache-Control": "no-store" });
+rentalsRoutes.get("/:id/quote-pdf", async (c) => pdfResponse(c, await rentalQuotePdf(param(c))));
+rentalsRoutes.get("/:id/contract-pdf", async (c) => pdfResponse(c, await rentalContractPdf(param(c))));
+rentalsRoutes.get("/:id/deposit-link", async (c) => c.json(await depositSendStatus(param(c))));
+rentalsRoutes.post("/:id/deposit-link", async (c) => {
+  const id = param(c);
+  const r = await sendDepositLink(id, c.get("auth").user.id);
+  await audit(c, "deposit_link_send", "rental", id, { to: r.sentTo, amount: r.amount, sessionId: r.sessionId, reusedLink: r.reused, attachments: 2, mail: r.mail });
+  return c.json({ sentAt: r.sentAt, sentTo: r.sentTo, amount: r.amount, reused: r.reused, mail: r.mail });
 });
 
 // ── Per-rental insurance proof upload ────────────────────────────────────────

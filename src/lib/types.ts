@@ -435,8 +435,15 @@ export interface RentalInput {
   options?: { id: string; quantity: number }[];
   force?: boolean;
 }
+export type DepositSendBlock = "zero_total" | "stripe_not_configured" | "mail_not_configured" | "no_email" | "nothing_due" | "cancelled" | "amount_too_small";
+export interface DepositLinkStatus {
+  canSend: boolean; reason: DepositSendBlock | null; email: string; amount: number; language: "fr" | "en"; total: number;
+  sentAt: ISODateTime | null; sentTo: string | null;
+}
 export interface Rental extends Omit<RentalInput, "force">, Partial<RentalFinance> {
   id: string;
+  depositLinkSentAt?: ISODateTime | null;
+  depositLinkSentTo?: string | null;
   customerCompany?: string;
   trailerUnitNumber?: string;
   insuranceFileId?: string | null;

@@ -20,7 +20,8 @@ Liste des points en attente avant la mise en ligne. Mise à jour : 4 décembre 2
 ## Production
 
 - [ ] Héberger l'app en HTTPS et régler les variables (voir `docs/securite.md` : `APP_URL`, `APP_SECRET`, `APP_ENCRYPTION_KEY`, `COOKIE_SECURE`, `TRUST_PROXY=cloudflare`, `PUBLIC_EMBED_ORIGINS`).
-- [ ] Fusionner la branche `design/refonte-visuelle` dans `main` et déployer.
+- [x] Fusionner la branche `design/refonte-visuelle` dans `main` (fait le 4 déc., commit 3df62f6).
+- [ ] Déployer `main` sur le serveur.
 - [ ] Transférer les données locales avec Paramètres > Sauvegarde (voir `docs/sauvegarde.md`).
 - [ ] Intégrer `/reserver?embed=1` dans le site WordPress.
 - [ ] Activer la double authentification (MFA) pour chaque administrateur.

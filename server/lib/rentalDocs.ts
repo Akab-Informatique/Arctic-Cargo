@@ -1,0 +1,245 @@
+// Staff documents of a rental: quote PDF, contract PDF, and "send the deposit link" (email + both PDFs + Stripe link).
+import fs from "node:fs";
+import path from "node:path";
+import { and, desc, eq, gt } from "drizzle-orm";
+import PDFDocument from "pdfkit";
+import { config } from "../config.ts";
+import { db, schema } from "../db/index.ts";
+import { disclaimerFor } from "../../shared/pricingConfig.ts";
+import { HttpError, notFound } from "./http.ts";
+import { effectiveTotal, financeFor } from "./finance.ts";
+import { dateText, label, moneyText, renderQuotePdf, type QuotePdfData } from "./quotes.ts";
+import { publishedConfig } from "./pricingVersions.ts";
+import { createPaymentLink, linkAmount, loadStripeConfig, paymentLinkEmail } from "./stripe.ts";
+import { activeProvider } from "./mailProviders.ts";
+import { deliverEmail } from "./mailer.ts";
+import { publicEmailAllowed } from "./limits.ts";
+import type { PriceBreakdown } from "./pricing.ts";
+
+// ── Context ──────────────────────────────────────────────────────────────────
+export async function rentalDocContext(rentalId: string) {
+  const [rental] = await db().select().from(schema.rentals).where(eq(schema.rentals.id, rentalId));
+  if (!rental) throw notFound();
+  const [customer] = await db().select().from(schema.customers).where(eq(schema.customers.id, rental.customerId));
+  const [trailer] = await db().select({ unit: schema.trailers.unitNumber, modelId: schema.trailers.modelId }).from(schema.trailers).where(eq(schema.trailers.id, rental.trailerId));
+  const [model] = trailer?.modelId ? await db().select({ name: schema.trailerModels.name }).from(schema.trailerModels).where(eq(schema.trailerModels.id, trailer.modelId)) : [];
+  const [request] = await db().select({ language: schema.bookingRequests.language }).from(schema.bookingRequests).where(eq(schema.bookingRequests.rentalId, rentalId)).limit(1);
+  const fin = (await financeFor([rental])).get(rentalId)!;
+  const lang: "fr" | "en" = request?.language === "en" ? "en" : "fr";
+  const pricing = (rental.pricing as unknown as PriceBreakdown | null) ?? null;
+  return { rental, customer, unit: trailer?.unit ?? "", modelName: model?.name ?? null, lang, fin, pricing, total: effectiveTotal(rental) };
+}
+type Ctx = Awaited<ReturnType<typeof rentalDocContext>>;
+
+const quoteNumber = (id: string) => `LOC-${id.slice(0, 8).toUpperCase()}`;
+
+/** Breakdown printed on the documents: the stored pricing (overrides already applied), with a manual total override reflected in total/deposit/balance. */
+function breakdownOf(c: Ctx): PriceBreakdown {
+  const b = c.pricing ?? ({ days: 0, lines: [], rentalBase: 0, optionsTotal: 0, insuranceWaived: false, subtotal: 0, tps: 0, tvq: 0, total: 0, deposit: 0, balance: 0, balanceDueAt: c.fin.balanceDueAt, seasonPct: 0 } as unknown as PriceBreakdown);
+  return { ...b, total: c.total, deposit: c.fin.depositAmount, balance: Math.round((c.total - c.fin.depositAmount) * 100) / 100 };
+}
+
+// ── Quote PDF ────────────────────────────────────────────────────────────────
+export async function rentalQuotePdf(rentalId: string): Promise<{ pdf: Buffer; filename: string }> {
+  const c = await rentalDocContext(rentalId);
+  const cfg = (await publishedConfig()).config;
+  const b = breakdownOf(c);
+  const data: QuotePdfData = {
+    number: quoteNumber(rentalId), lang: c.lang, createdAt: new Date(), validUntil: null, modelName: [c.modelName, c.unit].filter(Boolean).join(" - ") || null,
+    startAt: c.rental.startAt, endAt: c.rental.endAt, address: c.rental.deliveryAddress || null,
+    client: c.customer ? { name: c.customer.company, contact: c.customer.contactName, email: c.customer.email, phone: c.customer.phone } : null,
+    b, disclaimer: disclaimerFor(cfg, c.lang), balanceDueAt: new Date(c.fin.balanceDueAt), depositPct: b.rules?.depositPct ?? cfg.rates.depositPct,
+  };
+  return { pdf: await renderQuotePdf(data), filename: `${data.number}.pdf` };
+}
+
+// ── Contract PDF ─────────────────────────────────────────────────────────────
+export type ContractBlock = { kind: "h1" | "h2" | "p" | "li" | "quote" | "rule"; text: string };
+
+const contractPath = (lang: string) => path.join(config.root, "docs", "contrat", `contrat-location-${lang === "en" ? "en" : "fr"}.md`);
+
+/** Parses the client's contract markdown. Text is kept verbatim; only the leading transcription/translation note and photo/logo placeholders are dropped. */
+export function contractBlocks(lang: string, src?: string): ContractBlock[] {
+  const lines = (src ?? fs.readFileSync(contractPath(lang), "utf8")).replace(/\r\n/g, "\n").split("\n");
+  const out: ContractBlock[] = [];
+  let seenContent = false;
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (!line.trim()) continue;
+    if (/^\[(Logo|Photo)\s*:[^\]]*\]$/.test(line.trim())) continue;
+    if (!seenContent && line.startsWith(">")) {
+      seenContent = true;
+      // The English text is a translation: the customer must see that the French version prevails.
+      if (lang === "en") out.push({ kind: "p", text: "Translation for information. In case of discrepancy, the French version prevails." });
+      continue;
+    }
+    seenContent = true;
+    if (line.trim() === "---") out.push({ kind: "rule", text: "" });
+    else if (line.startsWith("## ")) out.push({ kind: "h2", text: line.slice(3) });
+    else if (line.startsWith("# ")) out.push({ kind: "h1", text: line.slice(2) });
+    else if (/^- /.test(line)) out.push({ kind: "li", text: line.slice(2) });
+    else if (line.startsWith(">")) out.push({ kind: "quote", text: line.replace(/^>\s?/, "") });
+    else out.push({ kind: "p", text: line });
+  }
+  return out;
+}
+
+export async function rentalContractPdf(rentalId: string): Promise<{ pdf: Buffer; filename: string }> {
+  const c = await rentalDocContext(rentalId);
+  const { lang } = c;
+  const t = (fr: string, e: string) => (lang === "en" ? e : fr);
+  const b = breakdownOf(c);
+  const blocks = contractBlocks(lang);
+  const pdf = await new Promise<Buffer>((resolve, reject) => {
+    const doc = new PDFDocument({ size: "LETTER", margin: 50, bufferPages: true, info: { Title: `${t("Contrat de location", "Rental agreement")} ${quoteNumber(rentalId)}`, Author: "Arctic Cargo" } });
+    const chunks: Buffer[] = [];
+    doc.on("data", (x: Buffer) => chunks.push(x));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    // Page 1: rental details
+    const kv = (k: string, v: string) => {
+      const y = doc.y;
+      doc.font("Helvetica-Bold").fontSize(10).fillColor("#333").text(k, 50, y, { width: 170 });
+      const yAfterKey = doc.y;
+      doc.font("Helvetica").text(v || "-", 225, y, { width: 337 });
+      doc.y = Math.max(doc.y, yAfterKey);
+      doc.moveDown(0.4);
+    };
+    const section = (s: string) => { doc.moveDown(0.6).font("Helvetica-Bold").fontSize(12).fillColor("#0D1C2C").text(s, 50).moveDown(0.3); };
+    doc.fillColor("#0D1C2C").font("Helvetica-Bold").fontSize(22).text("Arctic Cargo");
+    doc.font("Helvetica").fontSize(16).text(t("Détails de la location", "Rental details"));
+    doc.fontSize(10).fillColor("#555").text(`${t("Contrat", "Agreement")} ${quoteNumber(rentalId)}`);
+    section(t("Parties", "Parties"));
+    kv(t("Locateur", "Lessor"), "ARCTIC CARGO - 514-416-4500");
+    kv(t("Locataire", "Lessee"), c.customer?.company ?? "");
+    kv(t("Contact", "Contact"), c.customer?.contactName ?? "");
+    kv(t("Téléphone", "Phone"), c.customer?.phone ?? "");
+    kv(t("Courriel", "Email"), c.customer?.email ?? "");
+    kv(t("Adresse du locataire", "Lessee address"), c.customer?.address ?? "");
+    section(t("Remorque et période", "Trailer and period"));
+    kv(t("Remorque", "Trailer"), [c.modelName, c.unit].filter(Boolean).join(" - "));
+    kv(t("Début", "Start"), dateText(c.rental.startAt, lang));
+    kv(t("Fin", "End"), dateText(c.rental.endAt, lang));
+    kv(t("Adresse de livraison", "Delivery address"), c.rental.deliveryAddress);
+    if (c.rental.pickupAddress) kv(t("Adresse de récupération", "Pickup address"), c.rental.pickupAddress);
+    section(t("Prix", "Price"));
+    for (const l of b.lines) kv(label(l, lang) + (l.note ? ` (${l.note})` : ""), moneyText(l.amount, lang));
+    kv("Total", moneyText(b.total, lang));
+    kv(t("Dépôt (non remboursable)", "Deposit (non-refundable)"), moneyText(b.deposit, lang));
+    kv(t("Solde, payable avant le", "Balance, due before"), `${moneyText(b.balance, lang)} - ${dateText(new Date(c.fin.balanceDueAt), lang)}`);
+    section(t("Exonération et assurance", "Waiver and insurance"));
+    if (c.rental.hasInsuranceProof) doc.font("Helvetica").fontSize(10).fillColor("#333").text(t("Le locataire a fourni sa propre preuve d'assurance.", "The lessee has provided their own proof of insurance."), 50);
+    else {
+      const ins = b.lines.find((l) => l.kind === "insurance");
+      const pct = b.rules?.insurancePct ?? 16;
+      doc.font("Helvetica").fontSize(10).fillColor("#333").text(
+        t(`Exonération en cas de pertes ou de dommages de ${pct} % : ${ins ? moneyText(ins.amount, lang) : "-"}.`, `Loss and damage waiver of ${pct}%: ${ins ? moneyText(ins.amount, lang) : "-"}.`), 50,
+      );
+    }
+
+    // Contract text, verbatim
+    doc.addPage();
+    for (const k of blocks) {
+      if (k.kind === "rule") { doc.addPage(); continue; }
+      if (k.kind === "h1") doc.moveDown(0.3).font("Helvetica-Bold").fontSize(13).fillColor("#0D1C2C").text(k.text, 50, doc.y, { width: 512 }).moveDown(0.4);
+      else if (k.kind === "h2") doc.moveDown(0.5).font("Helvetica-Bold").fontSize(10.5).fillColor("#0D1C2C").text(k.text, 50, doc.y, { width: 512 }).moveDown(0.2);
+      else if (k.kind === "li") doc.font("Helvetica").fontSize(9.5).fillColor("#222").text(`-  ${k.text}`, 62, doc.y, { width: 500 }).moveDown(0.25);
+      else if (k.kind === "quote") doc.font("Helvetica-Oblique").fontSize(9.5).fillColor("#222").text(k.text, 62, doc.y, { width: 500 }).moveDown(0.4);
+      else doc.font("Helvetica").fontSize(9.5).fillColor("#222").text(k.text, 50, doc.y, { width: 512, align: "justify" }).moveDown(0.4);
+    }
+
+    // Blank signature block (e-signature is not built yet)
+    if (doc.y > 560) doc.addPage();
+    doc.moveDown(2).font("Helvetica-Bold").fontSize(11).fillColor("#0D1C2C").text("Signatures", 50);
+    doc.moveDown(1.5);
+    const sig = (who: string, x: number, y: number) => {
+      doc.font("Helvetica-Bold").fontSize(10).fillColor("#333").text(who, x, y, { width: 240, lineBreak: false });
+      [t("Nom", "Name"), "Signature", "Date"].forEach((l, i) => {
+        const ly = y + 30 + i * 34;
+        doc.moveTo(x, ly + 14).lineTo(x + 230, ly + 14).strokeColor("#333").lineWidth(0.6).stroke();
+        doc.font("Helvetica").fontSize(8).fillColor("#555").text(l, x, ly + 16, { width: 230, lineBreak: false });
+      });
+    };
+    const sy = doc.y;
+    sig(t("Le Locataire", "The Lessee"), 50, sy);
+    sig(t("Le Locateur (Arctic Cargo)", "The Lessor (Arctic Cargo)"), 320, sy);
+
+    // Page numbers
+    const range = doc.bufferedPageRange();
+    for (let i = 0; i < range.count; i++) {
+      doc.switchToPage(range.start + i);
+      doc.font("Helvetica").fontSize(8).fillColor("#777").text(`${i + 1} / ${range.count}`, 50, 748, { width: 512, align: "center", lineBreak: false });
+    }
+    doc.end();
+  });
+  return { pdf, filename: `${t("Contrat", "Contract")}-${quoteNumber(rentalId)}.pdf` };
+}
+
+// ── Deposit link: status + send ──────────────────────────────────────────────
+export type SendBlock = "zero_total" | "stripe_not_configured" | "mail_not_configured" | "no_email" | "nothing_due" | "cancelled" | "amount_too_small";
+
+export async function depositSendStatus(rentalId: string) {
+  const c = await rentalDocContext(rentalId);
+  const stripeCfg = await loadStripeConfig();
+  const provider = await activeProvider().catch(() => "log" as const);
+  const email = (c.customer?.email ?? "").trim();
+  let reason: SendBlock | null = null;
+  let amount = c.fin.depositDue;
+  if (c.total <= 0) reason = "zero_total";
+  else if (c.rental.status === "cancelled") reason = "cancelled";
+  else if (!stripeCfg?.enabled) reason = "stripe_not_configured";
+  else if (provider === "log") reason = "mail_not_configured";
+  else if (!email) reason = "no_email";
+  else {
+    try { amount = linkAmount("deposit", c.fin); } catch (e) { reason = e instanceof HttpError && e.code === "amount_too_small" ? "amount_too_small" : "nothing_due"; }
+  }
+  return { canSend: reason === null, reason, email, amount, language: c.lang, total: c.total, sentAt: c.rental.depositLinkSentAt, sentTo: c.rental.depositLinkSentTo };
+}
+
+/** Reuses an open deposit link of the right amount that stays valid for at least 2 more hours; else creates one (the Stripe layer sends no email). */
+async function depositLink(rentalId: string, amount: number, userId: string) {
+  const S = schema.stripeCheckoutSessions;
+  const [open] = await db().select().from(S)
+    .where(and(eq(S.rentalId, rentalId), eq(S.kind, "deposit"), eq(S.status, "open"), gt(S.expiresAt, new Date(Date.now() + 2 * 3600_000))))
+    .orderBy(desc(S.createdAt)).limit(1);
+  if (open && Number(open.amount) === amount) return { session: open, reused: true };
+  const { session } = await createPaymentLink({ rentalId, kind: "deposit", source: "staff", userId, sendMail: false });
+  return { session, reused: false };
+}
+
+const BLOCK_MESSAGE: Record<SendBlock, string> = {
+  zero_total: "Le total est de 0 $ : saisissez les prix avant d'envoyer",
+  stripe_not_configured: "Stripe n'est pas activé (Intégrations)",
+  mail_not_configured: "Aucun service de courriel n'est configuré (Mailjet)",
+  no_email: "Le client n'a pas de courriel",
+  nothing_due: "Aucun dépôt à percevoir",
+  cancelled: "Location annulée",
+  amount_too_small: "Montant minimal de 0,50 $",
+};
+
+export async function sendDepositLink(rentalId: string, userId: string) {
+  const st = await depositSendStatus(rentalId);
+  if (st.reason) throw new HttpError(409, BLOCK_MESSAGE[st.reason], st.reason);
+  if (!(await publicEmailAllowed(st.email))) throw new HttpError(429, "Limite quotidienne de courriels atteinte pour ce destinataire", "email_cap");
+  const c = await rentalDocContext(rentalId);
+  const { session, reused } = await depositLink(rentalId, st.amount, userId);
+  const [quote, contract] = await Promise.all([rentalQuotePdf(rentalId), rentalContractPdf(rentalId)]);
+  const m = paymentLinkEmail({
+    lang: c.lang, kind: "deposit", amount: st.amount, url: session.url, company: c.customer?.contactName || c.customer?.company || "",
+    startAt: c.rental.startAt, endAt: c.rental.endAt, expiresAt: session.expiresAt, reminder: false,
+  });
+  const note = c.lang === "en" ? "Attached: your quote and the rental agreement." : "En pièces jointes : votre soumission et le contrat de location.";
+  const r = await deliverEmail({
+    to: [st.email], subject: m.subject, text: `${m.text}\n\n${note}`,
+    html: m.html.replace(/<p>Arctic Cargo<\/p>/, `<p>${note}</p><p>Arctic Cargo</p>`), context: `rental_deposit:${rentalId}`,
+    attachments: [
+      { filename: quote.filename, content: quote.pdf, contentType: "application/pdf" },
+      { filename: contract.filename, content: contract.pdf, contentType: "application/pdf" },
+    ],
+  });
+  if (r.status === "failed") throw new HttpError(409, "L'envoi du courriel a échoué", "mail_failed");
+  const sentAt = new Date();
+  await db().update(schema.rentals).set({ depositLinkSentAt: sentAt, depositLinkSentTo: st.email }).where(eq(schema.rentals.id, rentalId));
+  return { sentAt, sentTo: st.email, amount: st.amount, url: session.url, reused, sessionId: session.id, mail: r.status };
+}

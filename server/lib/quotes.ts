@@ -197,12 +197,12 @@ const LABELS: Record<string, { fr: string; en: string }> = {
   tps: { fr: "TPS", en: "GST" },
   tvq: { fr: "TVQ", en: "QST" },
 };
-const label = (l: PriceLine, lang: string) => ((l.kind === "option" && l.name ? l.name[lang === "en" ? "en" : "fr"] : LABELS[l.kind]?.[lang === "en" ? "en" : "fr"]) ?? l.kind) + (l.quantity > 1 ? ` x ${l.quantity}` : "");
+export const label = (l: PriceLine, lang: string) => ((l.kind === "option" && l.name ? l.name[lang === "en" ? "en" : "fr"] : LABELS[l.kind]?.[lang === "en" ? "en" : "fr"]) ?? l.kind) + (l.quantity > 1 ? ` x ${l.quantity}` : "");
 /** Plain-space currency (PDF base fonts have no narrow no-break space). */
 export const moneyText = (n: number, lang: string) =>
   new Intl.NumberFormat(lang === "en" ? "en-CA" : "fr-CA", { style: "currency", currency: "CAD" }).format(n).replace(/[  ]/g, " ");
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const dateText = (d: Date, lang: string) => new Intl.DateTimeFormat(lang === "en" ? "en-CA" : "fr-CA", { dateStyle: "long", timeZone: "America/Toronto" }).format(d);
+export const dateText = (d: Date, lang: string) => new Intl.DateTimeFormat(lang === "en" ? "en-CA" : "fr-CA", { dateStyle: "long", timeZone: "America/Toronto" }).format(d);
 
 type QuoteView = { number: string; lang: string; modelName: string | null; startAt: Date; endAt: Date; postalCode: string | null; validUntil: Date | null; createdAt: Date; b: PriceBreakdown; disclaimer: string };
 
@@ -240,23 +240,38 @@ export function quoteEmailText(v: QuoteView): string {
   ].join("\n");
 }
 
-export function quotePdf(q: QuoteRow, lang: string, cfg: PricingConfig): Promise<Buffer> {
-  const v = view(q, lang, cfg);
+/** Everything the quote PDF prints. Built from a saved quote (quotePdf) or from a rental (server/lib/rentalDocs.ts). */
+export type QuotePdfData = {
+  number: string; lang: string; createdAt: Date; validUntil: Date | null; modelName: string | null; startAt: Date; endAt: Date;
+  /** Delivery address, or just a postal code for public quotes. */
+  address: string | null; client?: { name: string; contact?: string; email?: string; phone?: string } | null;
+  b: PriceBreakdown; disclaimer: string; balanceDueAt?: Date | null; depositPct?: number; heading?: string;
+};
+
+/** The single quote PDF generator (pdfkit). */
+export function renderQuotePdf(d: QuotePdfData): Promise<Buffer> {
+  const lang = d.lang;
   const en = lang === "en";
   const t = (fr: string, e: string) => (en ? e : fr);
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "LETTER", margin: 50, info: { Title: `${t("Soumission", "Quote")} ${q.number}`, Author: "Arctic Cargo" } });
+    const doc = new PDFDocument({ size: "LETTER", margin: 50, info: { Title: `${d.heading ?? t("Soumission", "Quote")} ${d.number}`, Author: "Arctic Cargo" } });
     const chunks: Buffer[] = [];
     doc.on("data", (c: Buffer) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
     doc.fillColor("#0D1C2C").fontSize(22).text("Arctic Cargo");
-    doc.fontSize(10).fillColor("#555").text(`${t("Soumission", "Quote")} ${q.number}  |  ${dateText(q.createdAt, lang)}`);
-    if (v.validUntil) doc.text(`${t("Valide jusqu'au", "Valid until")} ${dateText(v.validUntil, lang)}`);
+    doc.fontSize(10).fillColor("#555").text(`${d.heading ?? t("Soumission", "Quote")} ${d.number}  |  ${dateText(d.createdAt, lang)}`);
+    if (d.validUntil) doc.text(`${t("Valide jusqu'au", "Valid until")} ${dateText(d.validUntil, lang)}`);
     doc.moveDown().fillColor("#333").fontSize(11);
-    if (v.modelName) doc.text(v.modelName);
-    doc.text(`${dateText(v.startAt, lang)} - ${dateText(v.endAt, lang)} (${v.b.days} ${t(v.b.days > 1 ? "jours" : "jour", v.b.days > 1 ? "days" : "day")})`);
-    if (v.postalCode) doc.text(`${t("Livraison", "Delivery")} : ${v.postalCode}`);
+    if (d.client) {
+      doc.font("Helvetica-Bold").text(d.client.name).font("Helvetica");
+      const extra = [d.client.contact, d.client.email, d.client.phone].filter(Boolean).join("  |  ");
+      if (extra) doc.text(extra);
+      doc.moveDown(0.5);
+    }
+    if (d.modelName) doc.text(d.modelName);
+    doc.text(`${dateText(d.startAt, lang)} - ${dateText(d.endAt, lang)} (${d.b.days} ${t(d.b.days > 1 ? "jours" : "jour", d.b.days > 1 ? "days" : "day")})`);
+    if (d.address) doc.text(`${t("Livraison", "Delivery")} : ${d.address}`);
     doc.moveDown();
     const row = (a: string, b: string, bold = false) => {
       const y = doc.y;
@@ -264,14 +279,22 @@ export function quotePdf(q: QuoteRow, lang: string, cfg: PricingConfig): Promise
       doc.text(b, 420, y, { width: 142, align: "right" });
       doc.moveDown(0.3);
     };
-    for (const l of v.b.lines) row(label(l, lang) + (l.note ? ` (${l.note})` : ""), moneyText(l.amount, lang));
+    for (const l of d.b.lines) row(label(l, lang) + (l.note ? ` (${l.note})` : ""), moneyText(l.amount, lang));
     doc.moveDown(0.5);
-    row("Total", moneyText(v.b.total, lang), true);
-    row(t("Dépôt non remboursable", "Non-refundable deposit"), moneyText(v.b.deposit, lang));
-    row(t("Solde", "Balance"), moneyText(v.b.balance, lang));
-    doc.moveDown().font("Helvetica").fontSize(9).fillColor("#555").text(v.disclaimer, 50, doc.y, { width: 512 });
+    row("Total", moneyText(d.b.total, lang), true);
+    row(d.depositPct ? t(`Dépôt non remboursable (${d.depositPct} %)`, `Non-refundable deposit (${d.depositPct}%)`) : t("Dépôt non remboursable", "Non-refundable deposit"), moneyText(d.b.deposit, lang));
+    row(d.balanceDueAt ? t(`Solde, payable avant le ${dateText(d.balanceDueAt, lang)}`, `Balance, due before ${dateText(d.balanceDueAt, lang)}`) : t("Solde", "Balance"), moneyText(d.b.balance, lang));
+    doc.moveDown().font("Helvetica").fontSize(9).fillColor("#555").text(d.disclaimer, 50, doc.y, { width: 512 });
     doc.moveDown().text("Arctic Cargo - 514 416-4500");
     doc.end();
+  });
+}
+
+export function quotePdf(q: QuoteRow, lang: string, cfg: PricingConfig): Promise<Buffer> {
+  const v = view(q, lang, cfg);
+  return renderQuotePdf({
+    number: q.number, lang, createdAt: q.createdAt, validUntil: v.validUntil, modelName: v.modelName, startAt: v.startAt, endAt: v.endAt,
+    address: v.postalCode, b: v.b, disclaimer: v.disclaimer,
   });
 }
 

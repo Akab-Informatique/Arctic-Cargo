@@ -224,6 +224,9 @@ export const rentals = pgTable("rentals", {
   totalOverrideReason: text("total_override_reason").notNull().default(""),
   /** Staff price overrides { lines, adjustment, subtotalOverride, reason }; already applied to `pricing`. */
   priceOverrides: jsonb("price_overrides").$type<{ lines?: Record<string, number>; adjustment?: number | null; subtotalOverride?: number | null; reason?: string } | null>(),
+  /** Last "Envoyer le lien de dépôt" (email with deposit link + quote and contract PDFs). */
+  depositLinkSentAt: ts("deposit_link_sent_at"),
+  depositLinkSentTo: text("deposit_link_sent_to"),
   /** Hours of cleaning/transit buffer after this rental; null = global setting. */
   turnaroundHours: integer("turnaround_hours"),
   createdBy: uuid("created_by").references(() => users.id),

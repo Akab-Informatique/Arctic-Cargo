@@ -14,6 +14,7 @@ COPY --chown=node:node package.json ./
 COPY --chown=node:node server ./server
 COPY --chown=node:node shared ./shared
 COPY --chown=node:node drizzle ./drizzle
+COPY --chown=node:node docs/contrat ./docs/contrat
 RUN mkdir -p /data && chown node:node /data
 ENV DATA_DIR=/data
 USER node

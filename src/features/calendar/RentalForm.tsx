@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { PricingFields, type PricingState } from "./RentalPricingFields";
+import { RentalDocActions } from "./RentalDocActions";
 import { keepOptions, parseOptionsParam } from "./RentalOptions";
 import type { SelectedOption } from "@shared/pricingConfig";
 import { ConflictList, ErrorBox, Field, NativeSelect, RentalStatusBadge, useConflictGuard, useTurnaroundHours } from "./shared";
@@ -381,6 +382,8 @@ export default function RentalForm() {
         <Field label={t("rental.form.priceNotes")}><Textarea rows={2} value={priceNotes} maxLength={5000} onChange={(ev) => setPriceNotes(ev.target.value)} /></Field>
         <Field label={t("rental.form.notes")}><Textarea rows={3} value={notes} maxLength={5000} onChange={(ev) => setNotes(ev.target.value)} /></Field>
       </section>
+
+      <RentalDocActions rentalId={editing ? id : undefined} unsaved={editing} />
 
       {error ? <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><X className="size-4" />{error}</p> : null}
       <div className="flex justify-end gap-2">

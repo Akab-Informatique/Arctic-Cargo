@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { PaymentStatusBadge, PriceBreakdown } from "./PriceBreakdown";
 import { RentalPaymentsSection } from "./RentalPayments";
+import { RentalDocActions } from "./RentalDocActions";
 import { RentalInsuranceProof } from "./RentalInsuranceProof";
 import { ConfirmDialog, ErrorBox, RentalStatusBadge, useConflictGuard } from "./shared";
 import { NEXT_STATUSES, mapsUrl, useInvalidateSchedule } from "./lib";
@@ -169,6 +170,8 @@ export default function RentalDetail() {
 
       {r.priceNotes ? <Card title={t("rental.detail.priceNotes")}><p className="whitespace-pre-wrap text-sm">{r.priceNotes}</p></Card> : null}
       {r.notes ? <Card title={t("rental.detail.notes")}><p className="whitespace-pre-wrap text-sm">{r.notes}</p></Card> : null}
+
+      <RentalDocActions rentalId={r.id} />
 
       <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} busy={deleting} title={t("rental.detail.deleteTitle")} description={t("cal.panel.deleteBody")} confirmLabel={t("common.delete")} onConfirm={() => void remove()} />
       <ConfirmDialog open={confirmCancel} onOpenChange={setConfirmCancel} busy={guard.busy} title={t("rental.detail.cancelTitle")} description={t("rental.detail.cancelBody")} confirmLabel={t("rental.action.cancelled")} onConfirm={() => { setConfirmCancel(false); setStatus("cancelled"); }} />

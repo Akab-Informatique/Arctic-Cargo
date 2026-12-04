@@ -41,7 +41,7 @@ export async function holdCapReached(
   return held.n >= cap;
 }
 
-const CUSTOMER_CONTEXTS = [ilike(schema.emailLog.context, "quote:%"), ilike(schema.emailLog.context, "booking_request_customer:%")];
+const CUSTOMER_CONTEXTS = [ilike(schema.emailLog.context, "quote:%"), ilike(schema.emailLog.context, "booking_request_customer:%"), ilike(schema.emailLog.context, "rental_deposit:%")];
 
 /** Per-recipient and global daily caps (counted in email_log) for emails a public visitor can trigger. */
 export async function publicEmailAllowed(recipient: string): Promise<boolean> {

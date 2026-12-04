@@ -7,7 +7,7 @@ import type {
   PeriodInput, PeriodPatch, PeriodRange, PermissionOverride, Rental, RentalFilters, RentalInput, RentalStatus, Role,
   RoleInput, Settings, TotpSetup, Trailer, TrailerDetail, TrailerDocument, TrailerFilters, TrailerInput, TrailerModel,
   TrailerModelInput, TrailerRow, UserInput, UserRow,
-  ApiKeyInput, ApiKeyRow, ClaudeConnection, ClaudeConsentInfo, ClaudeConsentInput, ClaudeInfo, ApiLogFilters, ApiLogPage, MailjetInput, MailjetIntegration, MailStatus,
+  DepositLinkStatus, ISODateTime, ApiKeyInput, ApiKeyRow, ClaudeConnection, ClaudeConsentInfo, ClaudeConsentInput, ClaudeInfo, ApiLogFilters, ApiLogPage, MailjetInput, MailjetIntegration, MailStatus,
 } from "./types";
 
 export class ApiError extends Error {
@@ -283,6 +283,8 @@ export const api = {
     removePayment: (id: string, paymentId: string) => del<RentalPayments>(`/rentals/${id}/payments/${paymentId}`),
     uploadInsuranceProof: (id: string, file: File) => upload<Rental>(`/rentals/${id}/insurance-proof`, photoForm(file)),
     removeInsuranceProof: (id: string) => del<Rental>(`/rentals/${id}/insurance-proof`),
+    depositLinkStatus: (id: string) => get<DepositLinkStatus>(`/rentals/${id}/deposit-link`),
+    sendDepositLink: (id: string) => post<{ sentAt: ISODateTime; sentTo: string; amount: number; reused: boolean; mail: string }>(`/rentals/${id}/deposit-link`),
   },
   availability: (q: AvailabilityQuery) => get<AvailableTrailer[]>("/availability", q as unknown as Query),
   availabilityPartial: (q: AvailabilityQuery) => get<PartialTrailer[]>("/availability/partial", q as unknown as Query),
