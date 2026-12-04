@@ -2,7 +2,7 @@
 import { and, asc, eq, inArray, lte, ne } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
 import { readAllSettings } from "./finance.ts";
-import type { PricingConfig } from "../../shared/pricingConfig.ts";
+import { optionsOf, type PricingConfig } from "../../shared/pricingConfig.ts";
 import { quoteView, type QuoteRow } from "./quotes.ts";
 import { parseRecipients, sendEmail } from "./mailer.ts";
 import { addDaysKey, findConflicts, torontoDayStart, withTrailerLock } from "./scheduling.ts";
@@ -156,12 +156,16 @@ export async function sendStaffEmail(
     ["Assurance du client", r.hasOwnInsurance ? `Oui${file ? ` (preuve jointe : ${file.filename})` : " (aucune preuve jointe)"}` : "Non (assurance Arctic Cargo)"],
     ["Notes", r.notes || "—"], ["Langue", r.language === "en" ? "Anglais" : "Français"],
   ];
+  if (r.options?.length) {
+    const names = new Map(optionsOf(q?.cfg ?? {}).map((o) => [o.id, o.name.fr]));
+    rows.push(["Options", r.options.map((o) => `${names.get(o.id) ?? o.id} x ${o.quantity}`).join(", ")]);
+  }
   if (estimate) rows.push(["Estimation", `${money(estimate.subtotal, "fr")} avant taxes (${estimate.days} jour${estimate.days > 1 ? "s" : ""}, hors livraison) — ${money(estimate.total, "fr")} taxes incluses`]);
   if (!callback && unitNumber && r.holdExpiresAt) rows.push(["Remorque retenue", `${unitNumber} jusqu'au ${when(r.holdExpiresAt)}`]);
   if (q?.quote) {
     const v = quoteView(q.quote, "fr", q.cfg);
     rows.push(["Soumission", `${q.quote.number} - total ${money(v.b.total, "fr")}, dépôt ${money(v.b.deposit, "fr")}${v.validUntil ? `, valide jusqu'au ${when(v.validUntil)}` : ""}`]);
-    rows.push(["Détail du prix", v.b.lines.map((l) => `${l.kind}${l.quantity > 1 ? ` x${l.quantity}` : ""} : ${money(l.amount, "fr")}`).join("\n")]);
+    rows.push(["Détail du prix", v.b.lines.map((l) => `${l.kind === "option" && l.name ? l.name.fr : l.kind}${l.quantity > 1 ? ` x${l.quantity}` : ""} : ${money(l.amount, "fr")}`).join("\n")]);
     rows.push(["Avis", v.disclaimer]);
   } else if (q?.callbackReason) {
     rows.push(["Livraison", `Prix non calculé (${q.callbackReason}) : à confirmer par téléphone. Code postal : ${r.deliveryPostalCode}`]);

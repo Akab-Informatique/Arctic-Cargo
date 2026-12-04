@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, NativeSelect } from "./shared";
 import { PriceBreakdown } from "./PriceBreakdown";
+import { RentalOptionsEditor } from "./RentalOptions";
+import type { SelectedOption } from "@shared/pricingConfig";
 import "./i18n";
 import "./i18n.quote";
 import type { PricingSimPriced } from "@/lib/types";
@@ -36,9 +38,11 @@ export interface PricingState {
 
 const POSTAL_RE = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/;
 
-export function PricingFields({ value, onChange, trailerId, startIso, endIso, globalTurnaround, canOverride, locked }: {
+export function PricingFields({ value, onChange, options, onOptions, trailerId, startIso, endIso, globalTurnaround, canOverride, locked }: {
   value: PricingState;
   onChange: (patch: Partial<PricingState>) => void;
+  options: SelectedOption[];
+  onOptions: (v: SelectedOption[]) => void;
   trailerId: string;
   startIso: string;
   endIso: string;
@@ -48,8 +52,8 @@ export function PricingFields({ value, onChange, trailerId, startIso, endIso, gl
 }) {
   const { t } = useTranslation();
   const zones = useQuery({ queryKey: ["delivery-zones", "active"], queryFn: () => api.deliveryZones.list(true), staleTime: 60_000 });
-  const dk = useDebouncedKey(JSON.stringify([trailerId, startIso, endIso, value.zoneId, value.hasInsurance, value.postalCode.trim(), value.deliveryNote.trim()]), 400);
-  const [dTrailer, dStart, dEnd, dZone, dIns, dPostal, dNote] = JSON.parse(dk) as [string, string, string, string, boolean, string, string];
+  const dk = useDebouncedKey(JSON.stringify([trailerId, startIso, endIso, value.zoneId, value.hasInsurance, value.postalCode.trim(), value.deliveryNote.trim(), options]), 400);
+  const [dTrailer, dStart, dEnd, dZone, dIns, dPostal, dNote, dOpts] = JSON.parse(dk) as [string, string, string, string, boolean, string, string, SelectedOption[]];
   const postalFilled = value.postalCode.trim() !== "";
   const postalOk = POSTAL_RE.test(dPostal);
   const ready = !!dTrailer && !!dStart && !!dEnd && dEnd > dStart;
@@ -59,10 +63,10 @@ export function PricingFields({ value, onChange, trailerId, startIso, endIso, gl
       if (postalOk) {
         return api.pricing.simulate({
           trailerId: dTrailer, startAt: dStart, endAt: dEnd, postalCode: dPostal.toUpperCase(), address: dNote || undefined,
-          hasInsuranceProof: dIns, version: "published", save: true,
+          hasInsuranceProof: dIns, options: dOpts, version: "published", save: true,
         });
       }
-      return { outcome: "priced" as const, ...(await api.pricing.quote({ trailerId: dTrailer, startAt: dStart, endAt: dEnd, zoneId: dZone || null, hasInsuranceProof: dIns })) };
+      return { outcome: "priced" as const, ...(await api.pricing.quote({ trailerId: dTrailer, startAt: dStart, endAt: dEnd, zoneId: dZone || null, hasInsuranceProof: dIns, options: dOpts })) };
     },
     enabled: ready && (!postalFilled || postalOk),
     staleTime: 30_000,
@@ -108,6 +112,8 @@ export function PricingFields({ value, onChange, trailerId, startIso, endIso, gl
           <p className="text-xs text-muted-foreground">{t("price.insuranceHint")}</p>
         </div>
       </div>
+
+      <RentalOptionsEditor value={options} onChange={onOptions} locked={locked} />
 
       {canOverride ? (
         <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">

@@ -3,7 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/index.ts";
 import {
-  DEFAULT_DEPOTS, DEFAULT_DISCLAIMER, DEFAULT_PRICING_CONFIG, DELIVERY_MODES, MODEL_OVERRIDE_KEYS, ROUNDING_RULES,
+  DEFAULT_DEPOTS, DEFAULT_DISCLAIMER, DEFAULT_OPTIONS, DEFAULT_PRICING_CONFIG, DELIVERY_MODES, MODEL_OVERRIDE_KEYS, OPTION_BILLINGS, ROUNDING_RULES,
   type PricingConfig, type PricingVersion,
 } from "../../shared/pricingConfig.ts";
 import { HttpError, notFound } from "./http.ts";
@@ -48,6 +48,13 @@ export const pricingConfigSchema = z.object({
     })).max(200),
   }),
   disclaimer: z.object({ fr: z.string().trim().min(1).max(4000), en: z.string().trim().min(1).max(4000) }),
+  options: z.array(z.object({
+    id: z.string().trim().min(1).max(64),
+    name: z.object({ fr: z.string().trim().min(1).max(120), en: z.string().trim().min(1).max(120) }),
+    description: z.object({ fr: z.string().trim().max(1000), en: z.string().trim().max(1000) }),
+    price: money, billing: z.enum(OPTION_BILLINGS as [string, ...string[]]), maxQuantity: z.number().int().min(1).max(100),
+    taxable: z.boolean(), active: z.boolean(), sortOrder: z.number().int().min(-100000).max(100000),
+  })).max(100).default([]).refine((a) => new Set(a.map((o) => o.id)).size === a.length, "identifiants d'options en double"),
 });
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -99,6 +106,7 @@ async function legacyConfig(q: Q): Promise<PricingConfig> {
       })),
     },
     disclaimer: { ...DEFAULT_DISCLAIMER },
+    options: DEFAULT_OPTIONS.map((o) => ({ ...o })),
   };
 }
 const PALETTE = ["#67B1E2", "#E2A267", "#7BC47F", "#C77FE0", "#E26767", "#E2D667", "#67E2D0", "#8D8DE2"];

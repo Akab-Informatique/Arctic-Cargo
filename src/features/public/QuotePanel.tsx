@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/format";
 import "./i18n.quote";
+import OptionsPicker, { type SelectedOption } from "./OptionsPicker";
 import AddressFields, { EMPTY_ADDRESS } from "./AddressFields";
 import { Turnstile, usePublicConfig, type TurnstileHandle } from "./Turnstile";
 import { PublicApiError, publicApi, type PublicQuote, type PublicQuoteResponse } from "./api";
@@ -27,9 +28,10 @@ export interface QuoteInputs {
   province: string;
   country: string;
   ownInsurance: boolean;
+  options: SelectedOption[];
 }
 
-export const EMPTY_INPUTS: QuoteInputs = { firstName: "", lastName: "", phone: "", company: "", ...EMPTY_ADDRESS, ownInsurance: false };
+export const EMPTY_INPUTS: QuoteInputs = { firstName: "", lastName: "", phone: "", company: "", ...EMPTY_ADDRESS, ownInsurance: false, options: [] };
 
 /** North American numbers accepted in any format: at least 10 digits. */
 export const phoneOk = (s: string) => s.replace(/\D/g, "").length >= 10;
@@ -110,6 +112,7 @@ export default function QuotePanel({ inputs, onInputs, loading, error, result, c
           <Checkbox checked={inputs.ownInsurance} onCheckedChange={(c) => onInputs({ ...inputs, ownInsurance: c === true })} className="size-5" />
           {t("pubq.ownInsurance")}
         </label>
+        <OptionsPicker value={inputs.options} onChange={(options) => onInputs({ ...inputs, options })} />
       </div>
 
       {captcha}
@@ -155,7 +158,7 @@ function QuoteBreakdown({ quote: q, disclaimer, lang }: { quote: PublicQuote; di
           {pre.map((l, i) => (
             <li key={`${l.kind}-${i}`} className={row}>
               <span>
-                {t(`pubq.line.${l.kind}`)}
+                {l.kind === "option" && l.name ? l.name[lang] : t(`pubq.line.${l.kind}`)}
                 {l.quantity > 1 ? <span className="text-muted-foreground"> × {l.quantity}</span> : null}
                 {l.note ? <span className="block text-xs text-muted-foreground">{l.note}</span> : null}
               </span>

@@ -6,6 +6,8 @@ import { formatBytes, formatDate, formatDateTime, formatMoney } from "@/lib/form
 import type { BookingRequestDetail } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import "./i18n";
+import { useOptionLabels } from "@/features/calendar/RentalOptions";
+import "@/features/calendar/i18n.options";
 
 function Row({ label, children }: { label: string; children?: ReactNode }) {
   return (
@@ -21,7 +23,8 @@ const maps = (a: string) =>
 
 /** Compact list of every submitted field (used in the calendar side panel). */
 export function RequestInfo({ r }: { r: BookingRequestDetail }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const optionLabels = useOptionLabels(r.options, i18n.language === "en" ? "en" : "fr");
   const d = "booking.detail.";
   return (
     <dl className="flex flex-col gap-3">
@@ -48,6 +51,7 @@ export function RequestInfo({ r }: { r: BookingRequestDetail }) {
           </span>
         ) : null}
       </Row>
+      {optionLabels.length ? <Row label={t("rentalOptions.title")}>{optionLabels.join(", ")}</Row> : null}
       <Row label={t(`${d}notes`)}>{r.notes ? <span className="whitespace-pre-wrap">{r.notes}</span> : ""}</Row>
       <Row label={t(`${d}estimate`)}>{r.priceEstimate ? `${formatMoney(r.priceEstimate.total)} · ${t(`${d}days`, { count: r.priceEstimate.days })}` : ""}</Row>
       <Row label={t(`${d}receivedAt`)}>{formatDateTime(r.createdAt)}</Row>

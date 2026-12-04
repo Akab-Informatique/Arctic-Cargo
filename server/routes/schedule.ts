@@ -127,6 +127,7 @@ const rentalFields = z.object({
   zoneId: uuidSchema.nullable().optional(),
   quoteId: uuidSchema.nullable().optional(),
   hasInsuranceProof: z.boolean().optional(),
+  options: z.array(z.object({ id: z.string().min(1).max(64), quantity: z.number().int().min(0).max(100) })).max(50).optional(),
   totalOverride: z.number().min(0).max(10_000_000).nullable().optional(),
   totalOverrideReason: z.string().max(500).optional(),
   turnaroundHours: z.number().int().min(0).max(720).nullable().optional(),
@@ -159,7 +160,7 @@ async function loadRental(id: string) {
 }
 
 /** Pricing snapshot to store for a rental whose pricing inputs are `i`. */
-async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endAt: Date; zoneId?: string | null; quoteId?: string | null; hasInsuranceProof: boolean }) {
+async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endAt: Date; zoneId?: string | null; quoteId?: string | null; hasInsuranceProof: boolean; options?: { id: string; quantity: number }[]; allowInactiveOptions?: string[] }) {
   let fixedDeliveryFee: number | null = null;
   if (i.quoteId) {
     const q = await loadQuote(i.quoteId, tx);
@@ -168,7 +169,7 @@ async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endA
     if (d?.outcome === "priced" && typeof d.fee === "number") fixedDeliveryFee = d.fee;
     else if (q.breakdown) fixedDeliveryFee = (q.breakdown as { lines?: { kind: string; amount: number }[] }).lines?.find((l) => l.kind === "delivery")?.amount ?? 0;
   }
-  return { pricing: (await buildQuote(tx, { ...i, fixedDeliveryFee: i.zoneId ? null : fixedDeliveryFee })) as unknown as Record<string, unknown> };
+  return { pricing: (await buildQuote(tx, { ...i, fixedDeliveryFee: i.zoneId ? null : fixedDeliveryFee, options: i.options ?? [] })) as unknown as Record<string, unknown> };
 }
 
 async function linkQuote(quoteId: string | null | undefined, rentalId: string) {
@@ -207,7 +208,8 @@ rentalsRoutes.get("/:id", async (c) => c.json(await loadRental(param(c))));
 rentalsRoutes.post("/", async (c) => {
   const b = await readJson(c, createBody);
   if (b.endAt <= b.startAt) throw bad("La fin doit suivre le début");
-  const { force, totalOverride, totalOverrideReason, hasInsuranceProof, ...vals } = b;
+  const { force, totalOverride, totalOverrideReason, hasInsuranceProof, options: optsIn, ...vals } = b;
+  const options = (optsIn ?? []).filter((o) => o.quantity > 0);
   const ovr = overrideColumns({ totalOverride, totalOverrideReason });
   let forced: Conflict[] = [];
   const row = await withTrailerLock([b.trailerId], async (tx) => {
@@ -218,8 +220,8 @@ rentalsRoutes.post("/", async (c) => {
     if (checkConflicts(c, conflicts, force)) forced = conflicts;
     const proof = hasInsuranceProof ?? customerProofValid(cust, b.endAt);
     const [r] = await tx.insert(R).values({
-      ...vals, pickupAddress: vals.deliveryAddress, ...ovr, hasInsuranceProof: proof,
-      ...(await pricingColumns(tx, { ...b, hasInsuranceProof: proof })), createdBy: c.get("auth").user.id,
+      ...vals, pickupAddress: vals.deliveryAddress, ...ovr, hasInsuranceProof: proof, options,
+      ...(await pricingColumns(tx, { ...b, hasInsuranceProof: proof, options })), createdBy: c.get("auth").user.id,
     }).returning();
     await tx.insert(P).values({
       trailerId: r.trailerId, kind: "rental", startAt: r.startAt, endAt: r.endAt, title: cust.company, rentalId: r.id, createdBy: c.get("auth").user.id,
@@ -247,7 +249,9 @@ rentalsRoutes.patch("/:id", async (c) => {
   if ((cur.status === "cancelled" || cur.status === "closed") && (timingChanged || customerChanged)) {
     throw bad("Une location annulée ou fermée ne peut plus changer de client, de remorque ou de dates", "rental_locked");
   }
-  const { force, totalOverride, totalOverrideReason, hasInsuranceProof, ...vals } = b;
+  const { force, totalOverride, totalOverrideReason, hasInsuranceProof, options: optsIn, ...vals } = b;
+  const nextOptions = optsIn ? optsIn.filter((o) => o.quantity > 0) : cur.options;
+  const optionsChanged = !!optsIn && JSON.stringify([...nextOptions].sort((a, b) => a.id.localeCompare(b.id))) !== JSON.stringify([...cur.options].sort((a, b) => a.id.localeCompare(b.id)));
   const turnChanged = b.turnaroundHours !== undefined && b.turnaroundHours !== cur.turnaroundHours;
   const ovr = overrideColumns({ totalOverride, totalOverrideReason });
   if (totalOverride === undefined && ovr.totalOverrideReason !== undefined) {
@@ -266,11 +270,12 @@ rentalsRoutes.patch("/:id", async (c) => {
     const proof = hasInsuranceProof ?? (customerChanged && !cur.insuranceFileId ? customerProofValid(cust, next.endAt) : cur.hasInsuranceProof);
     const zoneId = b.zoneId !== undefined ? b.zoneId : cur.zoneId;
     const quoteId = b.quoteId !== undefined ? b.quoteId : cur.quoteId;
-    const repriced = !cur.pricing || trailerChanged || timingChanged || zoneId !== cur.zoneId || quoteId !== cur.quoteId || proof !== cur.hasInsuranceProof;
+    const repriced = !cur.pricing || trailerChanged || timingChanged || zoneId !== cur.zoneId || quoteId !== cur.quoteId || proof !== cur.hasInsuranceProof || optionsChanged;
     const frozen = cur.status === "cancelled" || cur.status === "closed";
     await tx.update(R).set({
       ...vals, pickupAddress: vals.deliveryAddress ?? cur.deliveryAddress, ...ovr, hasInsuranceProof: proof,
-      ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, quoteId, hasInsuranceProof: proof }) : {}),
+      ...(optionsChanged && !frozen ? { options: nextOptions } : {}),
+      ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, quoteId, hasInsuranceProof: proof, options: nextOptions, allowInactiveOptions: cur.options.map((o) => o.id) }) : {}),
       updatedAt: new Date(),
     }).where(eq(R.id, id));
     if (cur.status !== "cancelled") {

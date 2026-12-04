@@ -17,6 +17,8 @@ import { DeclineDialog } from "./DeclineDialog";
 import { countdown, useNow } from "./countdown";
 import { rentalParams } from "./requestActions";
 import "./i18n";
+import { useOptionLabels } from "@/features/calendar/RentalOptions";
+import "@/features/calendar/i18n.options";
 import { QuoteCard } from "./QuoteCard";
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -38,7 +40,7 @@ function Row({ label, children }: { label: string; children?: ReactNode }) {
 }
 
 export default function BookingRequestDetailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -81,6 +83,7 @@ export default function BookingRequestDetailPage() {
     onError: (e) => toast.error(errorMessage(e, t)),
   });
 
+  const optionLabels = useOptionLabels(q.data?.options, i18n.language === "en" ? "en" : "fr");
   if (q.isLoading) return <Skeleton className="h-96 w-full" />;
   if (q.isError || !q.data) return <ErrorBox message={(q.error && errorMessage(q.error, t)) || t("booking.detail.loadError")} onRetry={() => void q.refetch()} />;
   const r = q.data;
@@ -175,6 +178,12 @@ export default function BookingRequestDetailPage() {
             <Row label={t("booking.detail.pickupAddress")}>{t("booking.detail.sameAsDelivery")}</Row>
           </dl>
         </Card>
+
+        {optionLabels.length ? (
+          <Card title={t("rentalOptions.title")}>
+            <ul className="list-disc pl-5 text-sm">{optionLabels.map((x) => <li key={x}>{x}</li>)}</ul>
+          </Card>
+        ) : null}
 
         <Card title={t("booking.detail.insurance")}>
           <p className="text-sm">{r.hasOwnInsurance ? t("booking.detail.ownInsurance") : t("booking.detail.noOwnInsurance")}</p>

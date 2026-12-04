@@ -8,6 +8,7 @@ addTranslations("fr", "translation", {
   pubq: {
     addr: { street: "Adresse (numéro et rue)", city: "Ville", postal: "Code postal", province: "Province", country: "Pays", canada: "Canada", sameAsDelivery: "Même adresse que la livraison", billingTitle: "Adresse de facturation" },
     prov: { AB: "Alberta", BC: "Colombie-Britannique", MB: "Manitoba", NB: "Nouveau-Brunswick", NL: "Terre-Neuve-et-Labrador", NS: "Nouvelle-Écosse", NT: "Territoires du Nord-Ouest", NU: "Nunavut", ON: "Ontario", PE: "Île-du-Prince-Édouard", QC: "Québec", SK: "Saskatchewan", YT: "Yukon" },
+    options: { title: "Options", perRental: "par location", perDay: "par jour", less: "Retirer un", more: "Ajouter un", summary: "Options" },
     postal: "Code postal de livraison",
     postalHint: "Requis pour calculer le prix de livraison (ex. H2X 1Y4).",
     address: "Adresse de livraison",
@@ -36,6 +37,7 @@ addTranslations("fr", "translation", {
       cleaning: "Nettoyage",
       insurance: "Assurance",
       delivery: "Livraison",
+      option: "Option",
       tps: "TPS",
       tvq: "TVQ",
     },
@@ -71,6 +73,7 @@ addTranslations("en", "translation", {
   pubq: {
     addr: { street: "Street address", city: "City", postal: "Postal code", province: "Province", country: "Country", canada: "Canada", sameAsDelivery: "Same as delivery address", billingTitle: "Billing address" },
     prov: { AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador", NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island", QC: "Quebec", SK: "Saskatchewan", YT: "Yukon" },
+    options: { title: "Options", perRental: "per rental", perDay: "per day", less: "Remove one", more: "Add one", summary: "Options" },
     postal: "Delivery postal code",
     postalHint: "Required to compute the delivery price (e.g. H2X 1Y4).",
     address: "Delivery address",
@@ -99,6 +102,7 @@ addTranslations("en", "translation", {
       cleaning: "Cleaning",
       insurance: "Insurance",
       delivery: "Delivery",
+      option: "Option",
       tps: "GST",
       tvq: "QST",
     },

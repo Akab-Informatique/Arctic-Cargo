@@ -3,11 +3,11 @@ import crypto from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import PDFDocument from "pdfkit";
 import { db, schema } from "../db/index.ts";
-import { disclaimerFor, type DeliveryOutcome, type GeoResult, type PricingConfig } from "../../shared/pricingConfig.ts";
+import { disclaimerFor, optionsOf, type DeliveryOutcome, type GeoResult, type PricingConfig, type SelectedOption } from "../../shared/pricingConfig.ts";
 import { haversineKm, computeDelivery, nearestDepot } from "./delivery.ts";
 import { geocode, roadDistanceKm } from "./geo.ts";
 import { bad } from "./http.ts";
-import { computePrice, seasonPctForRange, type PriceBreakdown, type PriceLine, type PricingRules } from "./pricing.ts";
+import { computePrice, seasonPctForRange, type PriceBreakdown, type PriceLine, type PricingRules, type ResolvedOption } from "./pricing.ts";
 import { configFor, publishedConfig } from "./pricingVersions.ts";
 import { torontoDateKey } from "./scheduling.ts";
 import { deliverEmail } from "./mailer.ts";
@@ -26,7 +26,30 @@ export function rulesForConfig(cfg: PricingConfig, modelId?: string | null): Pri
   };
 }
 
+/**
+ * Validates selected options (ids + quantities) against the catalog and returns them resolved with catalog prices.
+ * Unknown / inactive option, quantity above the maximum or invalid quantity -> 400. Quantity 0 is ignored; duplicates are summed.
+ * `allowInactive`: ids that may stay selected even if deactivated since (existing rentals being re-priced).
+ */
+export function resolveOptions(cfg: PricingConfig, selected: SelectedOption[] | null | undefined, allowInactive: string[] = []): ResolvedOption[] {
+  const qty = new Map<string, number>();
+  for (const s of selected ?? []) {
+    if (!Number.isInteger(s.quantity) || s.quantity < 0) throw bad("Quantité d'option invalide", "invalid_option");
+    if (s.quantity > 0) qty.set(s.id, (qty.get(s.id) ?? 0) + s.quantity);
+  }
+  const out: ResolvedOption[] = [];
+  for (const [id, quantity] of qty) {
+    const o = optionsOf(cfg).find((x) => x.id === id);
+    if (!o || (!o.active && !allowInactive.includes(id))) throw bad("Option inconnue ou non disponible", "unknown_option");
+    if (quantity > o.maxQuantity) throw bad("Quantité d'option supérieure au maximum permis", "option_quantity");
+    out.push({ id: o.id, name: o.name, unitPrice: o.price, billing: o.billing, quantity, taxable: o.taxable });
+  }
+  const order = (id: string) => optionsOf(cfg).find((x) => x.id === id)?.sortOrder ?? 0;
+  return out.sort((a, b) => order(a.id) - order(b.id));
+}
+
 export type QuoteRequest = {
+  options?: SelectedOption[] | null; allowInactiveOptions?: string[];
   modelId?: string | null; startAt: Date; endAt: Date; postalCode?: string | null; address?: string | null;
   street?: string | null; city?: string | null; province?: string | null; country?: string | null;
   hasInsuranceProof?: boolean; zoneId?: string | null; fixedDeliveryFee?: number | null;
@@ -68,8 +91,9 @@ export async function computeQuote(req: QuoteRequest, q: Q = db()): Promise<Quot
     }
   }
   const days = Math.max(1, Math.ceil((req.endAt.getTime() - req.startAt.getTime()) / 86_400_000 - 1e-9));
+  const options = resolveOptions(cfg, req.options, req.allowInactiveOptions);
   const breakdown = computePrice({
-    startAt: req.startAt, endAt: req.endAt, rules: rulesForConfig(cfg, req.modelId), deliveryFee, hasInsuranceProof: !!req.hasInsuranceProof,
+    startAt: req.startAt, endAt: req.endAt, rules: rulesForConfig(cfg, req.modelId), deliveryFee, options, hasInsuranceProof: !!req.hasInsuranceProof,
     seasonPct: seasonPctForRange(torontoDateKey(req.startAt), days, cfg.highSeason), rounding: cfg.rates.rounding,
   });
   return { outcome: "priced", breakdown, delivery, geo, ...base };
@@ -111,6 +135,7 @@ export async function saveQuote(req: QuoteRequest, r: Extract<QuoteResult, { out
     inputs: {
       modelId: req.modelId ?? null, modelName: o.modelName ?? null, startAt: req.startAt.toISOString(), endAt: req.endAt.toISOString(),
       postalCode: req.postalCode ?? null, address: req.address ?? null, street: req.street ?? null, city: req.city ?? null, province: req.province ?? null, country: req.country ?? null, hasInsuranceProof: !!req.hasInsuranceProof, zoneId: req.zoneId ?? null,
+      options: r.breakdown.lines.filter((l) => l.kind === "option").map((l) => ({ id: l.optionId, quantity: (req.options ?? []).filter((s) => s.id === l.optionId).reduce((n, s) => n + s.quantity, 0) })),
     },
     geo: r.geo as unknown as Record<string, unknown> | null, delivery: r.delivery as unknown as Record<string, unknown> | null,
     breakdown: r.breakdown as unknown as Record<string, unknown>,
@@ -152,7 +177,7 @@ export function publicQuote(q: QuoteRow, modelNameStr: string | null, startDate:
   return {
     number: q.number, token: q.accessToken, validUntil: q.validUntil?.toISOString() ?? null, validDays: cfg.rates.quoteValidDays,
     days: b.days, modelName: modelNameStr, startDate, endDate, postalCode: inputs.postalCode ?? null,
-    lines: b.lines.map((l) => ({ kind: l.kind, quantity: l.quantity, unitAmount: l.unitAmount, amount: l.amount, ...(l.kind === "tps" || l.kind === "tvq" || l.kind === "insurance" ? { note: l.note } : {}) })),
+    lines: b.lines.map((l) => ({ kind: l.kind, quantity: l.quantity, unitAmount: l.unitAmount, amount: l.amount, ...(l.kind === "tps" || l.kind === "tvq" || l.kind === "insurance" ? { note: l.note } : {}), ...(l.kind === "option" ? { optionId: l.optionId, name: l.name } : {}) })),
     insuranceWaived: b.insuranceWaived, subtotal: b.subtotal, tps: b.tps, tvq: b.tvq, total: b.total, deposit: b.deposit, balance: b.balance, balanceDueAt: b.balanceDueAt,
     disclaimer: disclaimerFor(cfg, q.language),
   };
@@ -168,10 +193,11 @@ const LABELS: Record<string, { fr: string; en: string }> = {
   cleaning: { fr: "Nettoyage", en: "Cleaning" },
   insurance: { fr: "Assurance", en: "Insurance" },
   delivery: { fr: "Livraison et récupération", en: "Delivery and pickup" },
+  option: { fr: "Option", en: "Option" },
   tps: { fr: "TPS", en: "GST" },
   tvq: { fr: "TVQ", en: "QST" },
 };
-const label = (l: PriceLine, lang: string) => (LABELS[l.kind]?.[lang === "en" ? "en" : "fr"] ?? l.kind) + (l.quantity > 1 ? ` x ${l.quantity}` : "");
+const label = (l: PriceLine, lang: string) => ((l.kind === "option" && l.name ? l.name[lang === "en" ? "en" : "fr"] : LABELS[l.kind]?.[lang === "en" ? "en" : "fr"]) ?? l.kind) + (l.quantity > 1 ? ` x ${l.quantity}` : "");
 /** Plain-space currency (PDF base fonts have no narrow no-break space). */
 export const moneyText = (n: number, lang: string) =>
   new Intl.NumberFormat(lang === "en" ? "en-CA" : "fr-CA", { style: "currency", currency: "CAD" }).format(n).replace(/[  ]/g, " ");

@@ -136,7 +136,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
   const debReady = quoteReady(deb) && quoteReady(qin);
   const modelAvailable = !!availQ.data?.models.find((m) => m.modelId === modelId)?.available;
   const quoteQ = useQuery({
-    queryKey: ["pub", "quote", modelId, start, end, deb.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), deb.street.trim(), deb.city.trim(), deb.province, deb.country, deb.firstName.trim(), deb.lastName.trim(), deb.phone.trim(), deb.company.trim(), qin.ownInsurance, lang, captchaEpoch],
+    queryKey: ["pub", "quote", modelId, start, end, deb.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), deb.street.trim(), deb.city.trim(), deb.province, deb.country, deb.firstName.trim(), deb.lastName.trim(), deb.phone.trim(), deb.company.trim(), qin.ownInsurance, JSON.stringify(deb.options), lang, captchaEpoch],
     queryFn: () =>
       publicApi.quote({
         modelId: modelId!,
@@ -152,6 +152,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
         province: deb.province,
         country: deb.country,
         hasOwnInsurance: qin.ownInsurance,
+        options: deb.options,
         language: lang,
       }, tsTokenRef.current),
     enabled: !!start && !!end && !!modelId && debReady && modelAvailable && stage !== "done" && captchaGate,

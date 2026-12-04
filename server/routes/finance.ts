@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db, schema } from "../db/index.ts";
 import { audit, hasPermission, requireAuth, requirePermission, type Env } from "../lib/auth.ts";
 import { HttpError, bad, isoDate, notFound, param, readJson, readQuery, uuidSchema } from "../lib/http.ts";
-import type { PricingConfig } from "../../shared/pricingConfig.ts";
+import { optionsOf, type PricingConfig } from "../../shared/pricingConfig.ts";
 import { normalizePostalCode } from "../lib/geo.ts";
 import {
   discardDraft, draftRow, listVersions, pricingConfigSchema, publishDraft, publishedConfig, publishedRow, saveDraft, versionJson, versionRow,
@@ -60,6 +60,7 @@ const quoteBody = z.object({
   postalCode: z.string().max(20).nullable().optional(),
   address: z.string().max(500).nullable().optional(),
   hasInsuranceProof: z.boolean().optional(),
+  options: z.array(z.object({ id: z.string().min(1).max(64), quantity: z.number().int().min(0).max(100) })).max(50).optional(),
   version: z.enum(["published", "draft"]).default("published"),
   save: z.boolean().optional(),
 });
@@ -81,7 +82,7 @@ pricingRoutes.post("/quote", requireAuth, async (c) => {
   const postalCode = b.postalCode?.trim() || null;
   if (postalCode && !normalizePostalCode(postalCode)) throw bad("Code postal invalide", "bad_postal_code");
   const req = {
-    modelId, startAt: b.startAt, endAt: b.endAt, postalCode, address: b.address ?? null, hasInsuranceProof: b.hasInsuranceProof,
+    modelId, startAt: b.startAt, endAt: b.endAt, postalCode, address: b.address ?? null, hasInsuranceProof: b.hasInsuranceProof, options: b.options,
     zoneId: postalCode ? null : b.zoneId ?? null, version: b.version,
   };
   const r = await computeQuote(req);
@@ -114,6 +115,16 @@ async function quoteOr404(id: string) {
   if (!q) throw notFound();
   return q;
 }
+
+/** Options of the published version (with taxable) for the rental form. */
+pricingRoutes.get("/options-catalog", requireAuth, async (c) => {
+  const auth = c.get("auth");
+  if (!hasPermission(auth, "pricing.view") && !hasPermission(auth, "rentals.view") && !hasPermission(auth, "booking_requests.view")) {
+    throw new HttpError(403, "Permission refusée", "forbidden");
+  }
+  const { config: cfg } = await publishedConfig();
+  return c.json(optionsOf(cfg).sort((a, b) => a.sortOrder - b.sortOrder));
+});
 
 pricingRoutes.get("/quotes/:id", requireAuth, async (c) => {
   const auth = c.get("auth");

@@ -1,4 +1,4 @@
-import type { PricingConfig, PricingVersion } from "@shared/pricingConfig";
+import type { PricingConfig, PricingOption, PricingVersion } from "@shared/pricingConfig";
 import type {
   GoogleMapsInput, GoogleMapsIntegration, StripeInput, StripeIntegration, TurnstileInput, TurnstileIntegration, StripeLink, StripeLinkKind, StripeStatus, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
   AgendaEvent, AuditFilters, BookingRequest, BookingRequestDetail, BookingRequestFilters, BookingRequestList, BookingRequestStatus, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
@@ -253,6 +253,7 @@ export const api = {
   },
   pricing: {
     quote: (b: QuoteInput) => post<Quote>("/pricing/quote", b),
+    optionsCatalog: () => get<PricingOption[]>("/pricing/options-catalog"),
     config: () => get<{ published: PricingVersion; draft: PricingVersion | null }>("/pricing/config"),
     saveDraft: (data: PricingConfig, notes?: string) => put<PricingVersion>("/pricing/draft", { data, notes }),
     discardDraft: () => del("/pricing/draft"),

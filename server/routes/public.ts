@@ -16,6 +16,7 @@ import { readAllSettings } from "../lib/finance.ts";
 import { normalizePostalCode } from "../lib/geo.ts";
 import { PROVINCES, composeAddress, countryField, provinceField } from "../lib/address.ts";
 import { computeQuote, emailQuote, publicQuote, saveCallbackLead, saveQuote } from "../lib/quotes.ts";
+import { optionsOf } from "../../shared/pricingConfig.ts";
 import { configFor, versionRow } from "../lib/pricingVersions.ts";
 import { addDaysKey, torontoDateKey, torontoDayStart } from "../lib/scheduling.ts";
 import { blocking, loadAvailabilityData } from "./schedule.ts";
@@ -91,6 +92,12 @@ async function firstPhoto(modelId: string) {
     .orderBy(asc(schema.files.sortOrder), asc(schema.files.createdAt)).limit(1);
   return f && f.mime.startsWith("image/") ? f : null;
 }
+
+publicRoutes.get("/options", async (c) => {
+  const { config: cfg } = await configFor("published");
+  return c.json(optionsOf(cfg).filter((o) => o.active).sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((o) => ({ id: o.id, name: o.name, description: o.description, price: o.price, billing: o.billing, maxQuantity: o.maxQuantity })));
+});
 
 publicRoutes.get("/models", async (c) => {
   const models = await activeModels();
@@ -169,6 +176,7 @@ publicRoutes.get("/availability", async (c) => {
 // ── Quotes (postal code required) ────────────────────────────────────────────
 const nameField = (label: string) => z.string().trim().min(1, "requis").max(100, label);
 const phoneField = z.string().trim().max(40).refine((s) => s.replace(/\D/g, "").length >= 10, "téléphone invalide");
+const optionsField = z.array(z.object({ id: z.string().min(1).max(64), quantity: z.number().int().min(0).max(100) })).max(50).default([]);
 const quoteBody = z.object({
   firstName: nameField("prénom"),
   lastName: nameField("nom"),
@@ -184,6 +192,7 @@ const quoteBody = z.object({
   province: provinceField,
   country: countryField,
   hasOwnInsurance: z.union([z.boolean(), z.enum(["yes", "no", "true", "false"]).transform((v) => v === "yes" || v === "true")]).default(false),
+  options: optionsField,
   language: z.enum(["fr", "en"]).default("fr"),
 });
 
@@ -204,7 +213,7 @@ publicRoutes.post("/quote", async (c) => {
   const contact = { firstName: b.firstName, lastName: b.lastName, phone: b.phone, company: b.company };
   const postal = normalizePostalCode(b.postalCode)!;
   const address = composeAddress({ street: b.street, city: b.city, postalCode: postal, province: b.province, country: b.country });
-  const req = { modelId: b.modelId, startAt, endAt, postalCode: b.postalCode, address, street: b.street, city: b.city, province: b.province, country: b.country, hasInsuranceProof: b.hasOwnInsurance };
+  const req = { modelId: b.modelId, startAt, endAt, postalCode: b.postalCode, address, street: b.street, city: b.city, province: b.province, country: b.country, hasInsuranceProof: b.hasOwnInsurance, options: b.options };
   if (settings.public_show_prices === "false") {
     await saveCallbackLead(req, null, { source: "public", language: b.language, modelName: name, contact });
     return c.json({ outcome: "callback" });
@@ -260,6 +269,10 @@ const bookingBody = z.object({
   billingCountry: str(100).default(""),
   quoteNumber: str(40).default(""),
   quoteToken: str(100).default(""),
+  /** JSON array [{ id, quantity }] (the form is multipart). */
+  options: z.string().max(4000).default("[]").transform((s, ctx) => {
+    try { return optionsField.parse(JSON.parse(s || "[]")); } catch { ctx.addIssue({ code: "custom", message: "options invalides" }); return z.NEVER; }
+  }),
   deliveryTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM attendu").default("10:00"),
   hasOwnInsurance: z.enum(["yes", "no", "true", "false"]).default("no").transform((v) => v === "yes" || v === "true"),
   notes: str(2000).default(""),
@@ -314,15 +327,16 @@ publicRoutes.post("/booking-requests", async (c) => {
     throw new HttpError(400, "Code postal invalide", "bad_postal_code");
   }
   const proof = !!file || b.hasOwnInsurance;
-  const qreq = { modelId: b.modelId, startAt, endAt, postalCode: b.deliveryPostalCode, address: deliveryAddress, street: delivery.street, city: delivery.city, province: delivery.province, country: delivery.country, hasInsuranceProof: proof };
+  const qreq = { modelId: b.modelId, startAt, endAt, postalCode: b.deliveryPostalCode, address: deliveryAddress, street: delivery.street, city: delivery.city, province: delivery.province, country: delivery.country, hasInsuranceProof: proof, options: b.options };
   const qres = await computeQuote(qreq);
   // Reuse the quote the visitor saw when it still matches; otherwise price again.
   let quoteRow: Awaited<ReturnType<typeof saveQuote>> | null = null;
   if (qres.outcome === "priced") {
     const [seen] = b.quoteNumber ? await db().select().from(schema.quotes).where(eq(schema.quotes.number, b.quoteNumber.toUpperCase())) : [];
-    const i = (seen?.inputs ?? {}) as { modelId?: string; startAt?: string; endAt?: string; postalCode?: string; hasInsuranceProof?: boolean };
+    const i = (seen?.inputs ?? {}) as { modelId?: string; startAt?: string; endAt?: string; postalCode?: string; hasInsuranceProof?: boolean; options?: { id: string; quantity: number }[] };
+    const optKey = (a?: { id: string; quantity: number }[]) => JSON.stringify((a ?? []).filter((o) => o.quantity > 0).map((o) => [o.id, o.quantity]).sort());
     const same = !!seen && seen.source === "public" && tokenEq(seen.accessToken, b.quoteToken) && i.modelId === b.modelId && i.startAt === startAt.toISOString()
-      && i.endAt === endAt.toISOString() && normalizePostalCode(i.postalCode) === normalizePostalCode(b.deliveryPostalCode) && !!i.hasInsuranceProof === proof
+      && i.endAt === endAt.toISOString() && normalizePostalCode(i.postalCode) === normalizePostalCode(b.deliveryPostalCode) && !!i.hasInsuranceProof === proof && optKey(i.options) === optKey(b.options)
       && Number(seen.total) === qres.breakdown.total;
     quoteRow = same ? seen : await saveQuote(qreq, qres, { source: "public", language: b.language, modelName: model.name, contact: { firstName: b.firstName, lastName: b.lastName, phone: b.phone, company: b.company } });
   }
@@ -330,7 +344,7 @@ publicRoutes.post("/booking-requests", async (c) => {
     ? { subtotal: qres.breakdown.subtotal, total: qres.breakdown.total, days: qres.breakdown.days }
     : null;
   const values = {
-    quoteId: quoteRow?.id ?? null, deliveryPostalCode: normalizePostalCode(b.deliveryPostalCode)!,
+    quoteId: quoteRow?.id ?? null, options: b.options.filter((o) => o.quantity > 0), deliveryPostalCode: normalizePostalCode(b.deliveryPostalCode)!,
 
     id: requestId, status: "new" as const, modelId: b.modelId, startDate: b.startDate, endDate: b.endDate,
     company: b.company, firstName: b.firstName, lastName: b.lastName, contactName: `${b.firstName} ${b.lastName}`.trim(), email: b.email.toLowerCase(), phone: b.phone,

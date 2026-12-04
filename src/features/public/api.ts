@@ -34,7 +34,9 @@ export interface BookingResponse {
   request: { modelName: string; startDate: string; endDate: string; days: number; company: string; contactName: string; email: string };
 }
 export interface QuoteLine {
-  kind: "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
+  kind: "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "option" | "tps" | "tvq";
+  optionId?: string;
+  name?: { fr: string; en: string };
   quantity: number;
   unitAmount: number;
   amount: number;
@@ -76,7 +78,16 @@ export interface QuoteInput {
   province: string;
   country: string;
   hasOwnInsurance: boolean;
+  options?: { id: string; quantity: number }[];
   language: "fr" | "en";
+}
+export interface PublicOption {
+  id: string;
+  name: { fr: string; en: string };
+  description: { fr: string; en: string };
+  price: number;
+  billing: "flat" | "per_day";
+  maxQuantity: number;
 }
 export interface Issue {
   path: (string | number)[];
@@ -126,6 +137,7 @@ const tsHeader = (token?: string | null): Record<string, string> => (token ? { "
 
 export const publicApi = {
   config: () => req<PublicConfig>("/config"),
+  options: () => req<PublicOption[]>("/options"),
   models: () => req<PublicModel[]>("/models"),
   daily: (start: string, end: string) => req<DailyAvailability>(`/availability/daily?start=${start}&end=${end}`),
   availability: (start: string, end: string) => req<RangeAvailability>(`/availability?start=${start}&end=${end}`),

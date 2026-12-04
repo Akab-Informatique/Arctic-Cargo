@@ -50,13 +50,23 @@ export function rulesFromSettings(settings: Record<string, string>, modelOverrid
 }
 
 export type LineKind =
-  | "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
-export type PriceLine = { kind: LineKind; quantity: number; unitAmount: number; amount: number; note?: string };
+  | "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "option" | "tps" | "tvq";
+export type PriceLine = {
+  kind: LineKind; quantity: number; unitAmount: number; amount: number; note?: string;
+  /** Option lines only. */
+  optionId?: string; name?: { fr: string; en: string }; taxable?: boolean;
+};
+
+/** An option selected for a rental, resolved against the catalog of the pricing version (see resolveOptions). */
+export type ResolvedOption = {
+  id: string; name: { fr: string; en: string }; unitPrice: number; billing: "flat" | "per_day"; quantity: number; taxable: boolean;
+};
 
 export type PriceBreakdown = {
   days: number;
   lines: PriceLine[];
   rentalBase: number; // base + extra days/months (insurance basis)
+  optionsTotal: number; // $ before taxes, all options
   insuranceWaived: boolean;
   subtotal: number;
   tps: number;
@@ -74,6 +84,8 @@ export type PriceInput = {
   endAt: Date;
   rules: PricingRules;
   deliveryFee?: number; // $, zone fee (round trip)
+  /** Selected options: separate lines before taxes, never subject to the insurance %, taxed unless taxable is false. */
+  options?: ResolvedOption[];
   hasInsuranceProof?: boolean;
   /** Average high-season % over the rental days (see seasonPctForRange). */
   seasonPct?: number;
@@ -175,17 +187,30 @@ export function computePrice(input: PriceInput): PriceBreakdown {
   const del = roundCents(cents(input.deliveryFee ?? 0), rounding);
   if (del > 0) { lines.push({ kind: "delivery", quantity: 1, unitAmount: dollars(del), amount: dollars(del) }); subtotal += del; }
 
+  // Options: after delivery, before taxes. The insurance % was computed on the rental only.
+  let optionsCents = 0, optionsTaxable = 0;
+  for (const o of input.options ?? []) {
+    const unit = cents(o.unitPrice);
+    const qty = o.billing === "per_day" ? o.quantity * days : o.quantity;
+    const amount = unit * qty;
+    lines.push({ kind: "option", quantity: qty, unitAmount: dollars(unit), amount: dollars(amount), optionId: o.id, name: o.name, taxable: o.taxable, note: o.billing === "per_day" ? `${o.quantity} x ${days}` : undefined });
+    optionsCents += amount;
+    if (o.taxable) optionsTaxable += amount;
+  }
+  subtotal += optionsCents;
+  const taxBase = subtotal - optionsCents + optionsTaxable;
+
   let tps = 0, tvq = 0;
   if (r.taxesEnabled) {
-    tps = pct(subtotal, r.tpsPct);
-    tvq = pct(subtotal, r.tvqPct);
+    tps = pct(taxBase, r.tpsPct);
+    tvq = pct(taxBase, r.tvqPct);
     lines.push({ kind: "tps", quantity: 1, unitAmount: dollars(tps), amount: dollars(tps), note: `${r.tpsPct}%` });
     lines.push({ kind: "tvq", quantity: 1, unitAmount: dollars(tvq), amount: dollars(tvq), note: `${r.tvqPct}%` });
   }
   const total = subtotal + tps + tvq;
   const deposit = pct(total, r.depositPct);
   return {
-    days, lines, rentalBase: dollars(rental), seasonPct, insuranceWaived: waived,
+    days, lines, rentalBase: dollars(rental), optionsTotal: dollars(optionsCents), seasonPct, insuranceWaived: waived,
     subtotal: dollars(subtotal), tps: dollars(tps), tvq: dollars(tvq), total: dollars(total),
     deposit: dollars(deposit), balance: dollars(total - deposit),
     balanceDueAt: new Date(input.startAt.getTime() - r.balanceHoursBeforeStart * 3600_000).toISOString(),

@@ -212,6 +212,8 @@ export const rentals = pgTable("rentals", {
   hasInsuranceProof: boolean("has_insurance_proof").notNull().default(false),
   insuranceFileId: uuid("insurance_file_id"),
   quoteId: uuid("quote_id"),
+  /** Selected paid options [{ id, quantity }]; prices come from the pricing version at pricing time. */
+  options: jsonb("options").$type<{ id: string; quantity: number }[]>().notNull().default(sql`'[]'::jsonb`),
   /** Computed price breakdown (see server/lib/pricing.ts), frozen when the pricing inputs last changed. */
   pricing: jsonb("pricing").$type<Record<string, unknown> | null>(),
   totalOverride: numeric("total_override", { precision: 12, scale: 2 }),
@@ -337,6 +339,8 @@ export const bookingRequests = pgTable("booking_requests", {
   notes: text("notes").notNull().default(""),
   language: text("language").notNull().default("fr"),
   priceEstimate: jsonb("price_estimate").$type<Record<string, unknown> | null>(),
+  /** Paid options chosen by the visitor [{ id, quantity }]. */
+  options: jsonb("options").$type<{ id: string; quantity: number }[]>().notNull().default(sql`'[]'::jsonb`),
   quoteId: uuid("quote_id"),
   deliveryPostalCode: text("delivery_postal_code").notNull().default(""),
   deliveryStreet: text("delivery_street").notNull().default(""),

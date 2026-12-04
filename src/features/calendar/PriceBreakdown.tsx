@@ -4,6 +4,7 @@ import type { PaymentStatus, Quote } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import "./i18n";
+import "./i18n.options";
 
 const STATUS_CLASS: Record<PaymentStatus, string> = {
   unpaid: "bg-muted text-muted-foreground border-border",
@@ -28,7 +29,8 @@ function Row({ label, value, strong, className }: { label: React.ReactNode; valu
 
 /** Price breakdown of a quote or of a stored rental pricing snapshot. */
 export function PriceBreakdown({ quote, override, overrideReason }: { quote: Quote; override?: number | null; overrideReason?: string | null }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === "en" ? "en" : "fr";
   const hasOverride = override !== null && override !== undefined;
   const lines = quote.lines.filter((l) => l.kind !== "tps" && l.kind !== "tvq");
   const total = hasOverride ? override : quote.total;
@@ -37,7 +39,7 @@ export function PriceBreakdown({ quote, override, overrideReason }: { quote: Quo
       {lines.map((l, i) => (
         <div key={`${l.kind}-${i}`} className="flex flex-col">
           <Row
-            label={<>{t(`price.line.${l.kind}`)}{l.quantity > 1 ? <span className="text-muted-foreground"> ({t("price.qty", { qty: l.quantity, unit: formatMoney(l.unitAmount) })})</span> : null}</>}
+            label={<>{l.kind === "option" && l.name ? l.name[lang] : t(`price.line.${l.kind}`)}{l.quantity > 1 ? <span className="text-muted-foreground"> ({t("price.qty", { qty: l.quantity, unit: formatMoney(l.unitAmount) })})</span> : null}</>}
             value={l.amount === 0 && l.kind === "insurance" ? t("price.insuranceWaived") : formatMoney(l.amount)}
           />
           {l.note ? <span className="text-xs text-muted-foreground">{l.note}</span> : null}

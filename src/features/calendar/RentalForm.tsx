@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { PricingFields, type PricingState } from "./RentalPricingFields";
+import { keepOptions, parseOptionsParam } from "./RentalOptions";
+import type { SelectedOption } from "@shared/pricingConfig";
 import { ConflictList, ErrorBox, Field, NativeSelect, RentalStatusBadge, useConflictGuard, useTurnaroundHours } from "./shared";
 import { localConflicts, useInvalidateSchedule } from "./lib";
 import "./i18n";
@@ -162,6 +164,7 @@ export default function RentalForm() {
   const [priceNotes, setPriceNotes] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [options, setOptions] = useState<SelectedOption[]>(() => (editing ? [] : parseOptionsParam(sp.get("options"))));
   const [pricing, setPricing] = useState<PricingState>({ zoneId: "", hasInsurance: false, turnaround: "", override: "", overrideReason: "", postalCode: "", deliveryNote: "", quoteId: "" });
   const insTouched = useRef(false);
   const patchPricing = (p: Partial<PricingState>) => {
@@ -206,6 +209,7 @@ export default function RentalForm() {
     setPriceNotes(r.priceNotes ?? "");
     setNotes(r.notes ?? "");
     insTouched.current = true;
+    setOptions(keepOptions(r.options ?? []));
     setPricing({
       zoneId: r.zoneId ?? "", hasInsurance: !!r.hasInsuranceProof, turnaround: r.turnaroundHours == null ? "" : String(r.turnaroundHours),
       override: r.totalOverride == null ? "" : String(r.totalOverride), overrideReason: r.totalOverrideReason ?? "",
@@ -262,7 +266,7 @@ export default function RentalForm() {
     };
     const body = {
       ...pricingBody,
-      customerId: customer.id, trailerId, startAt: s, endAt: e,
+      customerId: customer.id, trailerId, startAt: s, endAt: e, options: keepOptions(options),
       deliveryAddress, deliveryAt: deliveryAt ? fromLocalInput(deliveryAt) : null,
       pickupAddress: deliveryAddress, pickupAt: pickupAt ? fromLocalInput(pickupAt) : null,
       deliveryAssignedTo, pickupAssignedTo, priceNotes, notes,
@@ -354,7 +358,7 @@ export default function RentalForm() {
       </div>
 
       <PricingFields
-        value={pricing} onChange={patchPricing} trailerId={trailerId} startIso={s} endIso={e}
+        value={pricing} onChange={patchPricing} options={options} onOptions={setOptions} trailerId={trailerId} startIso={s} endIso={e}
         globalTurnaround={bufferHours} canOverride={can("rentals", "edit")} locked={locked}
       />
 

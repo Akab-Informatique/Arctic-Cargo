@@ -12,6 +12,7 @@ import { PublicApiError, publicApi, type BookingResponse, type PublicModel, type
 import { fileProblem } from "./lib";
 import "./i18n.quote";
 import AddressFields, { EMPTY_ADDRESS, type AddressValue } from "./AddressFields";
+import { cleanOptions, usePublicOptions } from "./OptionsPicker";
 import { POSTAL_RE, money2, phoneOk, type QuoteInputs } from "./QuotePanel";
 
 type FieldName =
@@ -63,6 +64,8 @@ export default function BookingForm(p: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "fr";
   const [step, setStep] = useState(0);
+  const catalog = usePublicOptions();
+  const chosenOptions = cleanOptions(p.inputs.options).map((o) => { const c = catalog.find((x) => x.id === o.id); return `${c ? c.name[lang] : o.id}${o.quantity > 1 ? ` × ${o.quantity}` : ""}`; });
   const [v, setV] = useState({
     email: "",
     deliveryTime: "10:00", notes: "", website: "",
@@ -179,6 +182,7 @@ export default function BookingForm(p: Props) {
       fd.set("quoteToken", p.quoteResult.quote.token);
     }
     fd.set("deliveryTime", v.deliveryTime);
+    fd.set("options", JSON.stringify(cleanOptions(p.inputs.options)));
     fd.set("hasOwnInsurance", p.inputs.ownInsurance ? "yes" : "no");
     if (file) fd.set("insuranceFile", file);
     fd.set("notes", v.notes.trim());
@@ -400,6 +404,12 @@ export default function BookingForm(p: Props) {
             <dd>
               {p.quoteResult?.outcome === "priced" ? `${money2(p.quoteResult.quote.total, lang)} (${t("pubq.quoteNo", { number: p.quoteResult.quote.number })})` : t("pub.form.estimateNone")}
             </dd>
+            {chosenOptions.length > 0 && (
+              <>
+                <dt className="font-medium text-navy">{t("pubq.options.summary")}</dt>
+                <dd>{chosenOptions.join(", ")}</dd>
+              </>
+            )}
             <dt className="font-medium text-navy">{t("pub.form.contact")}</dt>
             <dd>
               {`${p.inputs.firstName.trim()} ${p.inputs.lastName.trim()}`}{p.inputs.company.trim() ? ` · ${p.inputs.company.trim()}` : ""}

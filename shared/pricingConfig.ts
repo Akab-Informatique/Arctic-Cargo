@@ -65,13 +65,55 @@ export type DeliveryConfig = {
   zones: DeliveryZone[];
 };
 
+/** Paid add-on ("option") of a rental, part of the versioned pricing configuration. */
+export type OptionBilling = "flat" | "per_day";
+export const OPTION_BILLINGS: OptionBilling[] = ["flat", "per_day"];
+export type PricingOption = {
+  id: string;
+  name: { fr: string; en: string };
+  description: { fr: string; en: string };
+  price: number; // $ per unit (per rental, or per day)
+  billing: OptionBilling; // flat = once per rental, per_day = x billable days
+  maxQuantity: number; // 1 = checkbox, > 1 = quantity stepper
+  taxable: boolean;
+  active: boolean;
+  sortOrder: number;
+};
+/** What a client / staff member selects: only ids and quantities, prices are always recomputed by the server. */
+export type SelectedOption = { id: string; quantity: number };
+
+export const DEFAULT_OPTIONS: PricingOption[] = [
+  {
+    id: "extra-stair",
+    name: { fr: "Escalier supplémentaire", en: "Extra step stair" },
+    description: {
+      fr: "Un escalier est déjà inclus avec chaque location. Ajoutez-en un autre au besoin.",
+      en: "One stair is already included with every rental. Add another one if needed.",
+    },
+    price: 150, billing: "flat", maxQuantity: 2, taxable: true, active: true, sortOrder: 10,
+  },
+  {
+    id: "extra-cable",
+    name: { fr: "Câble supplémentaire", en: "Extra power cable" },
+    description: {
+      fr: "Les câbles standards (20 pi 220 V et 25 pi 110 V) sont déjà inclus avec chaque location. Ajoutez un câble supplémentaire au besoin.",
+      en: "The standard cables (20 ft 220 V and 25 ft 110 V) are already included with every rental. Add an extra cable if needed.",
+    },
+    price: 100, billing: "flat", maxQuantity: 2, taxable: true, active: true, sortOrder: 20,
+  },
+];
+
 export type PricingConfig = {
   rates: Rates;
   modelOverrides: Record<string, ModelOverride>; // by trailer model id
   highSeason: { enabled: boolean; ranges: SeasonRange[] };
   delivery: DeliveryConfig;
   disclaimer: { fr: string; en: string };
+  /** Optional on data stored before options existed: always read through `optionsOf`. */
+  options?: PricingOption[];
 };
+
+export const optionsOf = (c: Pick<PricingConfig, "options">): PricingOption[] => c.options ?? [];
 
 export const DEFAULT_DISCLAIMER = {
   fr: "Cette soumission est fournie à titre indicatif seulement et ne constitue pas un engagement de la part d'Arctic Cargo. Les prix, la disponibilité et les frais de livraison peuvent changer sans préavis et sont confirmés uniquement lors de la validation de votre réservation par notre équipe. Taxes applicables en sus, sauf indication contraire.",
@@ -95,6 +137,7 @@ export const DEFAULT_PRICING_CONFIG: PricingConfig = {
     depots: DEFAULT_DEPOTS, zones: [],
   },
   disclaimer: DEFAULT_DISCLAIMER,
+  options: DEFAULT_OPTIONS,
 };
 
 export type PricingVersionStatus = "draft" | "published" | "archived";

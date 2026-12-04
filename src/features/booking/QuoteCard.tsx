@@ -4,6 +4,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import type { StoredQuote } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import "./i18n.quote";
+import "@/features/calendar/i18n.options";
 
 function Row({ label, value, strong }: { label: React.ReactNode; value: React.ReactNode; strong?: boolean }) {
   return (
@@ -52,7 +53,7 @@ export function QuoteCard({ quote: q }: { quote: StoredQuote }) {
           <div className="flex flex-col gap-1.5">
             {lines.filter((l) => l.kind !== "tps" && l.kind !== "tvq").map((l, i) => (
               <div key={`${l.kind}-${i}`} className="flex flex-col">
-                <Row label={<>{t(`bq.line.${l.kind}`)}{l.quantity > 1 ? <span className="text-muted-foreground"> × {l.quantity}</span> : null}</>} value={formatMoney(l.amount)} />
+                <Row label={<>{l.kind === "option" && l.name ? l.name[lang] : t(`bq.line.${l.kind}`)}{l.quantity > 1 ? <span className="text-muted-foreground"> × {l.quantity}</span> : null}</>} value={formatMoney(l.amount)} />
                 {l.note ? <span className="text-xs text-muted-foreground">{l.note}</span> : null}
               </div>
             ))}

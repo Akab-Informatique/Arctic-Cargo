@@ -286,9 +286,11 @@ export interface DeliveryZoneInput {
 export interface DeliveryZone extends DeliveryZoneInput {
   id: string;
 }
-export type QuoteLineKind = "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "tps" | "tvq";
+export type QuoteLineKind = "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "option" | "tps" | "tvq";
 export interface QuoteLine {
   kind: QuoteLineKind;
+  optionId?: string;
+  name?: { fr: string; en: string };
   quantity: number;
   unitAmount: number;
   amount: number;
@@ -315,6 +317,7 @@ export interface QuoteInput {
   endAt: ISODateTime;
   zoneId: string | null;
   hasInsuranceProof: boolean;
+  options?: { id: string; quantity: number }[];
 }
 
 // ---------- payments ----------
@@ -410,6 +413,7 @@ export interface RentalInput {
   totalOverrideReason?: string | null;
   turnaroundHours?: number | null;
   quoteId?: string | null;
+  options?: { id: string; quantity: number }[];
   force?: boolean;
 }
 export interface Rental extends Omit<RentalInput, "force">, Partial<RentalFinance> {
@@ -507,6 +511,7 @@ export interface BookingRequest {
   deliveryTime: string;
   pickupAddress: string;
   hasOwnInsurance: boolean;
+  options?: { id: string; quantity: number }[];
   insuranceFileId: string | null;
   notes: string;
   language: "fr" | "en";
@@ -583,7 +588,7 @@ export interface MailStatus { provider: "mailjet" | "smtp" | "log"; mailjetConfi
 // ---------- pricing admin (Tarification) ----------
 export interface PricingQuoteSimInput {
   modelId?: string; trailerId?: string; startAt: string; endAt: string; zoneId?: string; postalCode?: string; address?: string;
-  hasInsuranceProof?: boolean; version?: "published" | "draft"; save?: boolean;
+  hasInsuranceProof?: boolean; options?: { id: string; quantity: number }[]; version?: "published" | "draft"; save?: boolean;
 }
 export interface PricingSimPriced extends Quote {
   outcome: "priced";

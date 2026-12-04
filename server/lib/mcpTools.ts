@@ -204,7 +204,7 @@ async function agendaTool(a: { debut: string; fin: string }): Promise<Out> {
   return { text: L.join("\n"), data: { events: items } };
 }
 
-async function quoteTool(ctx: McpCtx, a: { debut: string; fin: string; modele: string; code_postal?: string; adresse?: string; preuve_assurance?: boolean }): Promise<Out> {
+async function quoteTool(ctx: McpCtx, a: { debut: string; fin: string; modele: string; code_postal?: string; adresse?: string; preuve_assurance?: boolean; options?: { id: string; quantite: number }[] }): Promise<Out> {
   dayList(a.debut, a.fin, 366);
   const postal = normalizePostalCode(a.code_postal) ?? normalizePostalCode(/[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d/.exec(a.adresse ?? "")?.[0]);
   if (!postal) throw new ToolError("Un code postal canadien valide est requis (code_postal, ou une adresse qui en contient un).");
@@ -212,7 +212,7 @@ async function quoteTool(ctx: McpCtx, a: { debut: string; fin: string; modele: s
   if (models.length !== 1) throw new ToolError(`Modèle ambigu « ${a.modele} » : ${models.map((m) => m.name).join(", ")}. Précise le modèle.`);
   const model = models[0];
   const { startAt, endAt } = requestWindow(a.debut, a.fin);
-  const req = { modelId: model.id, startAt, endAt, postalCode: postal, address: a.adresse || null, hasInsuranceProof: !!a.preuve_assurance };
+  const req = { modelId: model.id, startAt, endAt, postalCode: postal, address: a.adresse || null, hasInsuranceProof: !!a.preuve_assurance, options: (a.options ?? []).map((o) => ({ id: o.id, quantity: o.quantite })) };
   const r = await computeQuote(req);
   const disclaimer = r.config.disclaimer.fr;
   if (r.outcome === "callback") {
@@ -222,7 +222,7 @@ async function quoteTool(ctx: McpCtx, a: { debut: string; fin: string; modele: s
   const row = await saveQuote(req, r, { source: "mcp", createdBy: ctx.userId, language: "fr", modelName: model.name });
   const b = r.breakdown;
   const L = [`Soumission ${row.number} — ${model.name}, du ${fmtDate(startAt)} au ${fmtDate(endAt)} (${b.days} jour${b.days > 1 ? "s" : ""}), livraison à ${postal}${a.preuve_assurance ? ", preuve d'assurance du client" : ""}.`];
-  for (const l of b.lines) L.push(`- ${LINE_FR[l.kind] ?? l.kind}${l.quantity > 1 ? ` x ${l.quantity}` : ""}${l.note ? ` (${l.note})` : ""} : ${money(l.amount)}`);
+  for (const l of b.lines) L.push(`- ${l.kind === "option" && l.name ? l.name.fr : LINE_FR[l.kind] ?? l.kind}${l.quantity > 1 ? ` x ${l.quantity}` : ""}${l.note ? ` (${l.note})` : ""} : ${money(l.amount)}`);
   L.push(`Total : ${money(b.total)} — dépôt : ${money(b.deposit)} — solde : ${money(b.balance)}`);
   if (row.validUntil) L.push(`Valide jusqu'au ${fmtDate(row.validUntil)}.`);
   L.push(disclaimer);
@@ -303,6 +303,8 @@ export async function buildMcpServer(ctx: McpCtx): Promise<McpServer> {
       code_postal: z.string().max(20).optional().describe("Code postal de livraison, ex. J7Z 1A1"),
       adresse: z.string().max(500).optional().describe("Adresse de livraison (peut remplacer le code postal si elle en contient un)"),
       preuve_assurance: z.boolean().optional().describe("Le client fournit sa preuve d'assurance (assurance non facturée)"),
+      options: z.array(z.object({ id: z.string().max(64), quantite: z.number().int().min(1).max(100) })).max(50).optional()
+        .describe("Options payantes (id du catalogue, ex. extra-stair = escalier supplémentaire, extra-cable = câble supplémentaire) avec quantité; non soumises à l'assurance"),
     }, (a) => quoteTool(ctx, a), false);
   tool("demandes_reservation", "Demandes de réservation", "Demandes de réservation et de rappel reçues du site public, avec l'expiration de la retenue.", "booking_requests.view", {
     statut: z.enum(["new", "accepted", "declined", "cancelled", "expired"]).optional().describe("Statut (« new » = en attente, par défaut)"),

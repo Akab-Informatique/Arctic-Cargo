@@ -11,12 +11,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog, PageHeader, Pill, QueryBoundary, useDisclosure, useMutate } from "@/features/inventory/shared";
 import { DeliveryTab, OverridesTab, QuoteTab, RatesTab, SeasonTab } from "./tabs";
+import { OptionsTab } from "./OptionsTab";
 import { SimulatorTab } from "./SimulatorTab";
 import { HistoryTab } from "./HistoryTab";
 import "./i18n";
 
 type Marker = { lat: number; lng: number; label?: string } | null;
-const TABS = ["rates", "delivery", "season", "overrides", "quote", "sim", "history"] as const;
+const TABS = ["rates", "delivery", "season", "overrides", "options", "quote", "sim", "history"] as const;
 type Tab = (typeof TABS)[number];
 
 function Editor({ published, draft }: { published: PricingVersion; draft: PricingVersion | null }) {
@@ -79,6 +80,7 @@ function Editor({ published, draft }: { published: PricingVersion; draft: Pricin
         <TabsContent value="delivery" className="mt-4"><DeliveryTab cfg={cfg} set={setCfg} canEdit={canEdit} marker={marker} /></TabsContent>
         <TabsContent value="season" className="mt-4"><SeasonTab cfg={cfg} set={setCfg} canEdit={canEdit} /></TabsContent>
         <TabsContent value="overrides" className="mt-4"><OverridesTab cfg={cfg} set={setCfg} canEdit={canEdit} /></TabsContent>
+        <TabsContent value="options" className="mt-4"><OptionsTab cfg={cfg} set={setCfg} canEdit={canEdit} /></TabsContent>
         <TabsContent value="quote" className="mt-4"><QuoteTab cfg={cfg} set={setCfg} canEdit={canEdit} /></TabsContent>
         <TabsContent value="sim" className="mt-4"><SimulatorTab hasDraft={!!draft} dirty={dirty} onMarker={setMarker} /></TabsContent>
         <TabsContent value="history" className="mt-4"><HistoryTab canEdit={canEdit} /></TabsContent>

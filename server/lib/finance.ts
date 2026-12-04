@@ -31,6 +31,9 @@ export type QuoteInput = {
   modelId?: string | null; trailerId?: string | null; startAt: Date; endAt: Date; zoneId?: string | null; hasInsuranceProof?: boolean;
   /** Delivery fee frozen from a linked quote (postal-code pricing). */
   fixedDeliveryFee?: number | null;
+  options?: { id: string; quantity: number }[] | null;
+  /** Option ids that may stay selected although deactivated since (existing rental). */
+  allowInactiveOptions?: string[];
 };
 
 /** Breakdown of the published version (legacy flat zone fee or a frozen quote delivery fee; no geocoding here). */
@@ -41,7 +44,7 @@ export async function buildQuote(q: Q, i: QuoteInput): Promise<PriceBreakdown> {
     if (!t) throw bad("Remorque inconnue", "unknown_trailer");
     modelId = t.modelId;
   }
-  const r = await computeQuote({ modelId, startAt: i.startAt, endAt: i.endAt, zoneId: i.zoneId, fixedDeliveryFee: i.fixedDeliveryFee, hasInsuranceProof: i.hasInsuranceProof }, q);
+  const r = await computeQuote({ modelId, startAt: i.startAt, endAt: i.endAt, zoneId: i.zoneId, fixedDeliveryFee: i.fixedDeliveryFee, hasInsuranceProof: i.hasInsuranceProof, options: i.options, allowInactiveOptions: i.allowInactiveOptions }, q);
   if (r.outcome !== "priced") throw bad("Prix impossible", "no_price");
   return r.breakdown;
 }
