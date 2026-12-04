@@ -13,18 +13,18 @@ import { fileProblem } from "./lib";
 import "./i18n.quote";
 import AddressFields, { EMPTY_ADDRESS, type AddressValue } from "./AddressFields";
 import OptionsPicker, { cleanOptions, usePublicOptions } from "./OptionsPicker";
-import { POSTAL_RE, money2, phoneOk, type QuoteInputs } from "./QuotePanel";
+import { POSTAL_RE, money2, type QuoteInputs } from "./QuotePanel";
 
 type FieldName =
   | "company" | "firstName" | "lastName" | "email" | "phone"
   | "billingStreet" | "billingCity" | "billingPostalCode"
   | "deliveryPostalCode" | "deliveryStreet" | "deliveryCity" | "deliveryTime" | "insuranceFile" | "consent";
 const STEP_FIELDS: FieldName[][] = [
-  ["firstName", "lastName", "company", "email", "phone", "billingStreet", "billingCity", "billingPostalCode"],
-  ["deliveryStreet", "deliveryCity", "deliveryPostalCode", "deliveryTime", "insuranceFile"],
+  ["email", "deliveryTime", "billingStreet", "billingCity", "billingPostalCode", "insuranceFile"],
   [],
   ["consent"],
 ];
+const LAST = 2;
 const stepOfField = (f: string) => STEP_FIELDS.findIndex((s) => (s as string[]).includes(f));
 
 interface Props {
@@ -88,8 +88,6 @@ export default function BookingForm(p: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  // First name, last name, phone and company are shared with the price step: nothing to retype.
-  const shared = (k: "firstName" | "lastName" | "phone" | "company") => (e: React.ChangeEvent<HTMLInputElement>) => p.onInputs({ ...p.inputs, [k]: e.target.value });
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
   const e_ = (k: FieldName) => (errors[k]?.startsWith("postal") ? t(`pubq.${errors[k]}`) : t(`pub.form.errors.${errors[k]}`, { defaultValue: errors[k] ?? "" }));
   const aria = (k: FieldName, hint?: boolean) => ({
@@ -108,30 +106,21 @@ export default function BookingForm(p: Props) {
       if (!val.trim()) r[k] = "required";
     };
     if (s === 0) {
-      req("firstName", p.inputs.firstName);
-      req("lastName", p.inputs.lastName);
       req("email", v.email);
       if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) r.email = "email";
-      req("phone", p.inputs.phone);
-      if (p.inputs.phone.trim() && !phoneOk(p.inputs.phone)) r.phone = "phone";
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.deliveryTime)) r.deliveryTime = v.deliveryTime ? "time" : "required";
       if (!billingSame) {
         req("billingStreet", billing.street);
         req("billingCity", billing.city);
         if (!billing.postalCode.trim()) r.billingPostalCode = "postalRequired";
         else if (!POSTAL_RE.test(billing.postalCode.trim())) r.billingPostalCode = "postalBad";
       }
-    } else if (s === 1) {
-      req("deliveryStreet", p.inputs.street);
-      req("deliveryCity", p.inputs.city);
-      if (!p.inputs.postalCode.trim()) r.deliveryPostalCode = "postalRequired";
-      else if (!POSTAL_RE.test(p.inputs.postalCode.trim())) r.deliveryPostalCode = "postalBad";
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.deliveryTime)) r.deliveryTime = v.deliveryTime ? "time" : "required";
       if (p.inputs.ownInsurance && !file) r.insuranceFile = "insuranceRequired";
       if (file) {
         const pr = fileProblem(file);
         if (pr) r.insuranceFile = pr === "type" ? "fileType" : "fileSize";
       }
-    } else if (s === 3 && !consent) r.consent = "consent";
+    } else if (s === LAST && !consent) r.consent = "consent";
     return r;
   }
 
@@ -152,8 +141,8 @@ export default function BookingForm(p: Props) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (step < 3) return goNext();
-    const all: Partial<Record<FieldName, string>> = { ...validate(0), ...validate(1), ...validate(3) };
+    if (step < LAST) return goNext();
+    const all: Partial<Record<FieldName, string>> = { ...validate(0), ...validate(LAST) };
     setErrors(all);
     const first = Object.keys(all)[0];
     if (first) {
@@ -223,7 +212,7 @@ export default function BookingForm(p: Props) {
     }
   }
 
-  const stepLabels = [t("pub.form.s1"), t("pub.form.s2"), t("pub.form.sOptions"), t("pub.form.s3")];
+  const stepLabels = [t("pub.form.sDetails"), t("pub.form.sOptions"), t("pub.form.s3")];
   const input = "h-11 bg-white text-base";
   const dates = p.start === p.end ? formatDate(p.start) : `${formatDate(p.start)} → ${formatDate(p.end)}`;
 
@@ -276,30 +265,75 @@ export default function BookingForm(p: Props) {
         )}
 
         <div className={cn("grid gap-5 sm:grid-cols-2", step !== 0 && "hidden")}>
-          <Field id="f-firstName" label={t("pubq.firstName")} error={errors.firstName && e_("firstName")}>
-            <Input {...aria("firstName")} className={input} value={p.inputs.firstName} onChange={shared("firstName")} autoComplete="given-name" />
-          </Field>
-          <Field id="f-lastName" label={t("pubq.lastName")} error={errors.lastName && e_("lastName")}>
-            <Input {...aria("lastName")} className={input} value={p.inputs.lastName} onChange={shared("lastName")} autoComplete="family-name" />
-          </Field>
-          <Field id="f-company" label={t("pubq.company")} optional>
-            <Input {...aria("company")} className={input} value={p.inputs.company} onChange={shared("company")} autoComplete="organization" />
-          </Field>
+          {/* Everything already given in the price step is shown once, read-only. */}
+          <div className="rounded-lg bg-[#EEF6FC] p-4 text-sm sm:col-span-2">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold text-navy">
+                  {`${p.inputs.firstName.trim()} ${p.inputs.lastName.trim()}`}{p.inputs.company.trim() ? ` · ${p.inputs.company.trim()}` : ""}
+                </p>
+                <p className="mt-0.5">{p.inputs.phone}</p>
+                <p className="mt-0.5">{composed(deliveryAddr)}</p>
+                <p className="mt-0.5 text-muted-foreground">{p.inputs.ownInsurance ? t("pub.form.ownInsuranceYes") : t("pub.form.ownInsuranceNo")}</p>
+              </div>
+              <Button type="button" variant="link" className="h-auto shrink-0 p-0 text-navy" onClick={p.onBack}>
+                {t("pub.form.edit")}
+              </Button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{t("pub.form.pickupNote")}</p>
+          </div>
           <Field id="f-email" label={t("pub.form.email")} error={errors.email && e_("email")}>
             <Input {...aria("email")} className={input} type="email" inputMode="email" value={v.email} onChange={set("email")} autoComplete="email" />
           </Field>
-          <Field id="f-phone" label={t("pub.form.phone")} error={errors.phone && e_("phone")}>
-            <Input {...aria("phone")} className={input} type="tel" inputMode="tel" value={p.inputs.phone} onChange={shared("phone")} autoComplete="tel" />
+          <Field id="f-deliveryTime" label={t("pub.form.deliveryTime")} error={errors.deliveryTime && e_("deliveryTime")}>
+            <Input {...aria("deliveryTime")} className={input} type="time" value={v.deliveryTime} onChange={set("deliveryTime")} />
           </Field>
+          {p.inputs.ownInsurance && (
+            <div className="sm:col-span-2">
+              <Field id="f-insuranceFile" label={t("pub.form.insuranceFileRequired")} hint={t("pub.form.insuranceHelp")} error={errors.insuranceFile && e_("insuranceFile")}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    {...aria("insuranceFile", true)}
+                    ref={fileRef}
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] ?? null;
+                      setFile(f);
+                      const pr = f ? fileProblem(f) : null;
+                      setErrors((s) => ({ ...s, insuranceFile: pr ? (pr === "type" ? "fileType" : "fileSize") : undefined }));
+                    }}
+                    className="block w-full min-w-0 rounded-md border bg-white p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-[#C0DFF3] file:px-3 file:py-2 file:text-sm file:font-medium file:text-navy aria-[invalid=true]:border-red-600"
+                  />
+                  {file && (
+                    <span className="flex items-center gap-2 text-sm">
+                      <Paperclip className="size-4" aria-hidden="true" />
+                      {file.name} ({formatBytes(file.size)})
+                      <button
+                        type="button"
+                        className="rounded p-1 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-navy"
+                        aria-label={t("pub.form.removeFile")}
+                        onClick={() => {
+                          setFile(null);
+                          if (fileRef.current) fileRef.current.value = "";
+                          setErrors((s) => ({ ...s, insuranceFile: undefined }));
+                        }}
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </Field>
+            </div>
+          )}
           <fieldset className="space-y-3 sm:col-span-2">
-            <legend className="mb-2 text-sm font-semibold text-navy">{t("pubq.addr.billingTitle")}</legend>
+            <legend className="sr-only">{t("pubq.addr.billingTitle")}</legend>
             <label className="flex cursor-pointer items-center gap-3 text-sm">
               <Checkbox checked={billingSame} onCheckedChange={(c) => { const same = c === true; if (!same && !billingOwn.street && !billingOwn.city) setBillingOwn(deliveryAddr); setBillingSame(same); }} className="size-5" />
               {t("pubq.addr.sameAsDelivery")}
             </label>
-            {billingSame ? (
-              <p className="text-sm text-muted-foreground">{composed(deliveryAddr) || t("pubq.addr.sameAsDelivery")}</p>
-            ) : (
+            {!billingSame && (
               <AddressFields
                 idPrefix="f-billing"
                 section="billing"
@@ -313,88 +347,13 @@ export default function BookingForm(p: Props) {
               />
             )}
           </fieldset>
-        </div>
-
-        <div className={cn("grid gap-5 sm:grid-cols-2", step !== 1 && "hidden")}>
-          <div className="sm:col-span-2">
-            <AddressFields
-              idPrefix="f-delivery"
-              section="shipping"
-              value={deliveryAddr}
-              onChange={(a) => p.onInputs({ ...p.inputs, ...a })}
-              errors={{
-                street: errors.deliveryStreet && e_("deliveryStreet"),
-                city: errors.deliveryCity && e_("deliveryCity"),
-                postalCode: errors.deliveryPostalCode && e_("deliveryPostalCode"),
-              }}
-            />
-          </div>
-          <Field id="f-deliveryTime" label={t("pub.form.deliveryTime")} error={errors.deliveryTime && e_("deliveryTime")}>
-            <Input {...aria("deliveryTime")} className={input} type="time" value={v.deliveryTime} onChange={set("deliveryTime")} />
-          </Field>
-          <p className="text-sm text-muted-foreground sm:col-span-2">{t("pub.form.pickupNote")}</p>
-          <fieldset className="sm:col-span-2">
-            <legend className="mb-2 text-sm font-medium text-navy">{t("pub.form.insurance")}</legend>
-            <div className="flex gap-3">
-              {(["yes", "no"] as const).map((o) => (
-                <label
-                  key={o}
-                  className={cn(
-                    "flex h-11 min-w-24 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium focus-within:ring-[3px] focus-within:ring-navy",
-                    (p.inputs.ownInsurance ? "yes" : "no") === o ? "border-navy bg-navy text-white" : "bg-white hover:border-primary",
-                  )}
-                >
-                  <input type="radio" name="hasOwnInsurance" value={o} checked={(p.inputs.ownInsurance ? "yes" : "no") === o} onChange={() => p.onInputs({ ...p.inputs, ownInsurance: o === "yes" })} className="sr-only" />
-                  {t(`pub.form.${o}`)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className="sm:col-span-2">
-            <Field id="f-insuranceFile" label={t("pub.form.insuranceFile")} optional={!p.inputs.ownInsurance} hint={t("pub.form.insuranceHelp")} error={errors.insuranceFile && e_("insuranceFile")}>
-              <div className="flex flex-wrap items-center gap-3">
-                <input
-                  {...aria("insuranceFile", true)}
-                  ref={fileRef}
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0] ?? null;
-                    setFile(f);
-                    const pr = f ? fileProblem(f) : null;
-                    setErrors((s) => ({ ...s, insuranceFile: pr ? (pr === "type" ? "fileType" : "fileSize") : undefined }));
-                  }}
-                  className="block w-full min-w-0 rounded-md border bg-white p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-[#C0DFF3] file:px-3 file:py-2 file:text-sm file:font-medium file:text-navy aria-[invalid=true]:border-red-600"
-                />
-                {file && (
-                  <span className="flex items-center gap-2 text-sm">
-                    <Paperclip className="size-4" aria-hidden="true" />
-                    {file.name} ({formatBytes(file.size)})
-                    <button
-                      type="button"
-                      className="rounded p-1 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-navy"
-                      aria-label={t("pub.form.removeFile")}
-                      onClick={() => {
-                        setFile(null);
-                        if (fileRef.current) fileRef.current.value = "";
-                        setErrors((s) => ({ ...s, insuranceFile: undefined }));
-                      }}
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </span>
-                )}
-              </div>
-            </Field>
-          </div>
           <div className="sm:col-span-2">
             <Field id="f-notes" label={t("pub.form.notes")} optional>
-              <Textarea id="f-notes" rows={3} className="bg-white text-base" value={v.notes} onChange={set("notes")} />
+              <Textarea id="f-notes" rows={2} className="bg-white text-base" value={v.notes} onChange={set("notes")} />
             </Field>
           </div>
         </div>
-
-        <div className={cn("space-y-4", step !== 2 && "hidden")}>
+        <div className={cn("space-y-4", step !== 1 && "hidden")}>
           <p className="text-sm text-muted-foreground">{t("pub.form.optionsIntro")}</p>
           <OptionsPicker value={p.inputs.options} onChange={(options) => p.onInputs({ ...p.inputs, options })} />
           {!p.model.priceHidden && p.quoteResult?.outcome === "priced" && (
@@ -405,7 +364,7 @@ export default function BookingForm(p: Props) {
           {p.model.priceHidden && <p className="text-sm text-muted-foreground">{t("pubq.priceConfirmed")}</p>}
         </div>
 
-        <div className={cn("space-y-5", step !== 3 && "hidden")}>
+        <div className={cn("space-y-5", step !== LAST && "hidden")}>
           <dl className="grid gap-x-6 gap-y-3 rounded-lg bg-[#EEF6FC] p-4 text-sm sm:grid-cols-[10rem_1fr]">
             <dt className="font-medium text-navy">{t("pub.form.model")}</dt>
             <dd>{p.model.name}</dd>
@@ -463,7 +422,7 @@ export default function BookingForm(p: Props) {
           </div>
         </div>
 
-        {step === 3 && (
+        {step === LAST && (
           <Turnstile ref={tsRef} lang={lang} onToken={(tok) => { setTsToken(tok); setFormError((f) => (f && f.code.startsWith("captcha_") ? null : f)); }} onExpire={() => setTsToken(null)} onError={() => setTsToken(null)} />
         )}
 
@@ -481,7 +440,7 @@ export default function BookingForm(p: Props) {
           ) : (
             <span />
           )}
-          {step < 3 ? (
+          {step < LAST ? (
             <Button type="button" className="h-11 px-8" onClick={goNext}>
               {t("pub.form.next")} <ArrowRight />
             </Button>

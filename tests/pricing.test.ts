@@ -72,6 +72,20 @@ describe("geometry and delivery modes (pure)", () => {
     // a precise location is never refused for being near a boundary
     expect(computeDelivery({ ...two, fsaBoundaryKm: 10 }, IN_B, "postal", null).outcome).toBe("priced");
   });
+
+  it("near a border: callback only when the fee could differ within the margin", () => {
+    // Two adjacent zones with the same fee: crossing the shared border changes nothing => priced
+    const L = zone("L", 150, 1, sq(-74.3, 45.55, -74.0, 46.0));
+    const Rz = zone("R", 150, 1, sq(-74.0, 45.55, -73.7, 46.0));
+    const nearShared = { lat: 45.8, lng: -74.001 };
+    const same = baseDelivery([L, Rz], { fsaBoundaryKm: 5 });
+    expect(computeDelivery(same, nearShared, "fsa", null)).toMatchObject({ outcome: "priced", fee: 150 });
+    // Different fees across the border => callback
+    const diff = baseDelivery([L, { ...Rz, fee: 250 }], { fsaBoundaryKm: 5 });
+    expect(computeDelivery(diff, nearShared, "fsa", null)).toMatchObject({ outcome: "callback", reason: "near_boundary" });
+    // Near the outer edge (margin could fall outside every zone) => callback
+    expect(computeDelivery(same, { lat: 45.8, lng: -73.703 }, "fsa", null)).toMatchObject({ outcome: "callback", reason: "near_boundary" });
+  });
 });
 
 describe("rental price: high season, rounding", () => {

@@ -75,7 +75,7 @@ export async function computeQuote(req: QuoteRequest, q: Q = db()): Promise<Quot
     }
     const pt = { lat: geo.lat!, lng: geo.lng! };
     const near = nearestDepot(cfg.delivery.depots, pt);
-    const road = cfg.delivery.mode !== "zone" && near ? await roadDistanceKm(near.depot, pt, cfg.delivery.roadFactor) : near ? { km: haversineKm(near.depot, pt) * cfg.delivery.roadFactor, source: "estimate" as const } : null;
+    const road = cfg.delivery.mode !== "zone" && near ? await roadDistanceKm(near.depot, pt, cfg.delivery.roadFactor).catch(() => ({ km: haversineKm(near.depot, pt) * cfg.delivery.roadFactor, source: "estimate" as const })) : near ? { km: haversineKm(near.depot, pt) * cfg.delivery.roadFactor, source: "estimate" as const } : null;
     delivery = computeDelivery(cfg.delivery, pt, geo.precision, road);
     if (delivery.outcome === "callback") return { outcome: "callback", reason: delivery.reason, delivery, geo, ...base };
     deliveryFee = delivery.fee;

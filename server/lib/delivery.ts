@@ -63,6 +63,20 @@ export function nearestDepot(depots: Depot[], p: Pt): { depot: Depot; km: number
   return best;
 }
 
+/** True when every point within `radiusKm` of `p` falls in a zone with the same fee (sampled on 3 rings of 16 points). */
+export function sameFeeAround(zones: DeliveryZone[], p: Pt, radiusKm: number, fee: number): boolean {
+  const kLat = 110.574, kLng = Math.cos(rad(p.lat)) * 111.32;
+  for (const f of [1 / 3, 2 / 3, 1]) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 2 * Math.PI;
+      const q = { lat: p.lat + (Math.sin(a) * radiusKm * f) / kLat, lng: p.lng + (Math.cos(a) * radiusKm * f) / kLng };
+      const z = matchZone(zones, q);
+      if (!z || z.fee !== fee) return false;
+    }
+  }
+  return true;
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
@@ -85,9 +99,10 @@ export function computeDelivery(
     if (!drawn.length) return { outcome: "callback", reason: "no_zones_drawn" };
     zone = matchZone(cfg.zones, point);
     if (!zone) return { outcome: "callback", reason: "outside_zones" };
-    if (precision === "fsa") {
+    if (precision === "fsa" && cfg.fsaBoundaryKm > 0) {
       const margin = Math.min(...drawn.map((z) => distanceToBoundaryKm(point, z.geometry!)));
-      if (margin <= cfg.fsaBoundaryKm) return { outcome: "callback", reason: "near_boundary" };
+      // Near a border only matters when the zone fee could actually differ somewhere within the margin.
+      if (margin <= cfg.fsaBoundaryKm && !sameFeeAround(cfg.zones, point, cfg.fsaBoundaryKm, zone.fee)) return { outcome: "callback", reason: "near_boundary" };
     }
   }
   if (usesKm && !road) return { outcome: "callback", reason: "geocode_failed" };

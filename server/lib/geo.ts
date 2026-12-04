@@ -59,22 +59,32 @@ async function googleGeocode(apiKey: string, query: string, hasAddress: boolean)
   }
 }
 
+/** Never throws: any failure (db, Google, data file) becomes a clean geocode_failed result (=> callback, not a 500). */
 export async function geocode(input: { postalCode?: string | null; address?: string | null }): Promise<GeoResult> {
+  try {
+    return await geocodeUnsafe(input);
+  } catch {
+    return { ok: false, postalCode: normalizePostalCode(input.postalCode), lat: null, lng: null, precision: null, source: null, reason: "geocode_failed" };
+  }
+}
+
+async function geocodeUnsafe(input: { postalCode?: string | null; address?: string | null }): Promise<GeoResult> {
   const postal = normalizePostalCode(input.postalCode);
   const address = (input.address ?? "").trim();
   if (!postal) return { ok: false, postalCode: null, lat: null, lng: null, precision: null, source: null, reason: "bad_postal_code" };
   const key = address ? `addr:${address.toLowerCase().replace(/\s+/g, " ")}|${postal}` : `pc:${postal}`;
-  const [hit] = await db().select().from(schema.geocodeCache).where(eq(schema.geocodeCache.key, key));
+  const [hit] = await db().select().from(schema.geocodeCache).where(eq(schema.geocodeCache.key, key)).catch(() => []);
   if (hit) return { ok: true, postalCode: postal, lat: hit.lat, lng: hit.lng, precision: hit.precision as GeoPrecision, source: "cache", label: hit.label };
   const apiKey = await googleKey();
   if (apiKey) {
     const g = await googleGeocode(apiKey, address ? `${address} ${postal}` : postal, !!address);
     if (g) {
-      await db().insert(schema.geocodeCache).values({ key, lat: g.lat, lng: g.lng, precision: g.precision, source: "google", label: g.label }).onConflictDoNothing();
+      await db().insert(schema.geocodeCache).values({ key, lat: g.lat, lng: g.lng, precision: g.precision, source: "google", label: g.label }).onConflictDoNothing().catch(() => {});
       return { ok: true, postalCode: postal, lat: g.lat, lng: g.lng, precision: g.precision, source: "google", label: g.label };
     }
   }
-  const c = fsa()[postal.slice(0, 3)];
+  let c: [number, number] | undefined;
+  try { c = fsa()[postal.slice(0, 3)]; } catch { c = undefined; }
   if (c) return { ok: true, postalCode: postal, lat: c[0], lng: c[1], precision: "fsa", source: "fsa", label: postal.slice(0, 3) };
   return { ok: false, postalCode: postal, lat: null, lng: null, precision: null, source: null, reason: "geocode_failed" };
 }
