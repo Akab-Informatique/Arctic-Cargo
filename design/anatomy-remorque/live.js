@@ -1,0 +1,258 @@
+const D = __DATA__;
+const P = D.P;
+const doorKit = makeDoors({ extrude, solidSvg, lineSvg, pathOf, iso, towardViewer, depthOf, segment }, P);
+const stage = document.querySelector(".rm-stage");
+const svg = stage.querySelector("svg");
+const readout = document.querySelector("[data-readout]");
+const status = document.querySelector("[data-status]");
+const $ = (sel) => svg.querySelector(sel);
+const $$ = (sel) => [...svg.querySelectorAll(sel)];
+const doorsG = $('[data-part="doors"]');
+const evFans = $$('[data-fan="evap"]');
+const coFans = $$('[data-fan="cond"]');
+const ledGen = $('[data-led="gen"]');
+const tints = { wall: $('[data-tint="wall"]'), front: $('[data-tint="front"]'), floor: $('[data-tint="floor"]') };
+const frost = $('[data-part="frost"]');
+const airs = $$("[data-air]");
+const pulse = $('[data-pulse="up"]');
+const tempText = $('[data-part="temp"]');
+const tempF = $('[data-part="tempf"]');
+const toF = (c) => c * 1.8 + 32;
+const pointer = $('[data-part="pointer"]');
+const dialG = $('[data-dial="set"]');
+const genItems = $$('.it[data-name^="gen."]');
+const btn = (name) => document.querySelector(`[data-act="${name}"]`);
+const setOut = document.querySelector("[data-set]");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+// ---------------------------------------------------------------- model (SI-ish, seconds and degrees C)
+const AMBIENT = 22;
+const COIL = -10; // coil target is min(COIL, set - 8)
+const SET_MIN = -18;
+const SET_MAX = 4; // evaporator coil with the compressor running
+const KC = 0.07; // cooling per second per degree between air and coil, at full fan
+const KW = 0.004; // leak through the sandwich walls
+const KD = 0.08; // extra exchange with the outside when the doors are open
+const S = {
+  gen: false, rpm: 0, doors: false, near: 0, far: 0, T: 20, coil: 20, comp: false, cp: 0, fan: 0,
+  set: 3, angE: 0, angC: 0, flow: 0, clock: 0, ledTick: 0,
+};
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const ease = (cur, target, dt, tau) => cur + (target - cur) * (1 - Math.exp(-dt / tau));
+
+function step(dt) {
+  const calm = still.matches;
+  S.rpm = calm ? (S.gen ? 1 : 0) : ease(S.rpm, S.gen ? 1 : 0, dt, 1.1);
+  if (Math.abs(S.rpm - (S.gen ? 1 : 0)) < 0.002) S.rpm = S.gen ? 1 : 0;
+  const powered = S.rpm > 0.85;
+  S.fan = calm ? (powered ? 1 : 0) : ease(S.fan, powered ? 1 : 0, dt, 0.9);
+  // thermostat with hysteresis
+  if (powered) {
+    if (S.T > S.set + 0.9) S.comp = true;
+    else if (S.T < S.set + 0.25) S.comp = false;
+  } else S.comp = false;
+  S.cp = calm ? (S.comp ? 1 : 0) : ease(S.cp, S.comp ? 1 : 0, dt, 0.8);
+  const coilTarget = S.cp > 0.05 ? Math.min(COIL, S.set - 8) : powered ? S.T - 1.5 : S.T;
+  S.coil = ease(S.coil, coilTarget, dt, S.cp > 0.05 ? 2.4 : 0.7);
+  const door = Math.max(S.near, S.far) / 100;
+  const cooling = KC * S.fan * Math.max(0, S.T - S.coil);
+  const gain = (KW + KD * door) * (AMBIENT - S.T);
+  S.T += (gain - cooling) * dt;
+  S.T = clamp(S.T, -20, AMBIENT);
+  // doors
+  const goal = S.doors ? 100 : 0;
+  S.near = calm ? goal : ease(S.near, goal, dt, 0.34);
+  S.far = calm ? goal : ease(S.far, goal, dt, 0.46);
+  if (Math.abs(S.near - goal) < 0.05) S.near = goal;
+  if (Math.abs(S.far - goal) < 0.05) S.far = goal;
+  if (!calm) {
+    S.angE += S.fan * 620 * dt;
+    S.angC += S.cp * S.fan * 480 * dt;
+    S.flow += S.fan * 46 * dt;
+  }
+  S.clock += dt;
+}
+
+// ---------------------------------------------------------------- drawing
+const fmt = (v, digits = 1) => v.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+let lastDoors = "";
+let lastText = "";
+function draw() {
+  const key = S.near.toFixed(1) + "/" + S.far.toFixed(1);
+  if (key !== lastDoors) {
+    lastDoors = key;
+    doorsG.innerHTML = doorKit.svg(S.near, S.far);
+  }
+  evFans.forEach((g) => g.setAttribute("transform", `rotate(${S.angE.toFixed(1)})`));
+  coFans.forEach((g) => g.setAttribute("transform", `rotate(${(-S.angC).toFixed(1)})`));
+  const cold = clamp((AMBIENT - S.T) / 30, 0, 1);
+  tints.wall.style.opacity = (0.5 * cold).toFixed(3);
+  tints.front.style.opacity = (0.42 * cold).toFixed(3);
+  tints.floor.style.opacity = (0.38 * cold).toFixed(3);
+  frost.style.opacity = clamp((-S.coil - 0.5) / 10, 0, 1).toFixed(3);
+  const lit = S.fan * (0.35 + 0.65 * cold);
+  airs.forEach((p, i) => {
+    p.style.opacity = (lit * 0.95).toFixed(3);
+    p.style.strokeDashoffset = (-S.flow * (1 + i * 0.08)).toFixed(2);
+  });
+  const powered = S.rpm > 0.85;
+  pulse.style.opacity = powered ? "0.95" : "0";
+  pulse.style.strokeDashoffset = (-S.clock * 18).toFixed(2);
+  if (powered) ledGen.setAttribute("data-on", "");
+  else ledGen.removeAttribute("data-on");
+  const shake = S.rpm > 0.1 && !still.matches ? `translate(${(Math.sin(S.clock * 61) * 0.22 * S.rpm).toFixed(2)} ${(Math.sin(S.clock * 83) * 0.2 * S.rpm).toFixed(2)})` : "";
+  genItems.forEach((g) => g.setAttribute("transform", shake));
+  const t = S.T;
+  tempText.textContent = ((t < 0 ? "-" : "") + Math.abs(t).toFixed(1)).padStart(4, " ");
+  if (tempF) tempF.textContent = `${toF(t).toFixed(1)} °F`;
+  pointer.setAttribute("transform", `rotate(${(-135 + ((S.set - SET_MIN) / (SET_MAX - SET_MIN)) * 270).toFixed(1)})`);
+  setOut.textContent = `${fmt(S.set, 0)} °C`;
+  const tx = TX[lang];
+  const gen = !S.gen ? tx.off : powered ? tx.on : tx.starting;
+  const doorsText = S.doors ? tx.open : tx.closed;
+  const text = stage.clientWidth < 560 ? `${gen} · ${fmt(t)} °C → ${fmt(S.set, 0)} °C` : `${gen} · ${fmt(t)} °C · ${tx.set} ${fmt(S.set, 0)} °C · ${doorsText}`;
+  if (text !== lastText) {
+    lastText = text;
+    readout.textContent = text;
+  }
+  btn("power").setAttribute("aria-pressed", String(S.gen));
+  btn("doors").setAttribute("aria-pressed", String(S.doors));
+}
+
+// ---------------------------------------------------------------- loop
+let frame = 0;
+let last = 0;
+let visible = false;
+function tick(now) {
+  const dt = last ? Math.min((now - last) / 1000, 1 / 20) : 1 / 60;
+  last = now;
+  if (touring) tour(dt);
+  // sub-step so the thermal model stays smooth under big frames
+  step(dt);
+  draw();
+  const settled = !S.gen && S.rpm === 0 && S.fan < 0.002 && S.near === (S.doors ? 100 : 0) && S.far === (S.doors ? 100 : 0) && S.cp < 0.002 && Math.abs(S.T - AMBIENT) < 0.02 && !touring;
+  frame = visible && !settled ? requestAnimationFrame(tick) : 0;
+}
+const run = () => {
+  if (!frame && visible) {
+    last = 0;
+    frame = requestAnimationFrame(tick);
+  }
+};
+new IntersectionObserver((entries) => {
+  visible = entries[entries.length - 1].isIntersecting;
+  if (visible) run();
+}, { rootMargin: "120px 0px" }).observe(stage);
+
+// ---------------------------------------------------------------- controls
+let touring = !still.matches;
+let tourT = 0;
+let idleTimer = 0;
+const SCRIPT = [
+  [1.2, () => (S.gen = true)],
+  [26, () => (S.doors = true)],
+  [31, () => (S.doors = false)],
+  [40, () => (S.set = -12)],
+  [64, () => (S.set = 3)],
+  [74, () => (S.gen = false)],
+  [94, () => 0],
+];
+let tourIndex = 0;
+function tour(dt) {
+  tourT += dt;
+  while (tourIndex < SCRIPT.length && tourT >= SCRIPT[tourIndex][0]) SCRIPT[tourIndex++][1]();
+  if (tourIndex >= SCRIPT.length) {
+    tourIndex = 0;
+    tourT = 0;
+  }
+}
+const say = () => {
+  const tx = TX[lang];
+  status.textContent = `${S.gen ? tx.on : tx.off}, ${S.doors ? tx.open : tx.closed}, ${tx.set} ${fmt(S.set, 0)} °C, ${tx.inside} ${fmt(S.T)} °C`;
+};
+function touch() {
+  touring = false;
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (still.matches) return;
+    touring = true;
+    tourT = 0;
+    tourIndex = 0;
+    run();
+  }, 30000);
+  run();
+}
+const act = {
+  power: () => { S.gen = !S.gen; },
+  doors: () => { S.doors = !S.doors; },
+  up: () => { S.set = clamp(S.set + 1, SET_MIN, SET_MAX); },
+  down: () => { S.set = clamp(S.set - 1, SET_MIN, SET_MAX); },
+};
+document.querySelectorAll("[data-act]").forEach((b) => {
+  const name = b.dataset.act;
+  if (name === "lang") return;
+  b.addEventListener("click", () => { act[name](); touch(); say(); draw(); });
+});
+$$('.it[data-name^="gen."]').forEach((g) => g.addEventListener("click", () => { act.power(); touch(); say(); }));
+doorsG.addEventListener("click", () => { act.doors(); touch(); say(); });
+doorsG.style.cursor = "pointer";
+stage.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  if (key === "g") act.power();
+  else if (key === "p" || key === "d") act.doors();
+  else if (e.key === "ArrowRight" || e.key === "ArrowUp") act.up();
+  else if (e.key === "ArrowLeft" || e.key === "ArrowDown") act.down();
+  else return;
+  e.preventDefault();
+  touch();
+  say();
+  draw();
+});
+// drag the set-point knob (angle in the knob's own face plane)
+const hit = dialG;
+dialG.style.cursor = "grab";
+let dragging = false;
+function dialTo(e) {
+  const m = dialG.getScreenCTM();
+  if (!m) return;
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX;
+  pt.y = e.clientY;
+  const l = pt.matrixTransform(m.inverse());
+  const a = clamp((Math.atan2(l.x, -l.y) * 180) / Math.PI, -135, 135);
+  S.set = Math.round(SET_MIN + ((a + 135) / 270) * (SET_MAX - SET_MIN));
+  touch();
+  draw();
+}
+hit.addEventListener("pointerdown", (e) => { dragging = true; hit.setPointerCapture(e.pointerId); e.stopPropagation(); dialTo(e); });
+hit.addEventListener("pointermove", (e) => { if (dragging) dialTo(e); });
+hit.addEventListener("pointerup", () => { dragging = false; say(); });
+hit.addEventListener("click", (e) => e.stopPropagation());
+
+// ---------------------------------------------------------------- language
+const TX = { fr: D.text.fr, en: D.text.en };
+let lang = "fr";
+function applyLang() {
+  const t = TX[lang];
+  document.documentElement.lang = lang;
+  document.querySelector('[data-corner="title"]').textContent = t.title;
+  document.querySelector('[data-corner="hint"]').textContent = t.hint;
+  document.querySelector(".iso-caption").textContent = t.caption;
+  document.querySelectorAll(".iso-key").forEach((el, i) => { el.lastChild.textContent = t.keys[i][1]; });
+  document.querySelector('[data-t="power"]').textContent = t.power;
+  document.querySelector('[data-t="doors"]').textContent = t.doors;
+  stage.setAttribute("aria-label", t.aria);
+  const b = btn("lang");
+  b.textContent = lang === "fr" ? "EN" : "FR";
+  b.lang = lang === "fr" ? "en" : "fr";
+  lastText = "";
+  draw();
+}
+btn("lang").addEventListener("click", () => { lang = lang === "fr" ? "en" : "fr"; applyLang(); });
+
+draw();
+if (still.matches) {
+  S.gen = false;
+}
+
+window.__rm = { S, act, draw, step, applyLang };
