@@ -62,8 +62,10 @@ export default function BookingForm(p: Props) {
   const [step, setStep] = useState(0);
   const [v, setV] = useState({
     email: "", billingAddress: "",
-    deliveryAddress: "", deliveryTime: "10:00", notes: "", website: "",
+    deliveryTime: "10:00", notes: "", website: "",
   });
+  const [billingTouched, setBillingTouched] = useState(false);
+  const billing = billingTouched ? v.billingAddress : (v.billingAddress || p.inputs.address);
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
@@ -98,9 +100,9 @@ export default function BookingForm(p: Props) {
       if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) r.email = "email";
       req("phone", p.inputs.phone);
       if (p.inputs.phone.trim() && !phoneOk(p.inputs.phone)) r.phone = "phone";
-      req("billingAddress", v.billingAddress);
+      req("billingAddress", billing);
     } else if (s === 1) {
-      req("deliveryAddress", v.deliveryAddress);
+      req("deliveryAddress", p.inputs.address);
       if (!p.inputs.postalCode.trim()) r.deliveryPostalCode = "postalRequired";
       else if (!POSTAL_RE.test(p.inputs.postalCode.trim())) r.deliveryPostalCode = "postalBad";
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.deliveryTime)) r.deliveryTime = v.deliveryTime ? "time" : "required";
@@ -146,8 +148,8 @@ export default function BookingForm(p: Props) {
     fd.set("lastName", p.inputs.lastName.trim());
     fd.set("email", v.email.trim());
     fd.set("phone", p.inputs.phone.trim());
-    fd.set("billingAddress", v.billingAddress.trim());
-    fd.set("deliveryAddress", v.deliveryAddress.trim());
+    fd.set("billingAddress", billing.trim());
+    fd.set("deliveryAddress", p.inputs.address.trim());
     fd.set("deliveryPostalCode", p.inputs.postalCode.trim().toUpperCase());
     if (p.quoteResult?.outcome === "priced") {
       fd.set("quoteNumber", p.quoteResult.quote.number);
@@ -258,7 +260,7 @@ export default function BookingForm(p: Props) {
           </Field>
           <div className="sm:col-span-2">
             <Field id="f-billingAddress" label={t("pub.form.billingAddress")} error={errors.billingAddress && e_("billingAddress")}>
-              <Input {...aria("billingAddress")} className={input} value={v.billingAddress} onChange={set("billingAddress")} autoComplete="street-address" />
+              <Input {...aria("billingAddress")} className={input} value={billing} onChange={(e) => { setBillingTouched(true); setV((s) => ({ ...s, billingAddress: e.target.value })); }} autoComplete="street-address" />
             </Field>
           </div>
         </div>
@@ -269,7 +271,7 @@ export default function BookingForm(p: Props) {
           </Field>
           <div className="sm:col-span-2">
             <Field id="f-deliveryAddress" label={t("pub.form.deliveryAddress")} error={errors.deliveryAddress && e_("deliveryAddress")}>
-              <Input {...aria("deliveryAddress")} className={input} value={v.deliveryAddress} onChange={set("deliveryAddress")} />
+              <Input {...aria("deliveryAddress")} className={input} autoComplete="street-address" value={p.inputs.address} onChange={(e) => p.onInputs({ ...p.inputs, address: e.target.value })} />
             </Field>
           </div>
           <Field id="f-deliveryTime" label={t("pub.form.deliveryTime")} error={errors.deliveryTime && e_("deliveryTime")}>
@@ -357,7 +359,7 @@ export default function BookingForm(p: Props) {
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.delivery")}</dt>
             <dd>
-              {v.deliveryAddress} · {v.deliveryTime}
+              {p.inputs.address} · {v.deliveryTime}
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.pickup")}</dt>
             <dd>{t("pub.form.pickupSameShort")}</dd>
