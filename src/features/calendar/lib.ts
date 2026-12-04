@@ -75,12 +75,12 @@ export const NEXT_STATUSES: Record<RentalStatus, RentalStatus[]> = {
 };
 
 export const STATUS_CLASS: Record<RentalStatus, string> = {
-  tentative: "bg-[#e6f2fb] text-[#1b4d73] border-[#67B1E2]",
-  confirmed: "bg-[#3b8fc7] text-white border-[#2a6f9e]",
+  tentative: "bg-primary/15 text-brand-deep border-primary/60",
+  confirmed: "bg-[#2a78b0] text-white border-[#1b5f8f]",
   delivered: "bg-[#0D1C2C] text-white border-[#0D1C2C]",
-  picked_up: "bg-[#5b6b7a] text-white border-[#5b6b7a]",
+  picked_up: "bg-[#475766] text-white border-[#475766]",
   closed: "bg-[#c9d3dc] text-[#333] border-[#b0bdc9]",
-  cancelled: "bg-[#fbe4e4] text-[#9b2c2c] border-[#d13b3b]",
+  cancelled: "bg-destructive/10 text-[#9b2c2c] border-destructive/50",
 };
 
 /** Client-side conflict detection: same rules as the server (buffer around existing rentals when the new period is a rental). */

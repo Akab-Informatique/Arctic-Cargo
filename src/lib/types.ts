@@ -122,6 +122,7 @@ export interface TrailerModelInput {
   tempMinC: number | null;
   tempMaxC: number | null;
   capacityNotes: string | null;
+  publicVisible?: boolean;
   pricing?: ModelPricing | null;
 }
 export interface TrailerModel extends TrailerModelInput {
@@ -319,9 +320,9 @@ export interface QuoteInput {
 // ---------- payments ----------
 export type PaymentStatus = "unpaid" | "deposit_paid" | "paid" | "overdue";
 export type PaymentKind = "deposit" | "balance" | "refund" | "other";
-export type PaymentMethod = "cash" | "cheque" | "transfer" | "card" | "other";
+export type PaymentMethod = "cash" | "cheque" | "transfer" | "card" | "stripe" | "other";
 export const PAYMENT_KINDS: PaymentKind[] = ["deposit", "balance", "refund", "other"];
-export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "cheque", "transfer", "card", "other"];
+export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "cheque", "transfer", "card", "stripe", "other"];
 export interface Payment {
   id: string;
   kind: PaymentKind;
@@ -521,6 +522,7 @@ export interface StoredQuote {
   number: string;
   source: "public" | "internal" | "mcp";
   outcome: "priced" | "callback";
+  firstName?: string; lastName?: string; phone?: string; company?: string;
   versionId: string;
   inputs: Record<string, unknown>;
   geo: import("@shared/pricingConfig").GeoResult | null;
@@ -600,6 +602,7 @@ export interface PricingSimCallback {
 export type PricingSimResult = PricingSimPriced | PricingSimCallback;
 export interface PricingQuoteListItem {
   id: string; number: string; source: "public" | "internal" | "mcp"; outcome: "priced" | "callback"; total: number | null;
+  firstName: string; lastName: string; phone: string; company: string;
   validUntil: ISODateTime | null; createdAt: ISODateTime; postalCode: string | null; modelName: string | null; startAt: ISODateTime; endAt: ISODateTime;
 }
 export interface GoogleMapsIntegration {
@@ -607,6 +610,19 @@ export interface GoogleMapsIntegration {
   secrets: { apiKey: string | null };
   lastTestAt: ISODateTime | null; lastTestOk: boolean | null; lastError: string;
 }
+export interface StripeIntegration {
+  provider: "stripe"; enabled: boolean; config: { mode?: "test" | "live" | "" };
+  secrets: { secretKey: string | null; publishableKey: string | null; webhookSecret: string | null };
+  webhookUrl: string;
+  lastTestAt: ISODateTime | null; lastTestOk: boolean | null; lastError: string;
+}
+export interface StripeInput { enabled: boolean; secrets: { secretKey?: string; publishableKey?: string; webhookSecret?: string } }
+export type StripeLinkKind = "deposit" | "balance" | "other";
+export interface StripeLink {
+  id: string; rentalId: string; kind: StripeLinkKind; source: "staff" | "accept" | "auto"; status: "open" | "completed" | "expired";
+  amount: number; url: string; mode: string; customerEmail: string; expiresAt: ISODateTime | null; paidAt: ISODateTime | null; createdAt: ISODateTime;
+}
+export interface StripeStatus { enabled: boolean; mode: "test" | "live" | null; webhookUrl: string }
 export interface GoogleMapsInput { enabled: boolean; secrets: { apiKey?: string } }
 
 // ---------- Claude connector ----------

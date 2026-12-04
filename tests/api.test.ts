@@ -193,7 +193,7 @@ describe("permissions", () => {
     const failures: string[] = [];
     const seen = new Set<string>();
     for (const r of app.routes) {
-      if (r.method === "ALL" || !r.path.startsWith("/api/") || r.path.startsWith("/api/auth") || r.path.startsWith("/api/public/") || r.path === "/api/health") continue;
+      if (r.method === "ALL" || !r.path.startsWith("/api/") || r.path.startsWith("/api/auth") || r.path.startsWith("/api/public/") || r.path === "/api/health" || r.path === "/api/stripe/webhook" /* public, signature-verified */) continue;
       const url = r.path.replace(/:\w+/g, "00000000-0000-4000-8000-000000000000");
       const key = `${r.method} ${url}`;
       if (seen.has(key)) continue;
@@ -310,6 +310,16 @@ describe("scheduling", () => {
 
   const mk = (trailerId: string, s: string, e: string, extra: object = {}) =>
     admin.post("/rentals", { customerId, trailerId, startAt: at(s), endAt: at(e), ...extra });
+
+  it("ignores a client pickupAddress: pickup always equals delivery", async () => {
+    const r = await mk(trailerB, "2033-03-01T08:00:00", "2033-03-02T08:00:00", { deliveryAddress: "1 rue A", pickupAddress: "2 rue B" });
+    expect(r.status).toBe(201);
+    expect(r.body.pickupAddress).toBe("1 rue A");
+    const u = await admin.patch(`/rentals/${r.body.id}`, { pickupAddress: "3 rue C" });
+    expect(u.body.pickupAddress).toBe("1 rue A");
+    const u2 = await admin.patch(`/rentals/${r.body.id}`, { deliveryAddress: "4 rue D", pickupAddress: "5 rue E" });
+    expect(u2.body.pickupAddress).toBe("4 rue D");
+  });
 
   it("detects overlap and turnaround conflicts with a 409 body; force needs the permission", async () => {
     const base = await mk(trailerA, "2030-06-01T08:00:00", "2030-06-03T08:00:00");

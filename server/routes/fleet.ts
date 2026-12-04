@@ -46,6 +46,7 @@ const modelBody = z.object({
   description: z.string().max(2000).default(""),
   lengthFt: nullableNum, widthFt: nullableNum, tempMinC: nullableNum, tempMaxC: nullableNum,
   capacityNotes: z.string().max(2000).default(""),
+  publicVisible: z.boolean().default(true),
   /** Per-model pricing overrides in dollars; omit a key (or send null) to use the global setting. */
   pricing: z.object(Object.fromEntries(MODEL_OVERRIDABLE.map((k) => [k, z.number().min(0).max(1_000_000).nullish()]))).partial().optional()
     .transform((p) => Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => typeof v === "number")) as Record<string, number>),

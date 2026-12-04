@@ -10,6 +10,8 @@ import { Can } from "@/components/Can";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import "@/features/pricing/i18n";
 import { PhotoGallery } from "./PhotoGallery";
 import {
@@ -51,7 +53,7 @@ export function ModelsListPage() {
               <tbody>
                 {rows.map((m) => (
                   <tr key={m.id} className={`${trCls} hover:bg-accent/60`}>
-                    <td className={`${tdCls} font-medium`}><Link to={`/models/${m.id}`} className="hover:underline">{m.name}</Link></td>
+                    <td className={`${tdCls} font-medium`}><Link to={`/models/${m.id}`} className="hover:underline">{m.name}</Link>{m.publicVisible === false && <Badge variant="outline" className="ml-2 font-normal text-muted-foreground">{t("inv.models.hiddenBadge")}</Badge>}</td>
                     <td className={tdCls}>{dims(m, dash)}</td>
                     <td className={tdCls}>{temps(m, dash)}</td>
                     <td className={`${tdCls} hidden max-w-md truncate md:table-cell`}>{m.description || dash}</td>
@@ -66,7 +68,7 @@ export function ModelsListPage() {
   );
 }
 
-interface FormState { name: string; description: string; lengthFt: string; widthFt: string; tempMinC: string; tempMaxC: string; capacityNotes: string }
+interface FormState { name: string; description: string; lengthFt: string; widthFt: string; tempMinC: string; tempMaxC: string; capacityNotes: string; publicVisible: boolean }
 
 function ModelForm({ model }: { model?: TrailerModel }) {
   const { t } = useTranslation();
@@ -76,9 +78,10 @@ function ModelForm({ model }: { model?: TrailerModel }) {
   const [f, setF] = useState<FormState>({
     name: model?.name ?? "", description: str(model?.description), lengthFt: numStr(model?.lengthFt), widthFt: numStr(model?.widthFt),
     tempMinC: numStr(model?.tempMinC), tempMaxC: numStr(model?.tempMaxC), capacityNotes: str(model?.capacityNotes),
+    publicVisible: model?.publicVisible ?? true,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (k: keyof FormState, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const set = (k: Exclude<keyof FormState, "publicVisible">, v: string) => setF((s) => ({ ...s, [k]: v }));
   const del = useDisclosure();
   const inv = [["models"], ["model"], ["trailer"], ["trailers"]];
 
@@ -100,6 +103,7 @@ function ModelForm({ model }: { model?: TrailerModel }) {
     save.mutate({
       name: f.name.trim(), description: f.description, lengthFt: numOrNull(f.lengthFt), widthFt: numOrNull(f.widthFt),
       tempMinC: numOrNull(f.tempMinC), tempMaxC: numOrNull(f.tempMaxC), capacityNotes: f.capacityNotes,
+      publicVisible: f.publicVisible,
     });
   };
 
@@ -121,6 +125,10 @@ function ModelForm({ model }: { model?: TrailerModel }) {
             <Field label={t("inv.models.capacity")} htmlFor="mc" className="sm:col-span-2 lg:col-span-4">
               <Textarea id="mc" rows={3} value={f.capacityNotes} onChange={(e) => set("capacityNotes", e.target.value)} />
             </Field>
+            <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
+              <Switch id="mpv" checked={f.publicVisible} onCheckedChange={(v) => setF((s) => ({ ...s, publicVisible: v }))} />
+              <label htmlFor="mpv" className="text-sm font-medium">{t("inv.models.publicVisible")}</label>
+            </div>
             <div className="sm:col-span-2 lg:col-span-4">
               <h3 className="mb-1 text-sm font-medium">{t("inv.pricing.group")}</h3>
               <p className="text-xs text-muted-foreground">

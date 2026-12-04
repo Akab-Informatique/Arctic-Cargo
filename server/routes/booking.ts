@@ -8,6 +8,7 @@ import { HttpError, notFound, param, readJson, readQuery } from "../lib/http.ts"
 import { readAllSettings } from "../lib/finance.ts";
 import { expireHolds, extendHold, holdHours, removeHold, sendDeclineEmail } from "../lib/booking.ts";
 import { loadQuote, quoteJson } from "../lib/quotes.ts";
+import { createPaymentLink, loadStripeConfig } from "../lib/stripe.ts";
 import { fileMeta } from "../lib/files.ts";
 
 const BR = schema.bookingRequests;
@@ -147,5 +148,10 @@ bookingRoutes.patch("/:id", async (c) => {
   }
   if (Object.keys(set).length) await db().update(BR).set(set).where(eq(BR.id, id));
   await audit(c, "update", "booking_request", id, { ...b });
+  // Staff validated the request and created the rental: email the deposit payment link (Stripe), never failing the update.
+  if (b.rentalId && b.rentalId !== r.rentalId && r.type === "booking" && (await loadStripeConfig().catch(() => null))?.enabled) {
+    await createPaymentLink({ rentalId: b.rentalId, kind: "deposit", source: "accept", userId: c.get("auth").user.id })
+      .catch((e) => console.error("[stripe] lien de dépôt non envoyé :", e instanceof Error ? e.message : e));
+  }
   return c.json({ request: await load(id) });
 });

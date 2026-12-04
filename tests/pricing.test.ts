@@ -130,7 +130,7 @@ describe("api: versions, quotes, geocoding", () => {
   const quote = (over: Record<string, unknown> = {}) =>
     admin.post("/pricing/quote", { modelId, startAt: "2031-05-01T14:00:00Z", endAt: "2031-05-08T14:00:00Z", postalCode: "J7Y 2K1", ...over });
   const pubQuote = (over: Record<string, unknown> = {}) =>
-    anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", hasOwnInsurance: false, language: "fr", ...over });
+    anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", address: "100 rue Principale, Saint-Jérôme", hasOwnInsurance: false, language: "fr", firstName: "Jeanne", lastName: "Tremblay", phone: "(514) 555-0123", ...over });
 
   beforeAll(async () => {
     t = await boot();
@@ -299,10 +299,31 @@ describe("api: versions, quotes, geocoding", () => {
     // callback exposes nothing
     await publish((c) => { c.delivery.zones[0].geometry = sq(-74.3, 45.55, -73.7, 46.0); });
     await t.db.insert(t.schema.geocodeCache).values({ key: "pc:H3A 2B2", lat: 45.5, lng: -73.58, precision: "postal", source: "google" }).onConflictDoNothing();
-    const cb = await pubQuote({ postalCode: "H3A 2B2" });
+    const cb = await pubQuote({ postalCode: "H3A 2B2", firstName: "Lead", lastName: "Rappel", phone: "438 555 0199" });
     expect(cb.body).toEqual({ outcome: "callback" });
+    const lead = (await t.db.select().from(t.schema.quotes)).find((x) => x.firstName === "Lead")!;
+    expect(lead).toMatchObject({ outcome: "callback", lastName: "Rappel", phone: "438 555 0199", source: "public", total: null });
     expect((await pubQuote({ postalCode: "oops" })).body.code).toBe("bad_postal_code");
     expect((await anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(31) })).status).toBe(400);
+
+    // contact is required before any price; stored on the quote; company optional; never echoed back
+    const noNames = await anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", address: "100 rue Principale" });
+    expect(noNames.status).toBe(400);
+    expect((await pubQuote({ firstName: undefined })).status).toBe(400);
+    expect((await pubQuote({ lastName: "  " })).status).toBe(400);
+    expect((await pubQuote({ phone: "555-1234" })).status).toBe(400);
+    await publishBigZone(admin, 150);
+    const withCo = await pubQuote({ company: "Acme Inc." });
+    expect(withCo.body.outcome).toBe("priced");
+    expect(JSON.stringify(withCo.body)).not.toMatch(/Jeanne|Tremblay|555-0123|Acme/);
+    const stored = (await t.db.select().from(t.schema.quotes)).find((x) => x.number === withCo.body.quote.number)!;
+    expect(stored).toMatchObject({ firstName: "Jeanne", lastName: "Tremblay", phone: "(514) 555-0123", company: "Acme Inc." });
+    const noCo = await pubQuote();
+    const stored2 = (await t.db.select().from(t.schema.quotes)).find((x) => x.number === noCo.body.quote.number)!;
+    expect(stored2.company).toBe("");
+    const listed = (await admin.get("/pricing/quotes")).body.items.find((x: { number: string }) => x.number === stored.number);
+    expect(listed).toMatchObject({ firstName: "Jeanne", phone: "(514) 555-0123", company: "Acme Inc." });
+    await publish((c) => { c.delivery.zones[0].geometry = sq(-74.3, 45.55, -73.7, 46.0); });
 
     // email (token required)
     const sent = await anon.post(`/public/quote/${q.number}/email`, { token: q.token, email: "client@example.com", language: "fr" });

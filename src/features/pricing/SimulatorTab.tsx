@@ -101,7 +101,7 @@ function RecentQuotes() {
             <table className={tableCls}>
               <thead className="bg-secondary/50">
                 <tr>
-                  {(["number", "sourceCol", "outcome", "total", "model", "dates", "created"] as const).map((k) => (
+                  {(["number", "sourceCol", "outcome", "contact", "total", "model", "dates", "created"] as const).map((k) => (
                     <th key={k} className={thCls}>{k === "model" ? t("pricing.sim.model") : t(`pricing.sim.${k}`)}</th>
                   ))}
                   <th className={thCls}>{t("pricing.sim.pdf")}</th>
@@ -113,12 +113,17 @@ function RecentQuotes() {
                     <td className={`${tdCls} font-medium`}>{x.number}</td>
                     <td className={tdCls}>{t(`pricing.sim.sources2.${x.source}`)}</td>
                     <td className={tdCls}><Pill tone={x.outcome === "priced" ? "ok" : "warning"}>{t(`pricing.sim.outcomes.${x.outcome}`)}</Pill></td>
+                    <td className={tdCls}>
+                      {x.firstName || x.lastName ? <div className="font-medium">{`${x.firstName} ${x.lastName}`.trim()}</div> : "—"}
+                      {x.company ? <div className="text-xs text-muted-foreground">{x.company}</div> : null}
+                      {x.phone ? <a className="text-xs text-primary underline" href={`tel:${x.phone}`}>{x.phone}</a> : null}
+                    </td>
                     <td className={`${tdCls} tabular-nums`}>{x.total === null ? "—" : formatMoney(x.total)}</td>
                     <td className={tdCls}>{x.modelName ?? "—"}</td>
                     <td className={`${tdCls} whitespace-nowrap`}>{formatDate(x.startAt)} – {formatDate(x.endAt)}</td>
                     <td className={`${tdCls} whitespace-nowrap`}>{formatDateTime(x.createdAt)}</td>
                     <td className={tdCls}>
-                      <a className="text-primary underline" href={`/api/pricing/quotes/${x.id}/pdf`} target="_blank" rel="noreferrer">{t("pricing.sim.pdf")}</a>
+                      {x.outcome === "priced" ? <a className="text-primary underline" href={`/api/pricing/quotes/${x.id}/pdf`} target="_blank" rel="noreferrer">{t("pricing.sim.pdf")}</a> : "—"}
                     </td>
                   </tr>
                 ))}

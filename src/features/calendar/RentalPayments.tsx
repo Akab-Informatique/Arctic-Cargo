@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog, ErrorBox, Field, NativeSelect } from "./shared";
+import { StripeLinks } from "./StripeLinks";
 import { PaymentStatusBadge } from "./PriceBreakdown";
 import "./i18n";
 
@@ -161,6 +162,7 @@ export function RentalPaymentsSection({ rental }: { rental: Rental }) {
           ))}
         </ul>
       ) : null}
+      <StripeLinks rentalId={rental.id} finance={f} />
       {dialog ? <PaymentDialog rentalId={rental.id} finance={f} open={dialog} onClose={() => setDialog(false)} onSaved={() => { setDialog(false); refresh(); }} /> : null}
       <ConfirmDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)} busy={deleting} title={t("pay.deleteTitle")} description={t("pay.deleteBody")} confirmLabel={t("common.delete")} onConfirm={() => void remove()} />
     </section>

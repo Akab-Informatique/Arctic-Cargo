@@ -12,6 +12,7 @@ import inventoryRoutes from "@/features/inventory/routes";
 import calendarRoutes from "@/features/calendar/routes";
 import bookingRoutes from "@/features/booking/routes";
 import pricingRoutes from "@/features/pricing/routes";
+import backupRoutes from "@/features/backup/routes";
 
 /** Guard: login required, then forced password change, then forced 2FA setup. */
 function RequireAuth() {
@@ -27,6 +28,7 @@ function RequireAuth() {
 
 const ClaudeConsentPage = lazy(() => import("@/features/claude/ClaudeConsentPage"));
 const PublicBookingPage = lazy(() => import("@/features/public/PublicBookingPage"));
+const PaymentResultPage = lazy(() => import("@/features/public/PaymentResultPage"));
 const publicFallback = <div className="flex min-h-screen items-center justify-center text-muted-foreground" role="status">…</div>;
 
 function AppRoutes() {
@@ -34,6 +36,10 @@ function AppRoutes() {
     { path: "/login", element: <LoginPage /> },
     { path: "/reserver", element: <Suspense fallback={publicFallback}><PublicBookingPage lang="fr" /></Suspense> },
     { path: "/book", element: <Suspense fallback={publicFallback}><PublicBookingPage lang="en" /></Suspense> },
+    { path: "/paiement/merci", element: <Suspense fallback={publicFallback}><PaymentResultPage result="thanks" lang="fr" /></Suspense> },
+    { path: "/paiement/annule", element: <Suspense fallback={publicFallback}><PaymentResultPage result="cancelled" lang="fr" /></Suspense> },
+    { path: "/payment/thanks", element: <Suspense fallback={publicFallback}><PaymentResultPage result="thanks" lang="en" /></Suspense> },
+    { path: "/payment/cancelled", element: <Suspense fallback={publicFallback}><PaymentResultPage result="cancelled" lang="en" /></Suspense> },
     {
       element: <RequireAuth />,
       children: [
@@ -45,6 +51,7 @@ function AppRoutes() {
             ...calendarRoutes,
             ...bookingRoutes,
             ...pricingRoutes,
+            ...backupRoutes,
             { path: "/account", element: <AccountPage /> },
             { path: "/mes-connexions-claude", element: <MyClaudeConnectionsPage /> },
             { path: "*", element: <NotFound /> },

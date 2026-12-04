@@ -36,7 +36,7 @@ export function RequestInfo({ r }: { r: BookingRequestDetail }) {
       <Row label={t(`${d}billingAddress`)}>{r.billingAddress}</Row>
       <Row label={t(`${d}deliveryAddress`)}>{maps(r.deliveryAddress)}</Row>
       <Row label={t(`${d}deliveryTime`)}>{r.deliveryTime}</Row>
-      <Row label={t(`${d}pickupAddress`)}>{r.pickupAddress && r.pickupAddress !== r.deliveryAddress ? maps(r.pickupAddress) : t(`${d}sameAsDelivery`)}</Row>
+      <Row label={t(`${d}pickupAddress`)}>{t(`${d}sameAsDelivery`)}</Row>
       <Row label={t(`${d}insurance`)}>
         <span>{r.hasOwnInsurance ? t("common.yes") : t("common.no")}</span>
         {r.insuranceFile ? (

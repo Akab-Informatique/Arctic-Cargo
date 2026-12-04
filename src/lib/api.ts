@@ -1,6 +1,6 @@
 import type { PricingConfig, PricingVersion } from "@shared/pricingConfig";
 import type {
-  GoogleMapsInput, GoogleMapsIntegration, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
+  GoogleMapsInput, GoogleMapsIntegration, StripeInput, StripeIntegration, StripeLink, StripeLinkKind, StripeStatus, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
   AgendaEvent, AuditFilters, BookingRequest, BookingRequestDetail, BookingRequestFilters, BookingRequestList, BookingRequestStatus, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
   CustomerInput, Dashboard, DocumentFilters, DocumentPatch, DocumentUploadInput, FileRecord, MaintenanceDue,
   MaintenanceDueFilters, MaintenanceDueInput, MaintenanceRecord, MaintenanceRecordInput, Me, PermissionsCatalog, Period,
@@ -104,6 +104,13 @@ function documentForm(i: DocumentUploadInput): FormData {
 }
 
 export const api = {
+  stripe: {
+    status: () => get<StripeStatus>("/stripe/status"),
+    links: (rentalId: string) => get<StripeLink[]>(`/stripe/rentals/${rentalId}/links`),
+    createLink: (rentalId: string, b: { kind: StripeLinkKind; amount?: number; sendEmail?: boolean }) =>
+      post<{ session: StripeLink; email: "sent" | "logged" | "failed" | "skipped" }>(`/stripe/rentals/${rentalId}/links`, b),
+    balanceReminders: () => post<{ checked: number; sent: number; skipped: number; errors: number }>("/stripe/balance-reminders"),
+  },
   health: () => get<{ ok: boolean }>("/health"),
 
   auth: {
@@ -153,10 +160,12 @@ export const api = {
   },
   apiLog: (f: ApiLogFilters = {}) => get<ApiLogPage>("/api-log", f as Query),
   integrations: {
-    list: () => get<(MailjetIntegration | GoogleMapsIntegration)[]>("/integrations"),
+    list: () => get<(MailjetIntegration | GoogleMapsIntegration | StripeIntegration)[]>("/integrations"),
     mailStatus: () => get<MailStatus>("/integrations/mail-status"),
     saveMailjet: (i: MailjetInput) => put<MailjetIntegration>("/integrations/mailjet", i),
     saveGoogleMaps: (i: GoogleMapsInput) => put<GoogleMapsIntegration>("/integrations/google_maps", i),
+    saveStripe: (i: StripeInput) => put<StripeIntegration>("/integrations/stripe", i),
+    testStripe: () => post<{ ok: boolean; error: string; mode: string; integration: StripeIntegration }>("/integrations/stripe/test"),
     testGoogleMaps: () => post<{ ok: boolean; error: string; integration: GoogleMapsIntegration }>("/integrations/google_maps/test"),
     testMailjet: () => post<{ ok: boolean; to: string; error: string; integration: MailjetIntegration }>("/integrations/mailjet/test"),
   },

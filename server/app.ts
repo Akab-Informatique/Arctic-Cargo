@@ -18,6 +18,8 @@ import { bookingRoutes } from "./routes/booking.ts";
 import { apiKeysRoutes, apiLogRoutes, integrationsRoutes } from "./routes/apiAdmin.ts";
 import { oauthRoutes } from "./routes/oauth.ts";
 import { claudeRoutes } from "./routes/claude.ts";
+import { backupRoutes } from "./routes/backup.ts";
+import { stripeRoutes } from "./routes/stripe.ts";
 import { mcpRoutes } from "./routes/mcp.ts";
 import { apiKeyAuth } from "./lib/apiKeys.ts";
 
@@ -60,7 +62,9 @@ export function createApp() {
   api.route("/api-keys", apiKeysRoutes);
   api.route("/api-log", apiLogRoutes);
   api.route("/integrations", integrationsRoutes);
+  api.route("/stripe", stripeRoutes);
   api.route("/claude", claudeRoutes);
+  api.route("/admin/backup", backupRoutes);
   api.notFound((c) => c.json({ error: "Introuvable", code: "not_found" }, 404));
   app.route("/api", api);
   app.route("/", oauthRoutes);

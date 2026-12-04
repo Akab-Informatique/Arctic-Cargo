@@ -8,9 +8,9 @@ export const STATUSES: BookingRequestStatus[] = ["new", "accepted", "declined", 
 
 const CLASS: Record<BookingRequestStatus, string> = {
   expired: "bg-[#ede9f6] text-[#4b3a7a] border-[#a594d0]",
-  new: "bg-[#e6f2fb] text-[#1b4d73] border-[#67B1E2]",
-  accepted: "bg-[#e3f4e8] text-[#1e6b3a] border-[#4caf73]",
-  declined: "bg-[#fbe4e4] text-[#9b2c2c] border-[#d13b3b]",
+  new: "bg-primary/15 text-brand-deep border-primary/60",
+  accepted: "bg-success/10 text-success border-success/40",
+  declined: "bg-destructive/10 text-[#9b2c2c] border-destructive/50",
   cancelled: "bg-[#c9d3dc] text-[#333] border-[#b0bdc9]",
 };
 

@@ -66,6 +66,6 @@ Source : réponses au questionnaire de démarrage (30 novembre 2026).
 - **Taxes** : TPS 5 % et TVQ 9,975 % calculées sur le sous-total (désactivables dans les paramètres).
 - **Dépôt** : 25 % du total (non remboursable); solde exigible 48 h avant le début. Statut « en retard » dès que le solde n'est pas payé à cette échéance.
 - **Délai entre locations** : l'écart minimal entre deux locations est le délai de la location qui se termine en premier (valeur propre à la location, sinon valeur globale).
-- **Paiements** : saisis manuellement (aucun paiement en ligne). La suppression d'un paiement exige la permission `rentals.delete`.
+- **Paiements** : saisis manuellement, ou reçus en ligne par Stripe (voir `docs/stripe.md`). La suppression d'un paiement exige la permission `rentals.delete`.
 
 - **Tarification (source unique)** : toutes les règles de prix (tarifs, taxes, haute saison, remplacements par modèle, livraison par zone/km, zones dessinées, texte d'avis) vivent dans une version de tarification (brouillon puis publiée) éditée sur /pricing; le moteur n'utilise que la version publiée. Hors zones, position incertaine (code postal approximatif près d'une frontière de zone) ou géocodage impossible : aucun prix, la demande publique devient « à rappeler ». Position : cache, puis Google (intégration google_maps) puis table des centroïdes de RTA (`server/data/qc-fsa.json`, GeoNames CC BY 4.0, approximative). Distance routière : Google Routes sinon vol d'oiseau x 1,25. Soumissions numérotées S-AAAA-NNNNNN, valides 7 jours par défaut.

@@ -66,6 +66,10 @@ export interface QuoteInput {
   startDate: string;
   endDate: string;
   deliveryTime?: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  company?: string;
   postalCode: string;
   address?: string;
   hasOwnInsurance: boolean;

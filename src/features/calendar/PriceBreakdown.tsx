@@ -7,7 +7,7 @@ import "./i18n";
 
 const STATUS_CLASS: Record<PaymentStatus, string> = {
   unpaid: "bg-muted text-muted-foreground border-border",
-  deposit_paid: "bg-[#e6f2fb] text-[#1b4d73] border-[#67B1E2]",
+  deposit_paid: "bg-primary/15 text-brand-deep border-primary/60",
   paid: "bg-success/15 text-success border-success/50",
   overdue: "bg-destructive/10 text-destructive border-destructive/50",
 };

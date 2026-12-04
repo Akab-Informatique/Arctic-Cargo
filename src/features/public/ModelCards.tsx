@@ -30,9 +30,9 @@ export function ModelCards({ models, value, onChange }: { models: PublicModel[];
             onClick={() => onChange(m.id)}
             onKeyDown={(e) => onKey(e, i)}
             className={cn(
-              "group flex flex-col overflow-hidden rounded-xl border-2 bg-white text-left outline-none transition-shadow motion-reduce:transition-none",
+              "group flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 bg-white text-left outline-none transition-[box-shadow,border-color,transform] duration-200 active:scale-[0.99] motion-reduce:transition-none",
               "focus-visible:ring-[3px] focus-visible:ring-navy focus-visible:ring-offset-2",
-              selected ? "border-navy shadow-lg ring-2 ring-primary" : "border-border hover:border-primary hover:shadow-md",
+              selected ? "border-navy shadow-lg ring-2 ring-primary" : "border-border shadow-card hover:border-primary hover:shadow-pop",
             )}
           >
             <div className="relative aspect-[16/10] w-full bg-[#C0DFF3]">
@@ -52,7 +52,7 @@ export function ModelCards({ models, value, onChange }: { models: PublicModel[];
             </div>
             <div className="flex flex-1 flex-col gap-2 p-4">
               <span className="text-lg font-semibold text-navy">{m.name}</span>
-              <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-[#1b4d73]">
+              <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-brand-deep">
                 <span>{t("pub.dims", { l: m.lengthFt, w: m.widthFt })}</span>
                 <span>{t("pub.temp", { min: m.tempMinC, max: m.tempMaxC })}</span>
               </span>

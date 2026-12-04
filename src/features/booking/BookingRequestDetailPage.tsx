@@ -172,7 +172,7 @@ export default function BookingRequestDetailPage() {
           <dl className="flex flex-col gap-2">
             <Row label={t("booking.detail.deliveryAddress")}>{mapLink(r.deliveryAddress)}</Row>
             <Row label={t("booking.detail.deliveryTime")}>{r.deliveryTime}</Row>
-            <Row label={t("booking.detail.pickupAddress")}>{r.pickupAddress && r.pickupAddress !== r.deliveryAddress ? mapLink(r.pickupAddress) : t("booking.detail.sameAsDelivery")}</Row>
+            <Row label={t("booking.detail.pickupAddress")}>{t("booking.detail.sameAsDelivery")}</Row>
           </dl>
         </Card>
 

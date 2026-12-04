@@ -9,6 +9,8 @@ import { deliverEmail } from "../lib/mailer.ts";
 import { activeProvider, loadMailjet, smtpConfigured } from "../lib/mailProviders.ts";
 import { loadGoogleKey, testGoogle } from "../lib/geo.ts";
 import { decryptSecret, encryptSecret, maskSecret } from "../lib/secrets.ts";
+import { loadStripeConfig, stripeClient, stripeModeOf, STRIPE_KEY_RE, STRIPE_PK_RE, STRIPE_WEBHOOK_RE } from "../lib/stripe.ts";
+import { appUrl } from "../lib/booking.ts";
 import { MODULES, isPermissionKey } from "../../shared/permissions.ts";
 
 const view = requirePermission("api", "view");
@@ -102,6 +104,7 @@ export const integrationsRoutes = new Hono<Env>();
 const PROVIDERS = {
   mailjet: { secrets: ["apiKey", "secretKey"], config: ["senderEmail", "senderName", "replyTo"] },
   google_maps: { secrets: ["apiKey"], config: [] },
+  stripe: { secrets: ["secretKey", "publishableKey", "webhookSecret"], config: ["mode"] },
 } as const;
 
 function publicIntegration(provider: keyof typeof PROVIDERS, row?: typeof schema.integrations.$inferSelect) {
@@ -109,6 +112,7 @@ function publicIntegration(provider: keyof typeof PROVIDERS, row?: typeof schema
   for (const k of PROVIDERS[provider].secrets) secrets[k] = maskSecret(decryptSecret(row?.secrets[k])); // "••••1234", never the value
   return {
     provider, enabled: row?.enabled ?? false, config: row?.config ?? {}, secrets,
+    ...(provider === "stripe" ? { webhookUrl: `${appUrl()}/api/stripe/webhook` } : {}),
     lastTestAt: row?.lastTestAt ?? null, lastTestOk: row?.lastTestOk ?? null, lastError: row?.lastError ?? "",
   };
 }
@@ -117,7 +121,7 @@ const getRow = async (provider: string) =>
   (await db().select().from(schema.integrations).where(eq(schema.integrations.provider, provider)))[0];
 
 integrationsRoutes.get("/", view, async (c) => c.json([
-  publicIntegration("mailjet", await getRow("mailjet")), publicIntegration("google_maps", await getRow("google_maps")),
+  publicIntegration("mailjet", await getRow("mailjet")), publicIntegration("google_maps", await getRow("google_maps")), publicIntegration("stripe", await getRow("stripe")),
 ]));
 
 integrationsRoutes.get("/mail-status", view, async (c) => {
@@ -190,4 +194,48 @@ integrationsRoutes.post("/google_maps/test", edit, async (c) => {
   await db().update(schema.integrations).set({ lastTestAt: new Date(), lastTestOk: r.ok, lastError: r.error }).where(eq(schema.integrations.provider, "google_maps"));
   await audit(c, "test", "integration", "google_maps", { ok: r.ok });
   return c.json({ ok: r.ok, error: r.error, integration: publicIntegration("google_maps", await getRow("google_maps")) });
+});
+
+// Stripe online payments. Secret key / publishable key / webhook signing secret are stored encrypted; the mode (test/live) comes from the key.
+const stripeBody = z.object({
+  enabled: z.boolean(),
+  secrets: z.object({
+    secretKey: z.string().trim().regex(STRIPE_KEY_RE, "Clé secrète Stripe invalide (sk_test_… ou sk_live_…)").optional().or(z.literal("")),
+    publishableKey: z.string().trim().regex(STRIPE_PK_RE, "Clé publiable invalide (pk_test_… ou pk_live_…)").optional().or(z.literal("")),
+    webhookSecret: z.string().trim().regex(STRIPE_WEBHOOK_RE, "Secret de webhook invalide (whsec_…)").optional().or(z.literal("")),
+  }).default({}),
+});
+
+integrationsRoutes.put("/stripe", edit, async (c) => {
+  const body = await readJson(c, stripeBody);
+  const cur = await getRow("stripe");
+  const secrets = { ...(cur?.secrets ?? {}) };
+  for (const k of PROVIDERS.stripe.secrets) {
+    const v = body.secrets[k];
+    if (v) secrets[k] = encryptSecret(v); // empty / absent = keep the current secret
+  }
+  const secretKey = decryptSecret(secrets.secretKey);
+  if (body.enabled && (!secretKey || !secrets.webhookSecret)) throw bad("Clé secrète et secret de webhook requis pour activer Stripe", "incomplete");
+  const config = { mode: secretKey ? stripeModeOf(secretKey) : "" };
+  const values = { provider: "stripe", config, secrets, enabled: body.enabled, updatedAt: new Date() };
+  const [row] = await db().insert(schema.integrations).values(values)
+    .onConflictDoUpdate({ target: schema.integrations.provider, set: values }).returning();
+  await audit(c, "update", "integration", "stripe", { enabled: body.enabled, mode: config.mode, secretsChanged: PROVIDERS.stripe.secrets.filter((k) => body.secrets[k]) });
+  return c.json(publicIntegration("stripe", row));
+});
+
+integrationsRoutes.post("/stripe/test", edit, async (c) => {
+  const cfg = await loadStripeConfig();
+  if (!cfg) throw bad("Enregistrez d'abord la clé secrète Stripe", "incomplete");
+  let ok = false;
+  let error = "";
+  try {
+    await stripeClient(cfg.secretKey).balance.retrieve();
+    ok = true;
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+  }
+  await db().update(schema.integrations).set({ lastTestAt: new Date(), lastTestOk: ok, lastError: error }).where(eq(schema.integrations.provider, "stripe"));
+  await audit(c, "test", "integration", "stripe", { ok, mode: cfg.mode });
+  return c.json({ ok, error, mode: cfg.mode, integration: publicIntegration("stripe", await getRow("stripe")) });
 });

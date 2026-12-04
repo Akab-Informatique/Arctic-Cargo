@@ -102,7 +102,7 @@ pricingRoutes.get("/quotes", pview, async (c) => {
     items: rows.map((r) => {
       const i = r.inputs as { postalCode?: string; modelName?: string; startAt?: string; endAt?: string };
       return {
-        id: r.id, number: r.number, source: r.source, outcome: r.outcome, total: r.total == null ? null : Number(r.total), validUntil: r.validUntil,
+        id: r.id, number: r.number, source: r.source, outcome: r.outcome, firstName: r.firstName, lastName: r.lastName, phone: r.phone, company: r.company, total: r.total == null ? null : Number(r.total), validUntil: r.validUntil,
         createdAt: r.createdAt, postalCode: i.postalCode ?? null, modelName: i.modelName ?? null, startAt: i.startAt ?? null, endAt: i.endAt ?? null,
       };
     }),

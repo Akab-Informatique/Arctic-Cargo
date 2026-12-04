@@ -39,15 +39,15 @@ export function expiryState(expiresAt: string | null | undefined): "expired" | "
 }
 
 export const tableCls = "w-full text-sm";
-export const thCls = "px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground whitespace-nowrap";
-export const tdCls = "px-3 py-2 align-middle";
+export const thCls = "px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap";
+export const tdCls = "px-3 py-2.5 align-middle";
 export const trCls = "border-t border-border";
 
 // ---------- status badge ----------
 const STATUS_CLS: Record<TrailerStatus, string> = {
-  available: "bg-success/15 text-success border-success/30",
-  rented: "bg-[#67B1E2]/25 text-[#1a5a87] border-[#67B1E2]/60",
-  maintenance: "bg-warning/15 text-[#8f5a00] border-warning/40",
+  available: "bg-success/10 text-success border-success/30",
+  rented: "bg-primary/15 text-brand-deep border-primary/50",
+  maintenance: "bg-warning/10 text-[#8a5605] border-warning/40",
   out_of_service: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
@@ -59,9 +59,9 @@ export function StatusBadge({ status }: { status: TrailerStatus }) {
 export function Pill({ tone, children }: { tone: "danger" | "warning" | "ok" | "info" | "muted"; children: ReactNode }) {
   const cls = {
     danger: "bg-destructive/10 text-destructive border-destructive/30",
-    warning: "bg-warning/15 text-[#8f5a00] border-warning/40",
-    ok: "bg-success/15 text-success border-success/30",
-    info: "bg-[#67B1E2]/25 text-[#1a5a87] border-[#67B1E2]/60",
+    warning: "bg-warning/10 text-[#8a5605] border-warning/40",
+    ok: "bg-success/10 text-success border-success/30",
+    info: "bg-primary/15 text-brand-deep border-primary/50",
     muted: "bg-muted text-muted-foreground border-border",
   }[tone];
   return <Badge variant="outline" className={cn("font-medium", cls)}>{children}</Badge>;
@@ -71,15 +71,15 @@ export function Pill({ tone, children }: { tone: "danger" | "warning" | "ok" | "
 export function PageHeader({ title, subtitle, actions, backTo }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; backTo?: string }) {
   const { t } = useTranslation();
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-border/70 pb-4">
       <div className="min-w-0">
         {backTo && (
-          <Link to={backTo} className="mb-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          <Link to={backTo} className="mb-1.5 inline-flex min-h-6 items-center gap-1 text-xs font-medium text-brand-deep hover:text-navy hover:underline">
             <ArrowLeft className="size-3.5" />{t("common.back")}
           </Link>
         )}
-        <h1 className="truncate text-2xl">{title}</h1>
-        {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
+        <h1 className="shard-bar truncate pb-0.5 text-2xl">{title}</h1>
+        {subtitle && <div className="mt-3 text-sm text-muted-foreground">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -88,9 +88,9 @@ export function PageHeader({ title, subtitle, actions, backTo }: { title: ReactN
 
 export function Panel({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-lg border bg-card text-card-foreground shadow-xs", className)}>
+    <section className={cn("rounded-lg border bg-card text-card-foreground shadow-card", className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2.5">
           <h2 className="text-sm">{title}</h2>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </header>
@@ -101,14 +101,14 @@ export function Panel({ title, actions, children, className }: { title?: ReactNo
 }
 
 export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto rounded-lg border bg-card shadow-xs">{children}</div>;
+  return <div className="overflow-x-auto rounded-lg border bg-card shadow-card">{children}</div>;
 }
 
 export function EmptyState({ text, children }: { text?: string; children?: ReactNode }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
-      <Inbox className="size-8 opacity-50" />
+    <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-muted-foreground">
+      <span className="flex size-12 items-center justify-center rounded-full bg-muted text-brand-deep"><Inbox className="size-6" aria-hidden="true" /></span>
       <p>{text ?? t("inv.common.empty")}</p>
       {children}
     </div>
@@ -118,9 +118,9 @@ export function EmptyState({ text, children }: { text?: string; children?: React
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center text-sm">
-      <AlertCircle className="size-8 text-destructive" />
-      <p className="text-destructive">{errorMessage(error, t)}</p>
+    <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center text-sm">
+      <span className="flex size-12 items-center justify-center rounded-full bg-destructive/10"><AlertCircle className="size-6 text-destructive" aria-hidden="true" /></span>
+      <p className="font-medium text-destructive">{errorMessage(error, t)}</p>
       {onRetry && <Button variant="outline" size="sm" onClick={onRetry}>{t("common.retry")}</Button>}
     </div>
   );
@@ -128,7 +128,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function LoadingState({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="space-y-2" aria-busy="true">
+    <div className="space-y-2" aria-busy="true" role="status">
       {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-10 w-full" />)}
     </div>
   );

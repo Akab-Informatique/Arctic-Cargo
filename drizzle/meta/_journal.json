@@ -43,6 +43,27 @@
       "when": 1796440000000,
       "tag": "0005_oauth_mcp",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796530000000,
+      "tag": "0006_stripe_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796620000000,
+      "tag": "0007_lead_contact",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796710000000,
+      "tag": "0008_model_public_visible",
+      "breakpoints": true
     }
   ]
 }

@@ -17,7 +17,7 @@ import BookingCalendar from "./BookingCalendar";
 import { ModelCards } from "./ModelCards";
 import ResultCard from "./ResultCard";
 import BookingForm from "./BookingForm";
-import QuotePanel, { POSTAL_RE, type QuoteInputs } from "./QuotePanel";
+import QuotePanel, { EMPTY_INPUTS, quoteReady, type QuoteInputs } from "./QuotePanel";
 
 function useDocMeta(title: string, description: string) {
   useEffect(() => {
@@ -64,12 +64,13 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
   const [stage, setStage] = useState<"select" | "form" | "done">("select");
   const [done, setDone] = useState<BookingResponse | null>(null);
   const [formKey, setFormKey] = useState(0);
-  const [qin, setQin] = useState<QuoteInputs>({ postalCode: "", address: "", ownInsurance: false });
-  const [debAddr, setDebAddr] = useState("");
+  const [qin, setQin] = useState<QuoteInputs>(EMPTY_INPUTS);
+  // Debounced copy of every typed field: the quote is only requested once the person stops typing.
+  const [deb, setDeb] = useState<QuoteInputs>(EMPTY_INPUTS);
   useEffect(() => {
-    const id = setTimeout(() => setDebAddr(qin.address.trim()), 600);
+    const id = setTimeout(() => setDeb(qin), 600);
     return () => clearTimeout(id);
-  }, [qin.address]);
+  }, [qin]);
   const [announce, setAnnounce] = useState("");
   const topRef = useRef<HTMLDivElement>(null);
   const desktop = useMediaQuery("(min-width: 1024px)");
@@ -119,21 +120,25 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
     staleTime: 30_000,
   });
 
-  const postalValid = POSTAL_RE.test(qin.postalCode.trim());
+  const debReady = quoteReady(deb) && quoteReady(qin);
   const modelAvailable = !!availQ.data?.models.find((m) => m.modelId === modelId)?.available;
   const quoteQ = useQuery({
-    queryKey: ["pub", "quote", modelId, start, end, qin.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), debAddr, qin.ownInsurance, lang],
+    queryKey: ["pub", "quote", modelId, start, end, deb.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), deb.address.trim(), deb.firstName.trim(), deb.lastName.trim(), deb.phone.trim(), deb.company.trim(), qin.ownInsurance, lang],
     queryFn: () =>
       publicApi.quote({
         modelId: modelId!,
         startDate: start!,
         endDate: end!,
-        postalCode: qin.postalCode.trim().toUpperCase(),
-        address: debAddr || undefined,
+        firstName: deb.firstName.trim(),
+        lastName: deb.lastName.trim(),
+        phone: deb.phone.trim(),
+        company: deb.company.trim(),
+        postalCode: deb.postalCode.trim().toUpperCase(),
+        address: deb.address.trim(),
         hasOwnInsurance: qin.ownInsurance,
         language: lang,
       }),
-    enabled: !!start && !!end && !!modelId && postalValid && modelAvailable && stage !== "done",
+    enabled: !!start && !!end && !!modelId && debReady && modelAvailable && stage !== "done",
     staleTime: 60_000,
     retry: false,
   });
@@ -218,7 +223,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
           </dd>
           <dt className="font-medium text-navy">{t("pub.form.contact")}</dt>
           <dd>
-            {done.request.contactName} · {done.request.company}
+            {done.request.contactName}{done.request.company ? ` · ${done.request.company}` : ""}
             <br />
             {done.request.email}
           </dd>
@@ -386,9 +391,9 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
     <PublicLayout embed={embed}>
       <div ref={topRef} className="scroll-mt-4" />
       <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <section className={embed ? "py-6" : "py-10 sm:py-14"}>
-          <h1 className="text-3xl font-semibold normal-case tracking-normal text-navy sm:text-4xl">{t("pub.heroTitle")}</h1>
-          <p className="mt-3 max-w-2xl text-base text-muted-foreground sm:text-lg">{t("pub.heroSub")}</p>
+        <section className={embed ? "py-5" : "py-8 sm:py-14"}>
+          <h1 className="shard-bar pb-1 text-3xl font-semibold normal-case tracking-normal text-navy sm:text-4xl">{t("pub.heroTitle")}</h1>
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#3d4d5c] sm:text-lg">{t("pub.heroSub")}</p>
         </section>
         {body}
       </div>

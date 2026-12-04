@@ -3,7 +3,7 @@
 
 export const MODULES = [
   "dashboard", "trailers", "models", "maintenance", "documents",
-  "customers", "rentals", "calendar", "agenda", "users", "settings", "booking_requests", "api", "pricing",
+  "customers", "rentals", "calendar", "agenda", "users", "settings", "booking_requests", "api", "pricing", "backup",
 ] as const;
 export type PermModule = (typeof MODULES)[number];
 
@@ -49,14 +49,14 @@ export const SEED_ROLES: { name: string; description: string; permissions: Permi
   {
     name: "Répartiteur",
     description: "Locations, calendrier, livraisons, clients; inventaire en lecture",
-    permissions: [...viewAll(["users", "settings", "api"]), ...edit("rentals", "calendar", "agenda", "customers", "booking_requests")],
+    permissions: [...viewAll(["users", "settings", "api", "backup"]), ...edit("rentals", "calendar", "agenda", "customers", "booking_requests")],
   },
   {
     name: "Mécanicien",
     description: "Remorques, entretien, documents; calendrier en lecture",
-    permissions: [...viewAll(["users", "settings", "booking_requests", "api", "pricing"]), ...edit("trailers", "maintenance", "documents")],
+    permissions: [...viewAll(["users", "settings", "booking_requests", "api", "pricing", "backup"]), ...edit("trailers", "maintenance", "documents")],
   },
-  { name: "Lecture seule", description: "Consultation sans modification", permissions: viewAll(["users", "settings", "booking_requests", "api", "pricing"]) },
+  { name: "Lecture seule", description: "Consultation sans modification", permissions: viewAll(["users", "settings", "booking_requests", "api", "pricing", "backup"]) },
 ];
 
 export const PASSWORD_MIN_LENGTH = 10;

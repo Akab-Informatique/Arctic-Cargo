@@ -73,12 +73,12 @@ export default function LoginPage() {
       <button
         type="button"
         onClick={() => setLocale(lng === "fr" ? "en" : "fr")}
-        className="absolute right-4 top-4 z-10 rounded-md border border-white/20 px-2.5 py-1 text-xs font-medium text-white/80 hover:bg-white/10"
+        className="absolute right-4 top-4 z-10 min-h-10 rounded-md border border-white/30 px-3 py-1 text-xs font-medium text-white hover:bg-white/10"
       >
         {lng === "fr" ? "EN" : "FR"}
       </button>
-      <div className="relative z-10 w-full max-w-sm rounded-xl bg-card p-8 shadow-2xl">
-        <img src="/logo.png" alt="Arctic-Cargo" className="mx-auto mb-4 h-16 w-auto" />
+      <div className="relative z-10 w-full max-w-sm rounded-xl bg-card p-8 shadow-2xl ring-1 ring-white/10">
+        <div className="-mx-8 -mt-8 mb-6 flex items-center justify-center rounded-t-xl bg-navy px-6 py-6"><img src="/logo.png" alt="Arctic Cargo" className="h-16 w-auto" /></div>
         <p className="mb-6 text-center text-sm text-muted-foreground">{t("login.subtitle")}</p>
         {step === "password" ? (
           <form onSubmit={submitPassword} className="space-y-4">

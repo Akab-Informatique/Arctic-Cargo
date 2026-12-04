@@ -13,7 +13,7 @@ import { clientIp, rateHit, rateLimit } from "../lib/auth.ts";
 import { HttpError, bad, param, readJson, readQuery } from "../lib/http.ts";
 import { readAllSettings } from "../lib/finance.ts";
 import { normalizePostalCode } from "../lib/geo.ts";
-import { computeQuote, emailQuote, modelName as lookupModelName, publicQuote, saveQuote } from "../lib/quotes.ts";
+import { computeQuote, emailQuote, publicQuote, saveCallbackLead, saveQuote } from "../lib/quotes.ts";
 import { configFor, versionRow } from "../lib/pricingVersions.ts";
 import { addDaysKey, torontoDateKey, torontoDayStart } from "../lib/scheduling.ts";
 import { blocking, loadAvailabilityData } from "./schedule.ts";
@@ -50,10 +50,18 @@ publicRoutes.use("*", async (c, next) => {
   await next();
 });
 
+/** Name of a model visible on the public page; null for unknown or hidden models. */
+async function lookupModelName(modelId: string) {
+  const [m] = await db().select({ n: schema.trailerModels.name }).from(schema.trailerModels)
+    .where(and(eq(schema.trailerModels.id, modelId), eq(schema.trailerModels.publicVisible, true)));
+  return m?.n ?? null;
+}
+
 /** Models that currently have at least one usable trailer (no count is ever returned). */
 async function activeModels() {
   const rows = await db().select({ m: schema.trailerModels }).from(schema.trailerModels)
     .innerJoin(schema.trailers, and(eq(schema.trailers.modelId, schema.trailerModels.id), eq(schema.trailers.archived, false), ne(schema.trailers.status, "out_of_service")))
+    .where(eq(schema.trailerModels.publicVisible, true))
     .orderBy(asc(schema.trailerModels.name));
   const seen = new Map<string, typeof schema.trailerModels.$inferSelect>();
   for (const r of rows) if (!seen.has(r.m.id)) seen.set(r.m.id, r.m);
@@ -101,13 +109,14 @@ publicRoutes.get("/availability/daily", async (c) => {
   const settings = await readAllSettings();
   const showFew = settings.public_show_few_left === "true";
   const { cand, periods, globalTurn } = await loadAvailabilityData(torontoDayStart(q.start), torontoDayStart(addDaysKey(q.end, 1)), { modelId: q.modelId });
+  const hidden = new Set((await db().select({ id: schema.trailerModels.id }).from(schema.trailerModels).where(eq(schema.trailerModels.publicVisible, false))).map((r) => r.id));
   const byTrailer = new Map<string, typeof periods>();
   for (const x of periods) byTrailer.set(x.p.trailerId, [...(byTrailer.get(x.p.trailerId) ?? []), x]);
   const days = keys.map((date) => {
     const s = torontoDayStart(date), e = torontoDayStart(addDaysKey(date, 1));
     const free = new Map<string, number>();
     for (const x of cand) {
-      if (!x.t.modelId) continue;
+      if (!x.t.modelId || hidden.has(x.t.modelId)) continue;
       if (blocking(byTrailer.get(x.t.id) ?? [], globalTurn, s, e).length === 0) free.set(x.t.modelId, (free.get(x.t.modelId) ?? 0) + 1);
     }
     const models: Record<string, "available" | "few"> = {};
@@ -141,13 +150,19 @@ publicRoutes.get("/availability", async (c) => {
 });
 
 // ── Quotes (postal code required) ────────────────────────────────────────────
+const nameField = (label: string) => z.string().trim().min(1, "requis").max(100, label);
+const phoneField = z.string().trim().max(40).refine((s) => s.replace(/D/g, "").length >= 10, "téléphone invalide");
 const quoteBody = z.object({
+  firstName: nameField("prénom"),
+  lastName: nameField("nom"),
+  phone: phoneField,
+  company: z.string().trim().max(200).default(""),
   modelId: z.string().regex(UUID_RE, "modèle invalide"),
   startDate: DAY,
   endDate: DAY,
   deliveryTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("10:00"),
   postalCode: z.string().trim().min(1).max(20),
-  address: z.string().trim().max(500).default(""),
+  address: z.string().trim().min(1, "requis").max(500),
   hasOwnInsurance: z.union([z.boolean(), z.enum(["yes", "no", "true", "false"]).transform((v) => v === "yes" || v === "true")]).default(false),
   language: z.enum(["fr", "en"]).default("fr"),
 });
@@ -165,11 +180,18 @@ publicRoutes.post("/quote", async (c) => {
   const name = await lookupModelName(b.modelId);
   if (!name) throw bad("Modèle inconnu", "unknown_model");
   const settings = await readAllSettings();
-  if (settings.public_show_prices === "false") return c.json({ outcome: "callback" });
+  const contact = { firstName: b.firstName, lastName: b.lastName, phone: b.phone, company: b.company };
   const req = { modelId: b.modelId, startAt, endAt, postalCode: b.postalCode, address: b.address || null, hasInsuranceProof: b.hasOwnInsurance };
+  if (settings.public_show_prices === "false") {
+    await saveCallbackLead(req, null, { source: "public", language: b.language, modelName: name, contact });
+    return c.json({ outcome: "callback" });
+  }
   const r = await computeQuote(req);
-  if (r.outcome === "callback") return c.json({ outcome: "callback" });
-  const row = await saveQuote(req, r, { source: "public", language: b.language, modelName: name });
+  if (r.outcome === "callback") {
+    await saveCallbackLead(req, r, { source: "public", language: b.language, modelName: name, contact });
+    return c.json({ outcome: "callback" });
+  }
+  const row = await saveQuote(req, r, { source: "public", language: b.language, modelName: name, contact });
   const { disclaimer, ...quote } = publicQuote(row, name, b.startDate, b.endDate, r.config);
   return c.json({ outcome: "priced", quote, disclaimer });
 });
@@ -195,17 +217,17 @@ const bookingBody = z.object({
   modelId: z.string().regex(UUID_RE, "modèle invalide"),
   startDate: DAY,
   endDate: DAY,
-  company: str(200).min(1, "requis"),
-  contactName: str(200).min(1, "requis"),
+  company: str(200).default(""),
+  firstName: str(100).min(1, "requis"),
+  lastName: str(100).min(1, "requis"),
   email: str(200).email("courriel invalide"),
-  phone: str(40).min(7, "téléphone invalide"),
+  phone: phoneField,
   billingAddress: str(500).min(1, "requis"),
   deliveryAddress: str(500).min(1, "requis"),
   deliveryPostalCode: str(20).min(1, "requis"),
   quoteNumber: str(40).default(""),
   quoteToken: str(100).default(""),
   deliveryTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM attendu").default("10:00"),
-  pickupAddress: str(500).default(""),
   hasOwnInsurance: z.enum(["yes", "no", "true", "false"]).default("no").transform((v) => v === "yes" || v === "true"),
   notes: str(2000).default(""),
   language: z.enum(["fr", "en"]).default("fr"),
@@ -230,7 +252,7 @@ publicRoutes.post("/booking-requests", async (c) => {
   const { startAt, endAt } = requestWindow(b.startDate, b.endDate, b.deliveryTime);
   if ((endAt.getTime() - startAt.getTime()) / 86400_000 > 366) throw bad("Plage trop longue");
   const [model] = await db().select().from(schema.trailerModels).where(eq(schema.trailerModels.id, b.modelId));
-  if (!model) throw bad("Modèle inconnu", "unknown_model");
+  if (!model || !model.publicVisible) throw bad("Modèle inconnu", "unknown_model");
 
   const requestId = crypto.randomUUID();
   const upload = form["insuranceFile"];
@@ -262,7 +284,7 @@ publicRoutes.post("/booking-requests", async (c) => {
     const same = !!seen && seen.source === "public" && seen.accessToken === b.quoteToken && i.modelId === b.modelId && i.startAt === startAt.toISOString()
       && i.endAt === endAt.toISOString() && normalizePostalCode(i.postalCode) === normalizePostalCode(b.deliveryPostalCode) && !!i.hasInsuranceProof === proof
       && Number(seen.total) === qres.breakdown.total;
-    quoteRow = same ? seen : await saveQuote(qreq, qres, { source: "public", language: b.language, modelName: model.name });
+    quoteRow = same ? seen : await saveQuote(qreq, qres, { source: "public", language: b.language, modelName: model.name, contact: { firstName: b.firstName, lastName: b.lastName, phone: b.phone, company: b.company } });
   }
   const est = qres.outcome === "priced"
     ? { subtotal: qres.breakdown.subtotal, total: qres.breakdown.total, days: qres.breakdown.days }
@@ -271,9 +293,9 @@ publicRoutes.post("/booking-requests", async (c) => {
     quoteId: quoteRow?.id ?? null, deliveryPostalCode: normalizePostalCode(b.deliveryPostalCode)!,
 
     id: requestId, status: "new" as const, modelId: b.modelId, startDate: b.startDate, endDate: b.endDate,
-    company: b.company, contactName: b.contactName, email: b.email.toLowerCase(), phone: b.phone,
+    company: b.company, firstName: b.firstName, lastName: b.lastName, contactName: `${b.firstName} ${b.lastName}`.trim(), email: b.email.toLowerCase(), phone: b.phone,
     billingAddress: b.billingAddress, deliveryAddress: b.deliveryAddress, deliveryTime: b.deliveryTime,
-    pickupAddress: b.pickupAddress || b.deliveryAddress, hasOwnInsurance: b.hasOwnInsurance || !!file,
+    pickupAddress: b.deliveryAddress, hasOwnInsurance: b.hasOwnInsurance || !!file,
     insuranceFileId: file?.id ?? null, notes: b.notes, language: b.language,
     priceEstimate: est ? { ...est, quoteNumber: quoteRow?.number } : { callback: qres.outcome === "callback" ? qres.reason : null },
     ip: ip(c), userAgent: (c.req.header("user-agent") ?? "").slice(0, 300),

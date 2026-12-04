@@ -103,6 +103,8 @@ export const trailerModels = pgTable("trailer_models", {
   tempMinC: doublePrecision("temp_min_c"),
   tempMaxC: doublePrecision("temp_max_c"),
   capacityNotes: text("capacity_notes").notNull().default(""),
+  /** false = hidden from the public page (staff screens and MCP still see it). */
+  publicVisible: boolean("public_visible").notNull().default(true),
   /** Optional per-model pricing overrides (partial PricingRules in dollars); missing keys use the global settings. */
   pricing: jsonb("pricing").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
   createdAt: createdAt(),
@@ -244,13 +246,17 @@ export const rentalPayments = pgTable("rental_payments", {
   rentalId: uuid("rental_id").notNull().references(() => rentals.id, { onDelete: "cascade" }),
   kind: text("kind", { enum: ["deposit", "balance", "refund", "other"] }).notNull(),
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
-  method: text("method", { enum: ["cash", "cheque", "transfer", "card", "other"] }).notNull().default("other"),
+  method: text("method", { enum: ["cash", "cheque", "transfer", "card", "stripe", "other"] }).notNull().default("other"),
   paidAt: ts("paid_at").notNull().defaultNow(),
   reference: text("reference").notNull().default(""),
   notes: text("notes").notNull().default(""),
   recordedBy: uuid("recorded_by").references(() => users.id),
   createdAt: createdAt(),
-}, (t) => [index("rental_payments_rental_idx").on(t.rentalId)]);
+}, (t) => [
+  index("rental_payments_rental_idx").on(t.rentalId),
+  /** A Stripe payment intent is recorded once (webhook idempotency). */
+  uniqueIndex("rental_payments_stripe_ref_uq").on(t.reference).where(sql`method = 'stripe' and reference <> ''`),
+]);
 
 export const emailLog = pgTable("email_log", {
   id: id(),
@@ -318,6 +324,8 @@ export const bookingRequests = pgTable("booking_requests", {
   endDate: text("end_date").notNull(),
   company: text("company").notNull().default(""),
   contactName: text("contact_name").notNull().default(""),
+  firstName: text("first_name").notNull().default(""),
+  lastName: text("last_name").notNull().default(""),
   email: text("email").notNull().default(""),
   phone: text("phone").notNull().default(""),
   billingAddress: text("billing_address").notNull().default(""),
@@ -384,6 +392,11 @@ export const quotes = pgTable("quotes", {
   rentalId: uuid("rental_id"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   emailSends: integer("email_sends").notNull().default(0),
+  /** Lead contact captured before the price is shown (public quotes and callbacks). Never returned publicly. */
+  firstName: text("first_name").notNull().default(""),
+  lastName: text("last_name").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  company: text("company").notNull().default(""),
   createdAt: createdAt(),
 }, (t) => [index("quotes_created_idx").on(t.createdAt)]);
 
@@ -420,3 +433,33 @@ export const oauthTokens = pgTable("oauth_tokens", {
   lastUsedAt: ts("last_used_at"),
   revokedAt: ts("revoked_at"),
 }, (t) => [index("oauth_tokens_user_idx").on(t.userId)]);
+
+// ── Stripe online payments ───────────────────────────────────────────────────
+/** One Stripe Checkout Session (payment link) sent to a customer for a rental. */
+export const stripeCheckoutSessions = pgTable("stripe_checkout_sessions", {
+  id: id(),
+  rentalId: uuid("rental_id").notNull().references(() => rentals.id, { onDelete: "cascade" }),
+  bookingRequestId: uuid("booking_request_id"),
+  stripeSessionId: text("stripe_session_id").notNull().unique(),
+  kind: text("kind", { enum: ["deposit", "balance", "other"] }).notNull(),
+  source: text("source", { enum: ["staff", "accept", "auto"] }).notNull().default("staff"),
+  status: text("status", { enum: ["open", "completed", "expired"] }).notNull().default("open"),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  currency: text("currency").notNull().default("cad"),
+  url: text("url").notNull().default(""),
+  mode: text("mode").notNull().default("test"), // test | live
+  customerEmail: text("customer_email").notNull().default(""),
+  language: text("language").notNull().default("fr"),
+  paymentIntentId: text("payment_intent_id").notNull().default(""),
+  expiresAt: ts("expires_at"),
+  paidAt: ts("paid_at"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [index("stripe_sessions_rental_idx").on(t.rentalId)]);
+
+/** Webhook event ids already processed (idempotency). */
+export const stripeEvents = pgTable("stripe_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  processedAt: ts("processed_at").notNull().defaultNow(),
+});

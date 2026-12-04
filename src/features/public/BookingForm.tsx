@@ -10,14 +10,14 @@ import { formatBytes, formatDate } from "@/lib/format";
 import { PublicApiError, publicApi, type BookingResponse, type PublicModel, type PublicQuoteResponse } from "./api";
 import { fileProblem } from "./lib";
 import "./i18n.quote";
-import { POSTAL_RE, money2, type QuoteInputs } from "./QuotePanel";
+import { POSTAL_RE, money2, phoneOk, type QuoteInputs } from "./QuotePanel";
 
 type FieldName =
-  | "company" | "contactName" | "email" | "phone" | "billingAddress"
-  | "deliveryPostalCode" | "deliveryAddress" | "deliveryTime" | "pickupAddress" | "insuranceFile" | "consent";
+  | "company" | "firstName" | "lastName" | "email" | "phone" | "billingAddress"
+  | "deliveryPostalCode" | "deliveryAddress" | "deliveryTime" | "insuranceFile" | "consent";
 const STEP_FIELDS: FieldName[][] = [
-  ["company", "contactName", "email", "phone", "billingAddress"],
-  ["deliveryPostalCode", "deliveryAddress", "deliveryTime", "pickupAddress", "insuranceFile"],
+  ["firstName", "lastName", "company", "email", "phone", "billingAddress"],
+  ["deliveryPostalCode", "deliveryAddress", "deliveryTime", "insuranceFile"],
   ["consent"],
 ];
 const stepOfField = (f: string) => STEP_FIELDS.findIndex((s) => (s as string[]).includes(f));
@@ -61,10 +61,9 @@ export default function BookingForm(p: Props) {
   const lang = i18n.language === "en" ? "en" : "fr";
   const [step, setStep] = useState(0);
   const [v, setV] = useState({
-    company: "", contactName: "", email: "", phone: "", billingAddress: "",
-    deliveryAddress: "", deliveryTime: "10:00", pickupAddress: "", notes: "", website: "",
+    email: "", billingAddress: "",
+    deliveryAddress: "", deliveryTime: "10:00", notes: "", website: "",
   });
-  const [pickupSame, setPickupSame] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
@@ -73,6 +72,8 @@ export default function BookingForm(p: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
+  // First name, last name, phone and company are shared with the price step: nothing to retype.
+  const shared = (k: "firstName" | "lastName" | "phone" | "company") => (e: React.ChangeEvent<HTMLInputElement>) => p.onInputs({ ...p.inputs, [k]: e.target.value });
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
   const e_ = (k: FieldName) => (errors[k]?.startsWith("postal") ? t(`pubq.${errors[k]}`) : t(`pub.form.errors.${errors[k]}`, { defaultValue: errors[k] ?? "" }));
   const aria = (k: FieldName, hint?: boolean) => ({
@@ -91,19 +92,18 @@ export default function BookingForm(p: Props) {
       if (!val.trim()) r[k] = "required";
     };
     if (s === 0) {
-      req("company", v.company);
-      req("contactName", v.contactName);
+      req("firstName", p.inputs.firstName);
+      req("lastName", p.inputs.lastName);
       req("email", v.email);
       if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) r.email = "email";
-      req("phone", v.phone);
-      if (v.phone.trim() && v.phone.replace(/\D/g, "").length < 7) r.phone = "phone";
+      req("phone", p.inputs.phone);
+      if (p.inputs.phone.trim() && !phoneOk(p.inputs.phone)) r.phone = "phone";
       req("billingAddress", v.billingAddress);
     } else if (s === 1) {
       req("deliveryAddress", v.deliveryAddress);
       if (!p.inputs.postalCode.trim()) r.deliveryPostalCode = "postalRequired";
       else if (!POSTAL_RE.test(p.inputs.postalCode.trim())) r.deliveryPostalCode = "postalBad";
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.deliveryTime)) r.deliveryTime = v.deliveryTime ? "time" : "required";
-      if (!pickupSame) req("pickupAddress", v.pickupAddress);
       if (file) {
         const pr = fileProblem(file);
         if (pr) r.insuranceFile = pr === "type" ? "fileType" : "fileSize";
@@ -141,10 +141,11 @@ export default function BookingForm(p: Props) {
     fd.set("modelId", p.model.id);
     fd.set("startDate", p.start);
     fd.set("endDate", p.end);
-    fd.set("company", v.company.trim());
-    fd.set("contactName", v.contactName.trim());
+    fd.set("company", p.inputs.company.trim());
+    fd.set("firstName", p.inputs.firstName.trim());
+    fd.set("lastName", p.inputs.lastName.trim());
     fd.set("email", v.email.trim());
-    fd.set("phone", v.phone.trim());
+    fd.set("phone", p.inputs.phone.trim());
     fd.set("billingAddress", v.billingAddress.trim());
     fd.set("deliveryAddress", v.deliveryAddress.trim());
     fd.set("deliveryPostalCode", p.inputs.postalCode.trim().toUpperCase());
@@ -153,7 +154,6 @@ export default function BookingForm(p: Props) {
       fd.set("quoteToken", p.quoteResult.quote.token);
     }
     fd.set("deliveryTime", v.deliveryTime);
-    fd.set("pickupAddress", pickupSame ? "" : v.pickupAddress.trim());
     fd.set("hasOwnInsurance", p.inputs.ownInsurance ? "yes" : "no");
     if (file) fd.set("insuranceFile", file);
     fd.set("notes", v.notes.trim());
@@ -241,17 +241,20 @@ export default function BookingForm(p: Props) {
         )}
 
         <div className={cn("grid gap-5 sm:grid-cols-2", step !== 0 && "hidden")}>
-          <Field id="f-company" label={t("pub.form.company")} error={errors.company && e_("company")}>
-            <Input {...aria("company")} className={input} value={v.company} onChange={set("company")} autoComplete="organization" />
+          <Field id="f-firstName" label={t("pubq.firstName")} error={errors.firstName && e_("firstName")}>
+            <Input {...aria("firstName")} className={input} value={p.inputs.firstName} onChange={shared("firstName")} autoComplete="given-name" />
           </Field>
-          <Field id="f-contactName" label={t("pub.form.contactName")} error={errors.contactName && e_("contactName")}>
-            <Input {...aria("contactName")} className={input} value={v.contactName} onChange={set("contactName")} autoComplete="name" />
+          <Field id="f-lastName" label={t("pubq.lastName")} error={errors.lastName && e_("lastName")}>
+            <Input {...aria("lastName")} className={input} value={p.inputs.lastName} onChange={shared("lastName")} autoComplete="family-name" />
+          </Field>
+          <Field id="f-company" label={t("pubq.company")} optional>
+            <Input {...aria("company")} className={input} value={p.inputs.company} onChange={shared("company")} autoComplete="organization" />
           </Field>
           <Field id="f-email" label={t("pub.form.email")} error={errors.email && e_("email")}>
             <Input {...aria("email")} className={input} type="email" inputMode="email" value={v.email} onChange={set("email")} autoComplete="email" />
           </Field>
           <Field id="f-phone" label={t("pub.form.phone")} error={errors.phone && e_("phone")}>
-            <Input {...aria("phone")} className={input} type="tel" inputMode="tel" value={v.phone} onChange={set("phone")} autoComplete="tel" />
+            <Input {...aria("phone")} className={input} type="tel" inputMode="tel" value={p.inputs.phone} onChange={shared("phone")} autoComplete="tel" />
           </Field>
           <div className="sm:col-span-2">
             <Field id="f-billingAddress" label={t("pub.form.billingAddress")} error={errors.billingAddress && e_("billingAddress")}>
@@ -272,19 +275,7 @@ export default function BookingForm(p: Props) {
           <Field id="f-deliveryTime" label={t("pub.form.deliveryTime")} error={errors.deliveryTime && e_("deliveryTime")}>
             <Input {...aria("deliveryTime")} className={input} type="time" value={v.deliveryTime} onChange={set("deliveryTime")} />
           </Field>
-          <div className="flex items-end pb-2 sm:col-span-2">
-            <label className="flex cursor-pointer items-center gap-3 text-sm">
-              <Checkbox checked={pickupSame} onCheckedChange={(c) => setPickupSame(c === true)} className="size-5" />
-              {t("pub.form.pickupSame")}
-            </label>
-          </div>
-          {!pickupSame && (
-            <div className="sm:col-span-2">
-              <Field id="f-pickupAddress" label={t("pub.form.pickupAddress")} error={errors.pickupAddress && e_("pickupAddress")}>
-                <Input {...aria("pickupAddress")} className={input} value={v.pickupAddress} onChange={set("pickupAddress")} />
-              </Field>
-            </div>
-          )}
+          <p className="text-sm text-muted-foreground sm:col-span-2">{t("pub.form.pickupNote")}</p>
           <fieldset className="sm:col-span-2">
             <legend className="mb-2 text-sm font-medium text-navy">{t("pub.form.insurance")}</legend>
             <div className="flex gap-3">
@@ -360,16 +351,16 @@ export default function BookingForm(p: Props) {
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.contact")}</dt>
             <dd>
-              {v.contactName} · {v.company}
+              {`${p.inputs.firstName.trim()} ${p.inputs.lastName.trim()}`}{p.inputs.company.trim() ? ` · ${p.inputs.company.trim()}` : ""}
               <br />
-              {v.email} · {v.phone}
+              {v.email} · {p.inputs.phone}
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.delivery")}</dt>
             <dd>
               {v.deliveryAddress} · {v.deliveryTime}
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.pickup")}</dt>
-            <dd>{pickupSame ? t("pub.form.pickupSameShort") : v.pickupAddress}</dd>
+            <dd>{t("pub.form.pickupSameShort")}</dd>
           </dl>
           <p className="rounded-lg border-l-4 border-navy bg-white p-4 text-sm leading-relaxed">{t("pub.form.policy")}</p>
           <div>

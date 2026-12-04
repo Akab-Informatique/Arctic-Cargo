@@ -14,7 +14,7 @@ function Shell({ title, help, children }: { title: string; help: string; childre
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <img src="/logo.png" alt="Arctic-Cargo" className="mb-2 h-12 w-auto self-start" />
+          <div className="-mx-6 -mt-6 mb-2 flex items-center justify-center rounded-t-xl bg-navy px-6 py-5"><img src="/logo.png" alt="Arctic Cargo" className="h-14 w-auto" /></div>
           <CardTitle className="text-xl">{title}</CardTitle>
           <p className="text-sm text-muted-foreground">{help}</p>
         </CardHeader>

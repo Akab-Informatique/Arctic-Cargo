@@ -35,6 +35,13 @@ export function QuoteCard({ quote: q }: { quote: StoredQuote }) {
       <p className="text-xs text-muted-foreground">
         {t("bq.number")} : {q.number}{q.validUntil ? ` · ${t("bq.validUntil")} ${formatDate(q.validUntil.slice(0, 10))}` : ""} · {t(`bq.outcomes.${q.outcome}`)}
       </p>
+      {q.firstName || q.lastName || q.phone || q.company ? (
+        <p className="text-sm">
+          <span className="font-medium">{`${q.firstName ?? ""} ${q.lastName ?? ""}`.trim()}</span>
+          {q.company ? ` · ${q.company}` : ""}
+          {q.phone ? <> · <a className="text-primary underline" href={`tel:${q.phone}`}>{q.phone}</a></> : null}
+        </p>
+      ) : null}
       {q.outcome === "callback" || dCallback ? (
         <p role="alert" className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
           {t("bq.callback")}{dCallback ? ` (${t(`bq.callbackReason.${dCallback.reason}`, { defaultValue: dCallback.reason })})` : ""}

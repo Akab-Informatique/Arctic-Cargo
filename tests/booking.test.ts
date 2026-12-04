@@ -12,9 +12,9 @@ let seq = 0;
 
 function form(over: Record<string, string | File | undefined> = {}) {
   const base: Record<string, string | File | undefined> = {
-    modelId: modelA, startDate: addDays(40), endDate: addDays(43), company: "Acme Inc.", contactName: "Jeanne Client",
+    modelId: modelA, startDate: addDays(40), endDate: addDays(43), company: "Acme Inc.", firstName: "Jeanne", lastName: "Client",
     email: "jeanne@acme.example", phone: "514-555-0100", billingAddress: "1 rue Facture, Montréal", deliveryAddress: "2 rue Livraison, Laval", deliveryPostalCode: "J7Y 2K1",
-    deliveryTime: "10:00", pickupAddress: "", hasOwnInsurance: "no", notes: "Merci", language: "fr", consent: "true", website: "", ...over,
+    deliveryTime: "10:00", pickupAddress: "999 Autre rue, Montréal", hasOwnInsurance: "no", notes: "Merci", language: "fr", consent: "true", website: "", ...over,
   };
   const f = new FormData();
   for (const [k, v] of Object.entries(base)) if (v !== undefined) f.append(k, v as string | Blob);

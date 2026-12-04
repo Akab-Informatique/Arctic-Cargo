@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  CalendarDays, CalendarSearch, Inbox, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, Menu, Sparkles, ScrollText, Settings, ShipWheel, Tag, Truck, UserCircle, Users, Wrench,
+  CalendarDays, CalendarSearch, DatabaseBackup, Inbox, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, Menu, Sparkles, ScrollText, Settings, ShipWheel, Tag, Truck, UserCircle, Users, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, useCan } from "@/lib/auth";
@@ -38,6 +38,7 @@ const ADMIN: NavEntry[] = [
   { to: "/admin/users", labelKey: "nav.users", icon: ShipWheel, gate: { module: "users" } },
   { to: "/admin/settings", labelKey: "nav.settings", icon: Settings, gate: { module: "settings" } },
   { to: "/admin/api", labelKey: "nav.apiAdmin", icon: KeyRound, gate: { module: "api" } },
+  { to: "/admin/backup", labelKey: "nav.backup", icon: DatabaseBackup, gate: { module: "backup" } },
   { to: "/admin/audit", labelKey: "nav.audit", icon: ScrollText, gate: { flag: "audit.view" } },
 ];
 
@@ -62,12 +63,12 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-          isActive ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_3px_0_0_var(--sidebar-primary)]" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-white",
+          "flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
+          isActive ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground shadow-[inset_3px_0_0_var(--sidebar-primary)]" : "text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-white",
         )
       }
     >
-      <e.icon className="size-4 shrink-0" />
+      <e.icon className="size-[1.1rem] shrink-0" aria-hidden="true" />
       <span className="flex-1">{t(e.labelKey)}</span>
       {e.badge === "bookingNew" && badgeCount > 0 ? (
         <span
@@ -84,7 +85,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
       {main.map(link)}
       {admin.length > 0 && (
         <>
-          <p className="mt-5 mb-1 px-3 text-[0.65rem] font-medium uppercase tracking-widest text-sidebar-foreground/50">{t("nav.settingsGroup")}</p>
+          <p className="mt-5 mb-1 px-3 text-[0.7rem] font-semibold uppercase tracking-widest text-sidebar-foreground/60">{t("nav.settingsGroup")}</p>
           {admin.map(link)}
         </>
       )}
@@ -95,8 +96,9 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <Link to="/" onClick={onNavigate} className="flex items-center justify-center border-b border-sidebar-border px-4 py-4">
-        <img src="/logo.png" alt="Arctic-Cargo" className="h-14 w-auto" />
+      <Link to="/" onClick={onNavigate} className="relative flex items-center justify-center border-b border-sidebar-border bg-navy px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <img src="/logo.png" alt="Arctic Cargo" className="h-14 w-auto" />
+        <span aria-hidden="true" className="absolute bottom-0 left-0 h-[3px] w-16 bg-primary [clip-path:polygon(0_0,100%_0,calc(100%-8px)_100%,0_100%)]" />
       </Link>
       <ScrollArea className="min-h-0 flex-1"><NavList onNavigate={onNavigate} /></ScrollArea>
     </div>
@@ -115,7 +117,7 @@ export default function AppLayout() {
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[16rem_1fr]">
       <aside className="sticky top-0 hidden h-screen lg:block"><SidebarContent /></aside>
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-navy px-4 text-white">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-sidebar-border bg-navy px-4 text-white shadow-card">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="text-white hover:bg-white/10 hover:text-white lg:hidden" aria-label={t("nav.openMenu")}>
@@ -128,7 +130,7 @@ export default function AppLayout() {
               <SidebarContent onNavigate={() => setOpen(false)} />
             </SheetContent>
           </Sheet>
-          <Link to="/" className="lg:hidden"><img src="/logo.png" alt="Arctic-Cargo" className="h-8 w-auto" /></Link>
+          <Link to="/" className="lg:hidden"><img src="/logo.png" alt="Arctic Cargo" className="h-8 w-auto" /></Link>
           <div className="flex-1" />
           <Button
             variant="ghost" size="sm" className="text-white hover:bg-white/10 hover:text-white"
@@ -157,7 +159,7 @@ export default function AppLayout() {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main className="min-w-0 flex-1 p-4 sm:p-6"><Outlet /></main>
+        <main id="main" className="mx-auto w-full min-w-0 max-w-[88rem] flex-1 p-4 sm:p-6 lg:p-8"><Outlet /></main>
       </div>
     </div>
   );

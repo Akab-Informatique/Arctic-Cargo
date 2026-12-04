@@ -1,0 +1,61 @@
+import { addTranslations } from "@/i18n";
+
+addTranslations("fr", "translation", {
+  nav: { backup: "Sauvegarde" },
+  roles: { modules: { backup: "Sauvegarde (export / import)" } },
+  backup: {
+    title: "Sauvegarde",
+    subtitle: "Exportez les données de cette instance ou remplacez-les par celles d'un fichier (ex. : du local vers la production).",
+    exportTitle: "Exporter les données",
+    exportText: "Télécharge un fichier JSON avec toutes les données d'affaires (remorques, clients, locations, soumissions, tarifs, paramètres, journal, fichiers téléversés). Les utilisateurs, rôles, mots de passe, clés API et intégrations ne sont jamais inclus.",
+    exportBtn: "Exporter les données", exporting: "Exportation…", exported: "Fichier exporté",
+    importTitle: "Importer", importText: "Remplace toutes les données d'affaires de CE serveur par le contenu d'un fichier exporté. Les utilisateurs et intégrations de ce serveur sont conservés.",
+    fileLabel: "Fichier de sauvegarde (.json)",
+    invalidFile: "Ce fichier n'est pas une sauvegarde Arctic-Cargo valide.",
+    badVersion: "Version de sauvegarde non supportée.",
+    schemaMismatch: "Schéma incompatible : le fichier est en {{file}}, ce serveur est en {{server}}. Mettez les deux instances à la même version avant d'importer.",
+    preview: "Contenu du fichier", exportedAt: "Exporté le", schema: "Schéma", table: "Table", rows: "Lignes", total: "Total",
+    warning: "Attention : toutes les données d'affaires actuelles de ce serveur seront remplacées. Une copie de sécurité automatique est faite juste avant l'importation.",
+    confirmLabel: "Tapez {{word}} pour confirmer",
+    importBtn: "Importer et remplacer", importing: "Importation…",
+    done: "Importation terminée", doneText: "Copie de sécurité créée : {{name}}. Fichiers téléversés restaurés : {{files}}.",
+    tables: {
+      settings: "Paramètres", trailer_models: "Modèles de remorque", trailers: "Remorques", customers: "Clients", delivery_zones: "Zones de livraison (anciennes)",
+      pricing_versions: "Versions de tarification", quotes: "Soumissions", files: "Fichiers", documents: "Documents", maintenance_records: "Historique d'entretien",
+      maintenance_due: "Entretiens à venir", rentals: "Locations", trailer_periods: "Périodes (locations, blocs, retenues)", rental_payments: "Paiements",
+      booking_requests: "Demandes de réservation", email_log: "Courriels envoyés", audit_log: "Journal d'audit", geocode_cache: "Cache de géocodage",
+    },
+    backupsTitle: "Copies de sécurité automatiques", backupsEmpty: "Aucune copie de sécurité pour l'instant.",
+    backupsHelp: "Créées automatiquement juste avant chaque importation.", download: "Télécharger", created: "Créée le", file: "Fichier", size: "Taille",
+  },
+});
+
+addTranslations("en", "translation", {
+  nav: { backup: "Backup" },
+  roles: { modules: { backup: "Backup (export / import)" } },
+  backup: {
+    title: "Backup",
+    subtitle: "Export this instance's data, or replace it with the data of a file (e.g. local to production).",
+    exportTitle: "Export data",
+    exportText: "Downloads a JSON file with all business data (trailers, customers, rentals, quotes, pricing, settings, log, uploaded files). Users, roles, passwords, API keys and integrations are never included.",
+    exportBtn: "Export data", exporting: "Exporting…", exported: "File exported",
+    importTitle: "Import", importText: "Replaces ALL business data of THIS server with the content of an exported file. This server's users and integrations are kept.",
+    fileLabel: "Backup file (.json)",
+    invalidFile: "This file is not a valid Arctic-Cargo backup.",
+    badVersion: "Unsupported backup version.",
+    schemaMismatch: "Incompatible schema: the file is {{file}}, this server is {{server}}. Bring both instances to the same version before importing.",
+    preview: "File content", exportedAt: "Exported on", schema: "Schema", table: "Table", rows: "Rows", total: "Total",
+    warning: "Warning: all current business data on this server will be replaced. An automatic safety copy is made just before the import.",
+    confirmLabel: "Type {{word}} to confirm",
+    importBtn: "Import and replace", importing: "Importing…",
+    done: "Import complete", doneText: "Safety copy created: {{name}}. Uploaded files restored: {{files}}.",
+    tables: {
+      settings: "Settings", trailer_models: "Trailer models", trailers: "Trailers", customers: "Customers", delivery_zones: "Delivery zones (legacy)",
+      pricing_versions: "Pricing versions", quotes: "Quotes", files: "Files", documents: "Documents", maintenance_records: "Maintenance history",
+      maintenance_due: "Upcoming maintenance", rentals: "Rentals", trailer_periods: "Periods (rentals, blocks, holds)", rental_payments: "Payments",
+      booking_requests: "Booking requests", email_log: "Emails sent", audit_log: "Audit log", geocode_cache: "Geocode cache",
+    },
+    backupsTitle: "Automatic backups", backupsEmpty: "No backup yet.",
+    backupsHelp: "Created automatically right before every import.", download: "Download", created: "Created", file: "File", size: "Size",
+  },
+});

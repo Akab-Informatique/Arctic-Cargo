@@ -80,7 +80,26 @@ async function nextNumber(): Promise<string> {
   return `S-${new Date().getFullYear()}-${String(n).padStart(6, "0")}`;
 }
 
-export type SaveOpts = { source: "public" | "internal" | "mcp"; createdBy?: string | null; language?: string; modelName?: string | null };
+export type LeadContact = { firstName: string; lastName: string; phone: string; company?: string };
+export type SaveOpts = { source: "public" | "internal" | "mcp"; createdBy?: string | null; language?: string; modelName?: string | null; contact?: LeadContact };
+
+const contactCols = (c?: LeadContact) => ({ firstName: c?.firstName ?? "", lastName: c?.lastName ?? "", phone: c?.phone ?? "", company: c?.company ?? "" });
+
+/** Lightweight lead: a "callback" quote row (no price) so staff can call the person back. */
+export async function saveCallbackLead(req: QuoteRequest, r: QuoteResult | null, o: SaveOpts): Promise<QuoteRow> {
+  const [row] = await db().insert(schema.quotes).values({
+    number: await nextNumber(), accessToken: crypto.randomBytes(18).toString("base64url"), pricingVersionId: r?.versionId ?? null,
+    source: o.source, outcome: "callback", language: o.language ?? "fr", createdBy: o.createdBy ?? null,
+    inputs: {
+      modelId: req.modelId ?? null, modelName: o.modelName ?? null, startAt: req.startAt.toISOString(), endAt: req.endAt.toISOString(),
+      postalCode: req.postalCode ?? null, address: req.address ?? null, hasInsuranceProof: !!req.hasInsuranceProof, zoneId: null,
+      ...(r && r.outcome === "callback" ? { callbackReason: r.reason } : { callbackReason: "prices_hidden" }),
+    },
+    geo: (r?.geo ?? null) as unknown as Record<string, unknown> | null, delivery: (r?.delivery ?? null) as unknown as Record<string, unknown> | null,
+    ...contactCols(o.contact),
+  }).returning();
+  return row;
+}
 
 /** Persists a priced result as a numbered quote. */
 export async function saveQuote(req: QuoteRequest, r: Extract<QuoteResult, { outcome: "priced" }>, o: SaveOpts): Promise<QuoteRow> {
@@ -96,6 +115,7 @@ export async function saveQuote(req: QuoteRequest, r: Extract<QuoteResult, { out
     breakdown: r.breakdown as unknown as Record<string, unknown>,
     total: r.breakdown.total.toFixed(2), deposit: r.breakdown.deposit.toFixed(2),
     validUntil: new Date(Date.now() + validDays * 86_400_000),
+    ...contactCols(o.contact),
   }).returning();
   return row;
 }

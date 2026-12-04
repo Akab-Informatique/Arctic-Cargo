@@ -4,7 +4,7 @@
 
 /* Arctic-Cargo: navy #0D1C2C, ice blue #67B1E2, pale blue #C0DFF3, page #EEF6FC, text #333 */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --background: #eef6fc;
   --foreground: #333333;
   --card: #ffffff;
@@ -16,15 +16,20 @@
   --secondary: #c0dff3;
   --secondary-foreground: #0d1c2c;
   --muted: #e1eff9;
-  --muted-foreground: #5b6b7a;
+  --muted-foreground: #475766;
   --accent: #c0dff3;
   --accent-foreground: #0d1c2c;
-  --destructive: #d13b3b;
+  --destructive: #c42f2f;
   --border: #d3e4f1;
   --input: #c3d9ea;
-  --ring: #67b1e2;
-  --success: #1f9d55;
-  --warning: #d98b0b;
+  --ring: #2a78b0;
+  --brand-deep: #1b5f8f;
+  --success: #1a7f45;
+  --warning: #b7740a;
+  --info: #1b5f8f;
+  --hold: #6d4fc2;
+  --shadow-card: 0 1px 2px rgb(13 28 44 / 0.06), 0 1px 3px rgb(13 28 44 / 0.04);
+  --shadow-pop: 0 8px 24px -6px rgb(13 28 44 / 0.22);
   --navy: #0d1c2c;
   --navy-2: #16304a;
   --sidebar: #0d1c2c;
@@ -58,6 +63,11 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-hold: var(--hold);
+  --color-brand-deep: var(--brand-deep);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
   --color-navy: var(--navy);
   --color-navy-2: var(--navy-2);
   --color-sidebar: var(--sidebar);
@@ -79,11 +89,48 @@
   }
   html {
     color-scheme: light;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    line-height: 1.55;
+    font-feature-settings: "tnum" 1, "cv11" 1;
   }
+  /* Thin uppercase headings = Arctic Cargo signature; consistent type scale */
   h1, h2, h3 {
-    @apply uppercase font-light tracking-wide;
+    @apply uppercase font-light tracking-wide text-navy;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  h1 { font-size: 1.5rem; letter-spacing: 0.06em; }
+  h2 { font-size: 0.95rem; font-weight: 400; letter-spacing: 0.08em; }
+  h3 { font-size: 0.875rem; font-weight: 500; }
+  a { text-underline-offset: 3px; }
+  /* Always-visible keyboard focus, AA against light and navy surfaces */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .bg-navy :focus-visible, .bg-sidebar :focus-visible, [data-slot="sheet-content"] :focus-visible {
+    outline-color: var(--primary);
+  }
+  ::selection { background: var(--secondary); color: var(--navy); }
+  /* Readable, dense tables everywhere */
+  table { border-collapse: separate; border-spacing: 0; }
+  thead th { position: sticky; top: 0; z-index: 1; background: color-mix(in oklab, var(--secondary) 45%, white); color: var(--navy-2); border-bottom: 1px solid var(--border); }
+  tbody tr { transition: background-color .12s; }
+  tbody tr:hover { background: color-mix(in oklab, var(--muted) 55%, white); }
+  tbody td { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   }
 }
+
+@layer components {
+  /* Ice-shard motif: angular cut corner */
+  .shard-corner { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
+  .shard-bar { position: relative; }
+  .shard-bar::after { content: ""; position: absolute; left: 0; bottom: -6px; height: 3px; width: 2.5rem; background: var(--primary); clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .skeleton-shimmer { background: linear-gradient(90deg, var(--muted) 25%, color-mix(in oklab, var(--muted) 40%, white) 50%, var(--muted) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+}
+@keyframes shimmer { to { background-position: -200% 0; } }

@@ -156,7 +156,6 @@ export default function RentalForm() {
   const [deliveryAddress, setDeliveryAddress] = useState(() => (editing ? "" : sp.get("deliveryAddress") ?? ""));
   const [deliveryAt, setDeliveryAt] = useState(() => at10(toLocalInput(sp.get("start"))));
   const [deliveryAssignedTo, setDeliveryAssignedTo] = useState("");
-  const [pickupAddress, setPickupAddress] = useState(() => (editing ? "" : sp.get("pickupAddress") ?? sp.get("deliveryAddress") ?? ""));
   const [pickupAt, setPickupAt] = useState(() => at10(toLocalInput(sp.get("end"))));
   const [pickupAssignedTo, setPickupAssignedTo] = useState("");
   const [status, setStatus] = useState<RentalStatus>("tentative");
@@ -177,7 +176,7 @@ export default function RentalForm() {
   useEffect(() => {
     if (!editing && !insTouched.current && customerFull.data) setPricing((x) => ({ ...x, hasInsurance: !!customerFull.data.insuranceValid }));
   }, [editing, customerFull.data]);
-  const touched = useRef({ pickupAddress: !!sp.get("pickupAddress"), deliveryAt: false, pickupAt: false });
+  const touched = useRef({ deliveryAt: false, pickupAt: false });
   // prefill the customer from ?customerId= (new rental only)
   const prefillCustomerId = editing ? null : sp.get("customerId");
   const prefillCustomer = useQuery({
@@ -193,7 +192,7 @@ export default function RentalForm() {
     const r = existing.data;
     if (!r || loaded.current) return;
     loaded.current = true;
-    touched.current = { pickupAddress: true, deliveryAt: true, pickupAt: true };
+    touched.current = { deliveryAt: true, pickupAt: true };
     setCustomer({ id: r.customerId, label: r.customerCompany ?? "" });
     setTrailerId(r.trailerId);
     setStart(toLocalInput(r.startAt));
@@ -201,7 +200,6 @@ export default function RentalForm() {
     setDeliveryAddress(r.deliveryAddress ?? "");
     setDeliveryAt(toLocalInput(r.deliveryAt));
     setDeliveryAssignedTo(r.deliveryAssignedTo ?? "");
-    setPickupAddress(r.pickupAddress ?? "");
     setPickupAt(toLocalInput(r.pickupAt));
     setPickupAssignedTo(r.pickupAssignedTo ?? "");
     setStatus(r.status);
@@ -266,7 +264,7 @@ export default function RentalForm() {
       ...pricingBody,
       customerId: customer.id, trailerId, startAt: s, endAt: e,
       deliveryAddress, deliveryAt: deliveryAt ? fromLocalInput(deliveryAt) : null,
-      pickupAddress: pickupAddress || deliveryAddress, pickupAt: pickupAt ? fromLocalInput(pickupAt) : null,
+      pickupAddress: deliveryAddress, pickupAt: pickupAt ? fromLocalInput(pickupAt) : null,
       deliveryAssignedTo, pickupAssignedTo, priceNotes, notes,
     };
     void guard.run(
@@ -342,16 +340,14 @@ export default function RentalForm() {
         <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
           <h2 className="text-base">{t("rental.form.delivery")}</h2>
           <Field label={t("rental.form.address")}>
-            <Input value={deliveryAddress} maxLength={500} onChange={(ev) => { setDeliveryAddress(ev.target.value); if (!touched.current.pickupAddress) setPickupAddress(ev.target.value); }} />
+            <Input value={deliveryAddress} maxLength={500} onChange={(ev) => { setDeliveryAddress(ev.target.value); }} />
           </Field>
           <Field label={t("rental.form.deliveryAt")}><Input type="datetime-local" value={deliveryAt} onChange={(ev) => { touched.current.deliveryAt = true; setDeliveryAt(ev.target.value); }} /></Field>
           <Field label={t("rental.form.assignedTo")}><Input value={deliveryAssignedTo} maxLength={200} onChange={(ev) => setDeliveryAssignedTo(ev.target.value)} /></Field>
         </section>
         <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
           <h2 className="text-base">{t("rental.form.pickup")}</h2>
-          <Field label={t("rental.form.address")} hint={t("rental.form.sameAsDelivery")}>
-            <Input value={pickupAddress} maxLength={500} onChange={(ev) => { touched.current.pickupAddress = true; setPickupAddress(ev.target.value); }} />
-          </Field>
+          <p className="text-sm text-muted-foreground">{t("rental.form.sameAsDelivery")}</p>
           <Field label={t("rental.form.deliveryAt")}><Input type="datetime-local" value={pickupAt} onChange={(ev) => { touched.current.pickupAt = true; setPickupAt(ev.target.value); }} /></Field>
           <Field label={t("rental.form.assignedTo")}><Input value={pickupAssignedTo} maxLength={200} onChange={(ev) => setPickupAssignedTo(ev.target.value)} /></Field>
         </section>

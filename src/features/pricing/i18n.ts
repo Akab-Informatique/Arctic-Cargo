@@ -59,7 +59,7 @@ addTranslations("fr", "translation", {
         no_zones_drawn: "Aucune zone n'est dessinée sur la carte.", outside_radius: "Le point est hors du rayon de service.", bad_postal_code: "Code postal invalide.",
       },
       recent: "Soumissions récentes", recentEmpty: "Aucune soumission.", number: "Numéro", sourceCol: "Origine", outcome: "Résultat", total: "Total", dates: "Dates", created: "Créée", pdf: "PDF",
-      sources2: { public: "Public", internal: "Interne", mcp: "Assistant" }, outcomes: { priced: "Prix", callback: "Rappel" },
+      sources2: { public: "Public", internal: "Interne", mcp: "Assistant" }, outcomes: { priced: "Prix", callback: "Rappel" }, contact: "Contact",
     },
     history: {
       title: "Historique des versions", empty: "Aucune version.", status: "Statut", statuses: { draft: "Brouillon", published: "Publiée", archived: "Archivée" }, createdBy: "Créée par", createdAt: "Créée le",
@@ -130,7 +130,7 @@ addTranslations("en", "translation", {
         no_zones_drawn: "No zone is drawn on the map.", outside_radius: "The point is outside the service radius.", bad_postal_code: "Invalid postal code.",
       },
       recent: "Recent quotes", recentEmpty: "No quotes.", number: "Number", sourceCol: "Source", outcome: "Outcome", total: "Total", dates: "Dates", created: "Created", pdf: "PDF",
-      sources2: { public: "Public", internal: "Internal", mcp: "Assistant" }, outcomes: { priced: "Priced", callback: "Callback" },
+      sources2: { public: "Public", internal: "Internal", mcp: "Assistant" }, outcomes: { priced: "Priced", callback: "Callback" }, contact: "Contact",
     },
     history: {
       title: "Version history", empty: "No versions.", status: "Status", statuses: { draft: "Draft", published: "Published", archived: "Archived" }, createdBy: "Created by", createdAt: "Created on",

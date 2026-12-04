@@ -34,7 +34,7 @@ export default function ClaudeConsentPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-navy p-4">
       <div className="w-full max-w-md rounded-xl bg-card p-8 shadow-2xl">
-        <img src="/logo.png" alt="Arctic-Cargo" className="mx-auto mb-4 h-16 w-auto" />
+        <div className="-mx-8 -mt-8 mb-6 flex items-center justify-center rounded-t-xl bg-navy px-6 py-6"><img src="/logo.png" alt="Arctic Cargo" className="h-16 w-auto" /></div>
         <h1 className="mb-4 text-center text-lg">{t("claude.consent.title")}</h1>
         {q.isLoading ? (
           <p className="text-center text-sm text-muted-foreground" role="status">{t("claude.consent.loading")}</p>

@@ -56,6 +56,7 @@ const fr = {
     tempRange: "Plage de température", photos: "Photos", deleteTitle: "Supprimer le modèle", deleteText: "Supprimer le modèle « {{name}} » ?",
     empty: "Aucun modèle.", numberInvalid: "Nombre invalide.", saveFirst: "Enregistrez le modèle pour ajouter des photos.",
     tempOrder: "La température min. doit être inférieure ou égale à la max.",
+    publicVisible: "Visible sur la page publique", hiddenBadge: "Masqué en ligne",
   },
   customers: {
     title: "Clients", newTitle: "Nouveau client", company: "Entreprise", contact: "Contact", phone: "Téléphone", email: "Courriel",
@@ -162,6 +163,7 @@ const en: typeof fr = {
     tempRange: "Temperature range", photos: "Photos", deleteTitle: "Delete model", deleteText: "Delete the model “{{name}}”?",
     empty: "No models.", numberInvalid: "Invalid number.", saveFirst: "Save the model to add photos.",
     tempOrder: "Min. temperature must be less than or equal to max.",
+    publicVisible: "Shown on public page", hiddenBadge: "Hidden online",
   },
   customers: {
     title: "Customers", newTitle: "New customer", company: "Company", contact: "Contact", phone: "Phone", email: "Email",

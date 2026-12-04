@@ -119,7 +119,6 @@ const rentalFields = z.object({
   endAt: isoDate,
   deliveryAddress: z.string().max(500).default(""),
   deliveryAt: nDate,
-  pickupAddress: z.string().max(500).default(""),
   pickupAt: nDate,
   deliveryAssignedTo: z.string().max(200).default(""),
   pickupAssignedTo: z.string().max(200).default(""),
@@ -132,6 +131,11 @@ const rentalFields = z.object({
   totalOverrideReason: z.string().max(500).optional(),
   turnaroundHours: z.number().int().min(0).max(720).nullable().optional(),
   force: z.boolean().optional(),
+});
+// Patch must not apply the create-time defaults (they would blank untouched fields).
+const patchBody = rentalFields.partial().extend({
+  deliveryAddress: z.string().max(500).optional(), deliveryAssignedTo: z.string().max(200).optional(), pickupAssignedTo: z.string().max(200).optional(),
+  priceNotes: z.string().max(5000).optional(), notes: z.string().max(5000).optional(),
 });
 const createBody = rentalFields.extend({ status: z.enum(["tentative", "confirmed"]).default("tentative") });
 
@@ -214,7 +218,7 @@ rentalsRoutes.post("/", async (c) => {
     if (checkConflicts(c, conflicts, force)) forced = conflicts;
     const proof = hasInsuranceProof ?? customerProofValid(cust, b.endAt);
     const [r] = await tx.insert(R).values({
-      ...vals, ...ovr, hasInsuranceProof: proof,
+      ...vals, pickupAddress: vals.deliveryAddress, ...ovr, hasInsuranceProof: proof,
       ...(await pricingColumns(tx, { ...b, hasInsuranceProof: proof })), createdBy: c.get("auth").user.id,
     }).returning();
     await tx.insert(P).values({
@@ -232,7 +236,7 @@ rentalsRoutes.post("/", async (c) => {
 
 rentalsRoutes.patch("/:id", async (c) => {
   const id = param(c);
-  const b = await readJson(c, rentalFields.partial());
+  const b = await readJson(c, patchBody);
   const [cur] = await db().select().from(R).where(eq(R.id, id));
   if (!cur) throw notFound();
   const next = { customerId: b.customerId ?? cur.customerId, trailerId: b.trailerId ?? cur.trailerId, startAt: b.startAt ?? cur.startAt, endAt: b.endAt ?? cur.endAt };
@@ -265,7 +269,7 @@ rentalsRoutes.patch("/:id", async (c) => {
     const repriced = !cur.pricing || trailerChanged || timingChanged || zoneId !== cur.zoneId || quoteId !== cur.quoteId || proof !== cur.hasInsuranceProof;
     const frozen = cur.status === "cancelled" || cur.status === "closed";
     await tx.update(R).set({
-      ...vals, ...ovr, hasInsuranceProof: proof,
+      ...vals, pickupAddress: vals.deliveryAddress ?? cur.deliveryAddress, ...ovr, hasInsuranceProof: proof,
       ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, quoteId, hasInsuranceProof: proof }) : {}),
       updatedAt: new Date(),
     }).where(eq(R.id, id));
@@ -322,7 +326,7 @@ const PAY = schema.rentalPayments;
 const paymentBody = z.object({
   kind: z.enum(["deposit", "balance", "refund", "other"]),
   amount: z.number().positive().max(10_000_000).transform((n) => Math.round(n * 100) / 100),
-  method: z.enum(["cash", "cheque", "transfer", "card", "other"]).default("other"),
+  method: z.enum(["cash", "cheque", "transfer", "card", "stripe", "other"]).default("other"),
   paidAt: isoDate.optional(),
   reference: z.string().max(200).default(""),
   notes: z.string().max(2000).default(""),

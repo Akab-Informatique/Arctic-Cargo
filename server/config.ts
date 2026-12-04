@@ -56,6 +56,9 @@ export const config = {
   port: Number(env("PORT") || 3001),
   dataDir,
   uploadsDir: path.join(dataDir, "uploads"),
+  /** Automatic pre-import backups (BACKUP_DIR, default DATA_DIR/backups). */
+  backupDir: env("BACKUP_DIR") ? path.resolve(ROOT, env("BACKUP_DIR")) : path.join(dataDir, "backups"),
+  backupMaxMb: Number(env("BACKUP_MAX_MB") || 100),
   distDir: path.join(ROOT, "dist"),
   secret: appSecret(),
   db: dbConfig(),

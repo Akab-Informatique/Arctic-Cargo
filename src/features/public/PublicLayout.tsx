@@ -29,7 +29,7 @@ export default function PublicLayout({ embed, children }: { embed: boolean; chil
       hrefLang={target}
       aria-current={lang === target ? "true" : undefined}
       className={cn(
-        "flex h-10 min-w-10 items-center justify-center rounded-md px-3 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-primary",
+        "flex h-11 min-w-11 items-center justify-center rounded-md px-3 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-primary",
         lang === target ? "bg-primary text-navy" : "text-white hover:bg-white/10",
       )}
     >
@@ -43,14 +43,14 @@ export default function PublicLayout({ embed, children }: { embed: boolean; chil
         {t("pub.skip")}
       </a>
       {!embed && (
-        <header className="bg-navy text-white">
+        <header className="relative bg-navy text-white">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <img src="/logo.png" alt="Arctic Cargo" className="h-10 w-auto sm:h-12" />
             <div className="flex items-center gap-2 sm:gap-4">
               <a
                 href={PHONE_HREF}
                 aria-label={`${t("pub.phoneLabel")} ${PHONE_DISPLAY}`}
-                className="flex h-10 items-center gap-2 rounded-md px-2 text-sm font-medium outline-none hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-primary sm:px-3"
+                className="flex h-11 items-center gap-2 rounded-md px-2 text-sm font-medium outline-none hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-primary sm:px-3"
               >
                 <Phone className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">{PHONE_DISPLAY}</span>
@@ -61,6 +61,7 @@ export default function PublicLayout({ embed, children }: { embed: boolean; chil
               </nav>
             </div>
           </div>
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-gradient-to-r from-primary via-secondary to-transparent" />
         </header>
       )}
       <main id="pub-main" className="flex-1">

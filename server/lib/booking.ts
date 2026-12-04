@@ -73,6 +73,12 @@ export async function removeHold(requestId: string) {
   await db().delete(P).where(and(eq(P.bookingRequestId, requestId), eq(P.kind, "hold")));
 }
 
+/** Accept logic shared with the Stripe webhook: the rental takes the trailer over, so the hold goes away. */
+export async function markRequestAccepted(requestId: string, userId: string | null) {
+  await removeHold(requestId);
+  await db().update(BR).set({ status: "accepted", handledBy: userId, handledAt: new Date() }).where(eq(BR.id, requestId));
+}
+
 /** Marks requests whose hold ran out as `expired` and frees their trailers. Returns the number of expired holds. */
 export async function expireHolds(): Promise<number> {
   const now = new Date();
@@ -147,7 +153,6 @@ export async function sendStaffEmail(
     ["Au", dayLabel(r.endDate, "fr")],
     ["Entreprise", r.company], ["Contact", r.contactName], ["Courriel", r.email], ["Téléphone", r.phone],
     ["Adresse de facturation", r.billingAddress], ["Adresse de livraison", r.deliveryAddress], ["Heure de livraison souhaitée", r.deliveryTime],
-    ["Adresse de récupération", r.pickupAddress],
     ["Assurance du client", r.hasOwnInsurance ? `Oui${file ? ` (preuve jointe : ${file.filename})` : " (aucune preuve jointe)"}` : "Non (assurance Arctic Cargo)"],
     ["Notes", r.notes || "—"], ["Langue", r.language === "en" ? "Anglais" : "Français"],
   ];
