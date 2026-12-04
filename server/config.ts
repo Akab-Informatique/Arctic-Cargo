@@ -63,6 +63,8 @@ export const config = {
   secret: appSecret(),
   db: dbConfig(),
   cookieSecure: bool("COOKIE_SECURE", production),
+  /** DEV_SKIP_TOTP=true: ignore the role 2FA requirement. Never honoured in production. */
+  devSkipTotp: !production && bool("DEV_SKIP_TOTP", false),
   /** TRUST_PROXY: "false" (socket address), "cloudflare" (CF-Connecting-IP) or N (Nth X-Forwarded-For entry from the right). */
   trustProxy: env("TRUST_PROXY").toLowerCase() || "false",
   /** Origins allowed to embed the public booking pages in an iframe (CSP frame-ancestors). */

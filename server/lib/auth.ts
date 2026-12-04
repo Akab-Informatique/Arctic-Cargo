@@ -132,7 +132,7 @@ export const requireAuth: MiddlewareHandler<Env> = async (c, next) => {
   if (auth.user.mustChangePassword) {
     throw new HttpError(403, "Le mot de passe doit être changé", "must_change_password");
   }
-  if (auth.role?.requireTotp && !auth.user.totpEnabled) {
+  if (auth.role?.requireTotp && !auth.user.totpEnabled && !config.devSkipTotp) {
     throw new HttpError(403, "L'authentification à deux facteurs doit être configurée", "totp_setup_required");
   }
   c.set("auth", auth);

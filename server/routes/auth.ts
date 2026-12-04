@@ -1,3 +1,4 @@
+import { config } from "../config.ts";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { eq } from "drizzle-orm";
@@ -114,7 +115,7 @@ authRoutes.get("/me", async (c) => {
       roleName: role?.name ?? null,
       mustChangePassword: user.mustChangePassword,
       totpEnabled: user.totpEnabled,
-      requireTotp: role?.requireTotp ?? false,
+      requireTotp: config.devSkipTotp ? false : role?.requireTotp ?? false,
       lastLoginAt: user.lastLoginAt,
     },
     permissions: auth.permissions,
