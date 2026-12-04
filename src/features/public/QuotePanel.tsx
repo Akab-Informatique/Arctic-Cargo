@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/format";
 import "./i18n.quote";
+import AddressFields, { EMPTY_ADDRESS } from "./AddressFields";
 import { PublicApiError, publicApi, type PublicQuote, type PublicQuoteResponse } from "./api";
 
 export const POSTAL_RE = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/;
@@ -20,17 +21,20 @@ export interface QuoteInputs {
   phone: string;
   company: string;
   postalCode: string;
-  address: string;
+  street: string;
+  city: string;
+  province: string;
+  country: string;
   ownInsurance: boolean;
 }
 
-export const EMPTY_INPUTS: QuoteInputs = { firstName: "", lastName: "", phone: "", company: "", postalCode: "", address: "", ownInsurance: false };
+export const EMPTY_INPUTS: QuoteInputs = { firstName: "", lastName: "", phone: "", company: "", ...EMPTY_ADDRESS, ownInsurance: false };
 
 /** North American numbers accepted in any format: at least 10 digits. */
 export const phoneOk = (s: string) => s.replace(/\D/g, "").length >= 10;
 export const contactOk = (i: QuoteInputs) => i.firstName.trim() !== "" && i.lastName.trim() !== "" && phoneOk(i.phone);
 /** Everything needed before a price may be requested or shown. */
-export const quoteReady = (i: QuoteInputs) => contactOk(i) && POSTAL_RE.test(i.postalCode.trim()) && i.address.trim() !== "";
+export const quoteReady = (i: QuoteInputs) => contactOk(i) && POSTAL_RE.test(i.postalCode.trim()) && i.street.trim() !== "" && i.city.trim() !== "" && i.province !== "" && i.country !== "";
 
 interface Props {
   inputs: QuoteInputs;
@@ -52,7 +56,8 @@ export default function QuotePanel({ inputs, onInputs, loading, error, result }:
     firstName: seen.firstName && !inputs.firstName.trim() ? t("pubq.errRequired") : "",
     lastName: seen.lastName && !inputs.lastName.trim() ? t("pubq.errRequired") : "",
     phone: seen.phone ? (!inputs.phone.trim() ? t("pubq.errRequired") : !phoneOk(inputs.phone) ? t("pubq.errPhone") : "") : "",
-    address: seen.address && !inputs.address.trim() ? t("pubq.errRequired") : "",
+    street: seen.street && !inputs.street.trim() ? t("pubq.errRequired") : "",
+    city: seen.city && !inputs.city.trim() ? t("pubq.errRequired") : "",
   };
   const textField = (k: "firstName" | "lastName" | "phone" | "company", label: string, opts: { required?: boolean; autoComplete: string; type?: string; inputMode?: "tel" }) => (
     <div className="space-y-1.5">
@@ -87,37 +92,16 @@ export default function QuotePanel({ inputs, onInputs, loading, error, result }:
         {textField("lastName", t("pubq.lastName"), { required: true, autoComplete: "family-name" })}
         {textField("phone", t("pubq.phone"), { required: true, autoComplete: "tel", type: "tel", inputMode: "tel" })}
         {textField("company", t("pubq.company"), { autoComplete: "organization" })}
-        <div className="space-y-1.5">
-          <label htmlFor="pq-postal" className="block text-sm font-medium text-navy">
-            {t("pubq.postal")} <span aria-hidden="true" className="text-red-700">*</span>
-          </label>
-          <Input
-            id="pq-postal"
-            className="h-11 bg-white text-base uppercase"
-            autoComplete="postal-code"
-            value={inputs.postalCode}
-            maxLength={7}
-            aria-invalid={badPostal ? true : undefined}
-            aria-describedby={badPostal ? "pq-postal-err" : "pq-postal-hint"}
-            onBlur={() => setTouched(true)}
-            onChange={(e) => onInputs({ ...inputs, postalCode: e.target.value })}
+        <div className="sm:col-span-2">
+          <AddressFields
+            idPrefix="pq-delivery"
+            section="shipping"
+            value={{ street: inputs.street, city: inputs.city, postalCode: inputs.postalCode, province: inputs.province, country: inputs.country }}
+            onChange={(a) => onInputs({ ...inputs, ...a })}
+            errors={{ street: err.street, city: err.city, postalCode: badPostal ? t("pubq.badPostal") : "" }}
+            onBlurField={(k) => (k === "postalCode" ? setTouched(true) : blur(k)())}
+            postalHint={t("pubq.postalHint")}
           />
-          {badPostal ? (
-            <p id="pq-postal-err" className="text-sm font-medium text-red-700">
-              {t("pubq.badPostal")}
-            </p>
-          ) : (
-            <p id="pq-postal-hint" className="text-xs text-muted-foreground">
-              {t("pubq.postalHint")}
-            </p>
-          )}
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor="pq-address" className="block text-sm font-medium text-navy">
-            {t("pubq.address")}<span aria-hidden="true" className="text-red-700"> *</span>
-          </label>
-          <Input id="pq-address" required aria-required="true" aria-invalid={err.address ? true : undefined} aria-describedby={err.address ? "pq-address-err" : undefined} className="h-11 bg-white text-base" autoComplete="street-address" value={inputs.address} onBlur={blur("address")} onChange={(e) => onInputs({ ...inputs, address: e.target.value })} />
-          {err.address ? <p id="pq-address-err" className="text-sm font-medium text-red-700">{err.address}</p> : null}
         </div>
         <label className="flex cursor-pointer items-center gap-3 text-sm sm:col-span-2">
           <Checkbox checked={inputs.ownInsurance} onCheckedChange={(c) => onInputs({ ...inputs, ownInsurance: c === true })} className="size-5" />

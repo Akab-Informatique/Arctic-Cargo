@@ -47,7 +47,7 @@ describe("model public_visible flag", () => {
 
   it("quote and booking for a hidden model are refused like an unknown model", async () => {
     const quote = await anon.post("/public/quote", {
-      modelId: hidden, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", address: "100 rue Principale",
+      modelId: hidden, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", street: "100 rue Principale", city: "Saint-Jérôme",
       hasOwnInsurance: false, language: "fr", firstName: "Jeanne", lastName: "Tremblay", phone: "(514) 555-0123",
     });
     expect(quote.status).toBe(400);
@@ -56,7 +56,7 @@ describe("model public_visible flag", () => {
     const f = new FormData();
     for (const [k, v] of Object.entries({
       modelId: hidden, startDate: addDays(40), endDate: addDays(43), company: "Acme", firstName: "Jeanne", lastName: "Client",
-      email: "jeanne@acme.example", phone: "514-555-0100", billingAddress: "1 rue Facture", deliveryAddress: "2 rue Livraison",
+      email: "jeanne@acme.example", phone: "514-555-0100", billingStreet: "1 rue Facture", billingCity: "Montréal", billingPostalCode: "H2X 1Y4", deliveryStreet: "2 rue Livraison", deliveryCity: "Laval",
       deliveryPostalCode: "J7Y 2K1", deliveryTime: "10:00", hasOwnInsurance: "no", notes: "", language: "fr", consent: "true", website: "",
     })) f.append(k, v);
     const book = await anon.post("/public/booking-requests", f);

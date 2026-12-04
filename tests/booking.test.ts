@@ -13,7 +13,8 @@ let seq = 0;
 function form(over: Record<string, string | File | undefined> = {}) {
   const base: Record<string, string | File | undefined> = {
     modelId: modelA, startDate: addDays(40), endDate: addDays(43), company: "Acme Inc.", firstName: "Jeanne", lastName: "Client",
-    email: "jeanne@acme.example", phone: "514-555-0100", billingAddress: "1 rue Facture, Montréal", deliveryAddress: "2 rue Livraison, Laval", deliveryPostalCode: "J7Y 2K1",
+    email: "jeanne@acme.example", phone: "514-555-0100", deliveryStreet: "2 rue Livraison", deliveryCity: "Laval", deliveryPostalCode: "J7Y 2K1", deliveryProvince: "QC", deliveryCountry: "Canada",
+    billingStreet: "1 rue Facture", billingCity: "Montréal", billingPostalCode: "H2X 1Y4", billingProvince: "QC", billingCountry: "Canada",
     deliveryTime: "10:00", pickupAddress: "999 Autre rue, Montréal", hasOwnInsurance: "no", notes: "Merci", language: "fr", consent: "true", website: "", ...over,
   };
   const f = new FormData();
@@ -94,7 +95,7 @@ describe("booking requests", () => {
     expect(r.body).toMatchObject({ ok: true, outcome: "held" });
     expect(JSON.stringify(r.body)).not.toMatch(/SECRET/);
     const [row] = await t.db.select().from(t.schema.bookingRequests);
-    expect(row).toMatchObject({ type: "booking", status: "new", company: "Acme Inc.", pickupAddress: "2 rue Livraison, Laval", hasOwnInsurance: true });
+    expect(row).toMatchObject({ type: "booking", status: "new", company: "Acme Inc.", pickupAddress: "2 rue Livraison, Laval, QC J7Y 2K1, Canada", hasOwnInsurance: true });
     expect(row.insuranceFileId).toBeTruthy();
     expect(row.trailerId).toBe(trailer1);
     const log = (await emails()).slice(before);
@@ -102,6 +103,34 @@ describe("booking requests", () => {
     expect(log.find((e) => e.to === "info@arctic-cargo.com")!.subject).toMatch(/remorque retenue 24 h/);
     expect(log.find((e) => e.to === "info@arctic-cargo.com")!.body).toMatch(/SECRET-001/);
     expect(log.find((e) => e.to === "jeanne@acme.example")!.body).toMatch(/PAS encore confirmée/);
+  });
+
+  it("structured address: missing city is refused (delivery)", async () => {
+    const r = await book({ ...nextRange(), deliveryCity: "" });
+    expect(r.status).toBe(400);
+  });
+
+  it("stores structured delivery fields and the composed one-line address", async () => {
+    const r = await book({ ...nextRange(), notes: "composed", deliveryStreet: "581 rang du Camp Notre-Dame", deliveryCity: "Saint-Liguori", deliveryPostalCode: "j0k 2x0" });
+    expect(r.status).toBe(201);
+    const row = (await t.db.select().from(t.schema.bookingRequests)).find((x) => x.notes === "composed")!;
+    expect(row).toMatchObject({
+      deliveryStreet: "581 rang du Camp Notre-Dame", deliveryCity: "Saint-Liguori", deliveryProvince: "QC", deliveryCountry: "Canada",
+      deliveryAddress: "581 rang du Camp Notre-Dame, Saint-Liguori, QC J0K 2X0, Canada",
+      pickupAddress: "581 rang du Camp Notre-Dame, Saint-Liguori, QC J0K 2X0, Canada",
+    });
+  });
+
+  it("billing: explicit billing is stored, empty billing defaults to the delivery address", async () => {
+    await book({ ...nextRange(), notes: "bill-explicit" });
+    const a = (await t.db.select().from(t.schema.bookingRequests)).find((x) => x.notes === "bill-explicit")!;
+    expect(a).toMatchObject({
+      billingStreet: "1 rue Facture", billingCity: "Montréal", billingPostalCode: "H2X 1Y4", billingProvince: "QC", billingCountry: "Canada",
+      billingAddress: "1 rue Facture, Montréal, QC H2X 1Y4, Canada",
+    });
+    await book({ ...nextRange(), notes: "bill-default", billingStreet: "", billingCity: "", billingPostalCode: "" });
+    const b = (await t.db.select().from(t.schema.bookingRequests)).find((x) => x.notes === "bill-default")!;
+    expect(b).toMatchObject({ billingStreet: "2 rue Livraison", billingCity: "Laval", billingPostalCode: "J7Y 2K1", billingAddress: "2 rue Livraison, Laval, QC J7Y 2K1, Canada" });
   });
 
   it("the hold blocks availability; an expired hold frees it", async () => {

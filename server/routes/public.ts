@@ -13,6 +13,7 @@ import { clientIp, rateHit, rateLimit } from "../lib/auth.ts";
 import { HttpError, bad, param, readJson, readQuery } from "../lib/http.ts";
 import { readAllSettings } from "../lib/finance.ts";
 import { normalizePostalCode } from "../lib/geo.ts";
+import { PROVINCES, composeAddress, countryField, provinceField } from "../lib/address.ts";
 import { computeQuote, emailQuote, publicQuote, saveCallbackLead, saveQuote } from "../lib/quotes.ts";
 import { configFor, versionRow } from "../lib/pricingVersions.ts";
 import { addDaysKey, torontoDateKey, torontoDayStart } from "../lib/scheduling.ts";
@@ -162,7 +163,10 @@ const quoteBody = z.object({
   endDate: DAY,
   deliveryTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("10:00"),
   postalCode: z.string().trim().min(1).max(20),
-  address: z.string().trim().min(1, "requis").max(500),
+  street: z.string().trim().min(1, "requis").max(300),
+  city: z.string().trim().min(1, "requis").max(150),
+  province: provinceField,
+  country: countryField,
   hasOwnInsurance: z.union([z.boolean(), z.enum(["yes", "no", "true", "false"]).transform((v) => v === "yes" || v === "true")]).default(false),
   language: z.enum(["fr", "en"]).default("fr"),
 });
@@ -181,7 +185,9 @@ publicRoutes.post("/quote", async (c) => {
   if (!name) throw bad("Modèle inconnu", "unknown_model");
   const settings = await readAllSettings();
   const contact = { firstName: b.firstName, lastName: b.lastName, phone: b.phone, company: b.company };
-  const req = { modelId: b.modelId, startAt, endAt, postalCode: b.postalCode, address: b.address || null, hasInsuranceProof: b.hasOwnInsurance };
+  const postal = normalizePostalCode(b.postalCode)!;
+  const address = composeAddress({ street: b.street, city: b.city, postalCode: postal, province: b.province, country: b.country });
+  const req = { modelId: b.modelId, startAt, endAt, postalCode: b.postalCode, address, street: b.street, city: b.city, province: b.province, country: b.country, hasInsuranceProof: b.hasOwnInsurance };
   if (settings.public_show_prices === "false") {
     await saveCallbackLead(req, null, { source: "public", language: b.language, modelName: name, contact });
     return c.json({ outcome: "callback" });
@@ -222,9 +228,17 @@ const bookingBody = z.object({
   lastName: str(100).min(1, "requis"),
   email: str(200).email("courriel invalide"),
   phone: phoneField,
-  billingAddress: str(500).min(1, "requis"),
-  deliveryAddress: str(500).min(1, "requis"),
+  deliveryStreet: str(300).min(1, "requis"),
+  deliveryCity: str(150).min(1, "requis"),
   deliveryPostalCode: str(20).min(1, "requis"),
+  deliveryProvince: provinceField,
+  deliveryCountry: countryField,
+  // Billing is optional: when the street is empty it defaults to the delivery address.
+  billingStreet: str(300).default(""),
+  billingCity: str(150).default(""),
+  billingPostalCode: str(20).default(""),
+  billingProvince: z.enum(PROVINCES).optional(),
+  billingCountry: str(100).default(""),
   quoteNumber: str(40).default(""),
   quoteToken: str(100).default(""),
   deliveryTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM attendu").default("10:00"),
@@ -247,6 +261,12 @@ publicRoutes.post("/booking-requests", async (c) => {
   const raw: Record<string, unknown> = {};
   for (const k of Object.keys(bookingBody.shape)) { const v = field(k); if (v !== undefined) raw[k] = v; }
   const b = bookingBody.parse(raw);
+  const delivery = { street: b.deliveryStreet, city: b.deliveryCity, postalCode: normalizePostalCode(b.deliveryPostalCode) ?? b.deliveryPostalCode, province: b.deliveryProvince, country: b.deliveryCountry };
+  const billing = b.billingStreet
+    ? { street: b.billingStreet, city: b.billingCity, postalCode: b.billingPostalCode, province: b.billingProvince ?? "QC", country: b.billingCountry || "Canada" }
+    : delivery;
+  if (!billing.city.trim() || !billing.postalCode.trim()) throw bad("Ville et code postal de facturation requis", "validation");
+  const deliveryAddress = composeAddress(delivery), billingAddress = composeAddress(billing);
   if (b.startDate < torontoDateKey(new Date())) throw bad("La date de début est passée", "past_date");
   if (b.endDate < b.startDate) throw bad("La fin doit suivre le début");
   const { startAt, endAt } = requestWindow(b.startDate, b.endDate, b.deliveryTime);
@@ -274,7 +294,7 @@ publicRoutes.post("/booking-requests", async (c) => {
     throw new HttpError(400, "Code postal invalide", "bad_postal_code");
   }
   const proof = !!file || b.hasOwnInsurance;
-  const qreq = { modelId: b.modelId, startAt, endAt, postalCode: b.deliveryPostalCode, address: b.deliveryAddress, hasInsuranceProof: proof };
+  const qreq = { modelId: b.modelId, startAt, endAt, postalCode: b.deliveryPostalCode, address: deliveryAddress, street: delivery.street, city: delivery.city, province: delivery.province, country: delivery.country, hasInsuranceProof: proof };
   const qres = await computeQuote(qreq);
   // Reuse the quote the visitor saw when it still matches; otherwise price again.
   let quoteRow: Awaited<ReturnType<typeof saveQuote>> | null = null;
@@ -294,8 +314,10 @@ publicRoutes.post("/booking-requests", async (c) => {
 
     id: requestId, status: "new" as const, modelId: b.modelId, startDate: b.startDate, endDate: b.endDate,
     company: b.company, firstName: b.firstName, lastName: b.lastName, contactName: `${b.firstName} ${b.lastName}`.trim(), email: b.email.toLowerCase(), phone: b.phone,
-    billingAddress: b.billingAddress, deliveryAddress: b.deliveryAddress, deliveryTime: b.deliveryTime,
-    pickupAddress: b.deliveryAddress, hasOwnInsurance: b.hasOwnInsurance || !!file,
+    billingAddress, deliveryAddress, deliveryTime: b.deliveryTime,
+    deliveryStreet: delivery.street, deliveryCity: delivery.city, deliveryProvince: delivery.province, deliveryCountry: delivery.country,
+    billingStreet: billing.street, billingCity: billing.city, billingPostalCode: normalizePostalCode(billing.postalCode) ?? billing.postalCode, billingProvince: billing.province, billingCountry: billing.country,
+    pickupAddress: deliveryAddress, hasOwnInsurance: b.hasOwnInsurance || !!file,
     insuranceFileId: file?.id ?? null, notes: b.notes, language: b.language,
     priceEstimate: est ? { ...est, quoteNumber: quoteRow?.number } : { callback: qres.outcome === "callback" ? qres.reason : null },
     ip: ip(c), userAgent: (c.req.header("user-agent") ?? "").slice(0, 300),

@@ -28,6 +28,7 @@ export function rulesForConfig(cfg: PricingConfig, modelId?: string | null): Pri
 
 export type QuoteRequest = {
   modelId?: string | null; startAt: Date; endAt: Date; postalCode?: string | null; address?: string | null;
+  street?: string | null; city?: string | null; province?: string | null; country?: string | null;
   hasInsuranceProof?: boolean; zoneId?: string | null; fixedDeliveryFee?: number | null;
   version?: "published" | "draft"; language?: string;
 };
@@ -92,7 +93,7 @@ export async function saveCallbackLead(req: QuoteRequest, r: QuoteResult | null,
     source: o.source, outcome: "callback", language: o.language ?? "fr", createdBy: o.createdBy ?? null,
     inputs: {
       modelId: req.modelId ?? null, modelName: o.modelName ?? null, startAt: req.startAt.toISOString(), endAt: req.endAt.toISOString(),
-      postalCode: req.postalCode ?? null, address: req.address ?? null, hasInsuranceProof: !!req.hasInsuranceProof, zoneId: null,
+      postalCode: req.postalCode ?? null, address: req.address ?? null, street: req.street ?? null, city: req.city ?? null, province: req.province ?? null, country: req.country ?? null, hasInsuranceProof: !!req.hasInsuranceProof, zoneId: null,
       ...(r && r.outcome === "callback" ? { callbackReason: r.reason } : { callbackReason: "prices_hidden" }),
     },
     geo: (r?.geo ?? null) as unknown as Record<string, unknown> | null, delivery: (r?.delivery ?? null) as unknown as Record<string, unknown> | null,
@@ -109,7 +110,7 @@ export async function saveQuote(req: QuoteRequest, r: Extract<QuoteResult, { out
     source: o.source, outcome: "priced", language: o.language ?? "fr", createdBy: o.createdBy ?? null,
     inputs: {
       modelId: req.modelId ?? null, modelName: o.modelName ?? null, startAt: req.startAt.toISOString(), endAt: req.endAt.toISOString(),
-      postalCode: req.postalCode ?? null, address: req.address ?? null, hasInsuranceProof: !!req.hasInsuranceProof, zoneId: req.zoneId ?? null,
+      postalCode: req.postalCode ?? null, address: req.address ?? null, street: req.street ?? null, city: req.city ?? null, province: req.province ?? null, country: req.country ?? null, hasInsuranceProof: !!req.hasInsuranceProof, zoneId: req.zoneId ?? null,
     },
     geo: r.geo as unknown as Record<string, unknown> | null, delivery: r.delivery as unknown as Record<string, unknown> | null,
     breakdown: r.breakdown as unknown as Record<string, unknown>,

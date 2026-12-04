@@ -130,7 +130,7 @@ describe("api: versions, quotes, geocoding", () => {
   const quote = (over: Record<string, unknown> = {}) =>
     admin.post("/pricing/quote", { modelId, startAt: "2031-05-01T14:00:00Z", endAt: "2031-05-08T14:00:00Z", postalCode: "J7Y 2K1", ...over });
   const pubQuote = (over: Record<string, unknown> = {}) =>
-    anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", address: "100 rue Principale, Saint-Jérôme", hasOwnInsurance: false, language: "fr", firstName: "Jeanne", lastName: "Tremblay", phone: "(514) 555-0123", ...over });
+    anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", street: "100 rue Principale", city: "Saint-Jérôme", hasOwnInsurance: false, language: "fr", firstName: "Jeanne", lastName: "Tremblay", phone: "(514) 555-0123", ...over });
 
   beforeAll(async () => {
     t = await boot();
@@ -307,10 +307,11 @@ describe("api: versions, quotes, geocoding", () => {
     expect((await anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(31) })).status).toBe(400);
 
     // contact is required before any price; stored on the quote; company optional; never echoed back
-    const noNames = await anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", address: "100 rue Principale" });
+    const noNames = await anon.post("/public/quote", { modelId, startDate: addDays(30), endDate: addDays(33), postalCode: "J7Y 2K1", street: "100 rue Principale", city: "Saint-Jérôme" });
     expect(noNames.status).toBe(400);
     expect((await pubQuote({ firstName: undefined })).status).toBe(400);
     expect((await pubQuote({ lastName: "  " })).status).toBe(400);
+    expect((await pubQuote({ city: "" })).status).toBe(400); // missing city
     expect((await pubQuote({ phone: "555-1234" })).status).toBe(400);
     await publishBigZone(admin, 150);
     const withCo = await pubQuote({ company: "Acme Inc." });

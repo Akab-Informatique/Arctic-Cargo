@@ -123,7 +123,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
   const debReady = quoteReady(deb) && quoteReady(qin);
   const modelAvailable = !!availQ.data?.models.find((m) => m.modelId === modelId)?.available;
   const quoteQ = useQuery({
-    queryKey: ["pub", "quote", modelId, start, end, deb.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), deb.address.trim(), deb.firstName.trim(), deb.lastName.trim(), deb.phone.trim(), deb.company.trim(), qin.ownInsurance, lang],
+    queryKey: ["pub", "quote", modelId, start, end, deb.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), deb.street.trim(), deb.city.trim(), deb.province, deb.country, deb.firstName.trim(), deb.lastName.trim(), deb.phone.trim(), deb.company.trim(), qin.ownInsurance, lang],
     queryFn: () =>
       publicApi.quote({
         modelId: modelId!,
@@ -134,7 +134,10 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
         phone: deb.phone.trim(),
         company: deb.company.trim(),
         postalCode: deb.postalCode.trim().toUpperCase(),
-        address: deb.address.trim(),
+        street: deb.street.trim(),
+        city: deb.city.trim(),
+        province: deb.province,
+        country: deb.country,
         hasOwnInsurance: qin.ownInsurance,
         language: lang,
       }),

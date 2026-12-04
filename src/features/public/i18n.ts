@@ -44,7 +44,7 @@ addTranslations("fr", "translation", {
       forModel: "Disponibilités pour : {{model}}",
     },
     result: {
-      title: "Votre séjour",
+      title: "Votre réservation",
       length_one: "{{count}} jour",
       length_other: "{{count}} jours",
       loading: "Vérification des disponibilités…",
@@ -174,7 +174,7 @@ addTranslations("en", "translation", {
       forModel: "Availability for: {{model}}",
     },
     result: {
-      title: "Your stay",
+      title: "Your booking",
       length_one: "{{count}} day",
       length_other: "{{count}} days",
       loading: "Checking availability…",

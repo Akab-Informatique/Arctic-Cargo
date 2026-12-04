@@ -64,6 +64,13 @@
       "when": 1796710000000,
       "tag": "0008_model_public_visible",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796800000000,
+      "tag": "0009_structured_addresses",
+      "breakpoints": true
     }
   ]
 }

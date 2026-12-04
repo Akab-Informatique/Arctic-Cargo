@@ -71,7 +71,10 @@ export interface QuoteInput {
   phone: string;
   company?: string;
   postalCode: string;
-  address?: string;
+  street: string;
+  city: string;
+  province: string;
+  country: string;
   hasOwnInsurance: boolean;
   language: "fr" | "en";
 }

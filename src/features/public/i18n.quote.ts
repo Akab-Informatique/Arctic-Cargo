@@ -2,6 +2,8 @@ import { addTranslations } from "@/i18n";
 
 addTranslations("fr", "translation", {
   pubq: {
+    addr: { street: "Adresse (numéro et rue)", city: "Ville", postal: "Code postal", province: "Province", country: "Pays", canada: "Canada", sameAsDelivery: "Même adresse que la livraison", billingTitle: "Adresse de facturation" },
+    prov: { AB: "Alberta", BC: "Colombie-Britannique", MB: "Manitoba", NB: "Nouveau-Brunswick", NL: "Terre-Neuve-et-Labrador", NS: "Nouvelle-Écosse", NT: "Territoires du Nord-Ouest", NU: "Nunavut", ON: "Ontario", PE: "Île-du-Prince-Édouard", QC: "Québec", SK: "Saskatchewan", YT: "Yukon" },
     postal: "Code postal de livraison",
     postalHint: "Requis pour calculer le prix de livraison (ex. H2X 1Y4).",
     address: "Adresse de livraison",
@@ -13,7 +15,7 @@ addTranslations("fr", "translation", {
     company: "Nom de la compagnie (facultatif)",
     errRequired: "Ce champ est obligatoire.",
     errPhone: "Entrez un numéro de téléphone valide (10 chiffres).",
-    needFields: "Le prix s'affichera dès que vos coordonnées, le code postal et l'adresse de livraison seront remplis.",
+    needFields: "Le prix s'affichera dès que vos coordonnées et l'adresse de livraison complète seront remplies.",
     badPostal: "Code postal canadien invalide (format A1A 1A1).",
     loading: "Calcul du prix en cours...",
     error: "Impossible de calculer le prix pour le moment. Réessayez.",
@@ -55,6 +57,8 @@ addTranslations("fr", "translation", {
 
 addTranslations("en", "translation", {
   pubq: {
+    addr: { street: "Street address", city: "City", postal: "Postal code", province: "Province", country: "Country", canada: "Canada", sameAsDelivery: "Same as delivery address", billingTitle: "Billing address" },
+    prov: { AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador", NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island", QC: "Quebec", SK: "Saskatchewan", YT: "Yukon" },
     postal: "Delivery postal code",
     postalHint: "Required to compute the delivery price (e.g. H2X 1Y4).",
     address: "Delivery address",
@@ -66,7 +70,7 @@ addTranslations("en", "translation", {
     company: "Company name (optional)",
     errRequired: "This field is required.",
     errPhone: "Enter a valid phone number (10 digits).",
-    needFields: "The price will appear once your contact details, postal code and delivery address are filled in.",
+    needFields: "The price will appear once your contact details and full delivery address are filled in.",
     badPostal: "Invalid Canadian postal code (format A1A 1A1).",
     loading: "Calculating the price...",
     error: "Unable to calculate the price right now. Please try again.",
