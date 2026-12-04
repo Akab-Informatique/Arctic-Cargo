@@ -143,11 +143,14 @@ export async function sendStaffEmail(
   if (!to.length) return;
   const link = `${appUrl()}/booking-requests/${r.id}`;
   const callback = r.type === "callback";
-  const subject = callback
+  const requestOnly = q?.callbackReason === "request_only";
+  const subject = requestOnly
+    ? `Rappel — modèle sur demande : ${modelName} (${r.company})`
+    : callback
     ? `Demande à rappeler — aucune remorque libre pour ces dates (${r.company})`
     : `Nouvelle demande de réservation — remorque retenue 24 h (${r.company})`;
   const rows: [string, string][] = [
-    ["Type", callback ? "À rappeler (aucune remorque libre : aucune retenue)" : "Réservation"],
+    ["Type", requestOnly ? "Rappel — modèle sur demande (aucune retenue)" : callback ? "À rappeler (aucune remorque libre : aucune retenue)" : "Réservation"],
     ["Modèle", modelName],
     ["Du", `${dayLabel(r.startDate, "fr")} à ${r.deliveryTime}`],
     ["Au", dayLabel(r.endDate, "fr")],
@@ -167,11 +170,15 @@ export async function sendStaffEmail(
     rows.push(["Soumission", `${q.quote.number} - total ${money(v.b.total, "fr")}, dépôt ${money(v.b.deposit, "fr")}${v.validUntil ? `, valide jusqu'au ${when(v.validUntil)}` : ""}`]);
     rows.push(["Détail du prix", v.b.lines.map((l) => `${l.kind === "option" && l.name ? l.name.fr : l.kind}${l.quantity > 1 ? ` x${l.quantity}` : ""} : ${money(l.amount, "fr")}`).join("\n")]);
     rows.push(["Avis", v.disclaimer]);
+  } else if (requestOnly) {
+    rows.push(["Prix", "Non calculé : modèle offert sur demande, à proposer par téléphone."]);
   } else if (q?.callbackReason) {
     rows.push(["Livraison", `Prix non calculé (${q.callbackReason}) : à confirmer par téléphone. Code postal : ${r.deliveryPostalCode}`]);
   }
   rows.push(["Reçue le", when(r.createdAt)]);
-  const intro = callback
+  const intro = requestOnly
+    ? "Ce modèle est offert sur demande : aucune disponibilité ni prix calculé, aucune remorque retenue. Veuillez rappeler le client (voir la note interne dans les notes ci-dessous)."
+    : callback
     ? "Aucune remorque de ce modèle n'est libre pour ces dates : aucune remorque n'a été retenue. Veuillez rappeler le client."
     : `La remorque ${unitNumber ?? ""} est retenue jusqu'au ${r.holdExpiresAt ? when(r.holdExpiresAt) : "—"}. Acceptez ou refusez la demande avant l'échéance.`;
   const text = [intro, "", ...rows.map(([k, v]) => `${k} : ${v}`), "", `Ouvrir la demande : ${link}`].join("\n");

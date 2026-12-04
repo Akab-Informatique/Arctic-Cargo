@@ -1,6 +1,13 @@
-const D = __DATA__;
+const ALL = __DATA__;
+const qs = new URLSearchParams(location.search);
+const SZ = qs.get("size") === "20" ? 20 : 10;
+const SIZE_LABEL = SZ === 20 ? "7' × 20'" : "7' × 10'";
+const EMBED = qs.get("embed") === "1";
+const D = { ...ALL.sizes[SZ], text: ALL.text };
+document.body.classList.toggle("rm-embed", EMBED);
+document.querySelectorAll("[data-fig]").forEach((f) => { if (Number(f.dataset.fig) !== SZ) f.remove(); });
 const P = D.P;
-const doorKit = makeDoors({ extrude, solidSvg, lineSvg, pathOf, iso, towardViewer, depthOf, segment }, P);
+const doorKit = makeDoors({ extrude, solidSvg, lineSvg, pathOf, iso, towardViewer, depthOf, segment }, P, D.geom.L);
 const stage = document.querySelector(".rm-stage");
 const svg = stage.querySelector("svg");
 const readout = document.querySelector("[data-readout]");
@@ -21,6 +28,9 @@ const toF = (c) => c * 1.8 + 32;
 const pointer = $('[data-part="pointer"]');
 const dialG = $('[data-dial="set"]');
 const genItems = $$('.it[data-name^="gen."]');
+const genSrc = $$('.it[data-name^="gen."], .it[data-name^="cord:"], .it[data-name^="cord.shell"], .it[data-name^="cord.end"]');
+const bldSrc = $$('.it[data-name^="bld."], .it[data-name^="cord.bld"]');
+bldSrc.forEach((g) => g.setAttribute("data-src", "bld"));
 const btn = (name) => document.querySelector(`[data-act="${name}"]`);
 const setOut = document.querySelector("[data-set]");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -35,7 +45,7 @@ const KW = 0.004; // leak through the sandwich walls
 const KD = 0.08; // extra exchange with the outside when the doors are open
 const S = {
   gen: false, rpm: 0, doors: false, near: 0, far: 0, T: 20, coil: 20, comp: false, cp: 0, fan: 0,
-  set: 3, angE: 0, angC: 0, flow: 0, clock: 0, ledTick: 0,
+  set: 3, bld: false, bm: 0, angE: 0, angC: 0, flow: 0, clock: 0, ledTick: 0,
 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const ease = (cur, target, dt, tau) => cur + (target - cur) * (1 - Math.exp(-dt / tau));
@@ -70,6 +80,8 @@ function step(dt) {
     S.angC += S.cp * S.fan * 480 * dt;
     S.flow += S.fan * 46 * dt;
   }
+  S.bm = calm ? (S.bld ? 1 : 0) : ease(S.bm, S.bld ? 1 : 0, dt, 0.9);
+  if (Math.abs(S.bm - (S.bld ? 1 : 0)) < 0.002) S.bm = S.bld ? 1 : 0;
   S.clock += dt;
 }
 
@@ -102,15 +114,19 @@ function draw() {
   else ledGen.removeAttribute("data-on");
   const shake = S.rpm > 0.1 && !still.matches ? `translate(${(Math.sin(S.clock * 61) * 0.22 * S.rpm).toFixed(2)} ${(Math.sin(S.clock * 83) * 0.2 * S.rpm).toFixed(2)})` : "";
   genItems.forEach((g) => g.setAttribute("transform", shake));
+  genSrc.forEach((g) => { g.style.opacity = (1 - S.bm).toFixed(3); g.style.display = S.bm > 0.995 ? "none" : ""; g.style.pointerEvents = S.bm > 0.5 ? "none" : ""; });
+  bldSrc.forEach((g) => { g.style.opacity = S.bm.toFixed(3); g.style.display = S.bm < 0.005 ? "none" : ""; });
+  btn("srcgen").setAttribute("aria-pressed", String(!S.bld));
+  btn("srcbld").setAttribute("aria-pressed", String(S.bld));
   const t = S.T;
   tempText.textContent = ((t < 0 ? "-" : "") + Math.abs(t).toFixed(1)).padStart(4, " ");
   if (tempF) tempF.textContent = `${toF(t).toFixed(1)} °F`;
   pointer.setAttribute("transform", `rotate(${(-135 + ((S.set - SET_MIN) / (SET_MAX - SET_MIN)) * 270).toFixed(1)})`);
   setOut.textContent = `${fmt(S.set, 0)} °C`;
   const tx = TX[lang];
-  const gen = !S.gen ? tx.off : powered ? tx.on : tx.starting;
+  const gen = S.bld ? (!S.gen ? tx.offB : powered ? tx.onB : tx.startingB) : (!S.gen ? tx.off : powered ? tx.on : tx.starting);
   const doorsText = S.doors ? tx.open : tx.closed;
-  const text = stage.clientWidth < 560 ? `${gen} · ${fmt(t)} °C → ${fmt(S.set, 0)} °C` : `${gen} · ${fmt(t)} °C · ${tx.set} ${fmt(S.set, 0)} °C · ${doorsText}`;
+  const text = stage.clientWidth < 560 ? `${SIZE_LABEL} · ${gen} · ${fmt(t)} °C → ${fmt(S.set, 0)} °C` : `${SIZE_LABEL} · ${gen} · ${fmt(t)} °C · ${tx.set} ${fmt(S.set, 0)} °C · ${doorsText}`;
   if (text !== lastText) {
     lastText = text;
     readout.textContent = text;
@@ -130,8 +146,8 @@ function tick(now) {
   // sub-step so the thermal model stays smooth under big frames
   step(dt);
   draw();
-  const settled = !S.gen && S.rpm === 0 && S.fan < 0.002 && S.near === (S.doors ? 100 : 0) && S.far === (S.doors ? 100 : 0) && S.cp < 0.002 && Math.abs(S.T - AMBIENT) < 0.02 && !touring;
-  frame = visible && !settled ? requestAnimationFrame(tick) : 0;
+  const settled = !S.gen && S.rpm === 0 && S.fan < 0.002 && S.near === (S.doors ? 100 : 0) && S.far === (S.doors ? 100 : 0) && S.cp < 0.002 && Math.abs(S.T - AMBIENT) < 0.02 && S.bm === (S.bld ? 1 : 0) && !touring;
+  frame = visible && !document.hidden && !settled ? requestAnimationFrame(tick) : 0;
 }
 const run = () => {
   if (!frame && visible) {
@@ -184,6 +200,8 @@ function touch() {
 }
 const act = {
   power: () => { S.gen = !S.gen; },
+  srcgen: () => { S.bld = false; applyLang(); },
+  srcbld: () => { S.bld = true; applyLang(); },
   doors: () => { S.doors = !S.doors; },
   up: () => { S.set = clamp(S.set + 1, SET_MIN, SET_MAX); },
   down: () => { S.set = clamp(S.set - 1, SET_MIN, SET_MAX); },
@@ -199,6 +217,7 @@ doorsG.style.cursor = "pointer";
 stage.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (key === "g") act.power();
+  else if (key === "s") (S.bld ? act.srcgen() : act.srcbld());
   else if (key === "p" || key === "d") act.doors();
   else if (e.key === "ArrowRight" || e.key === "ArrowUp") act.up();
   else if (e.key === "ArrowLeft" || e.key === "ArrowDown") act.down();
@@ -231,15 +250,17 @@ hit.addEventListener("click", (e) => e.stopPropagation());
 
 // ---------------------------------------------------------------- language
 const TX = { fr: D.text.fr, en: D.text.en };
-let lang = "fr";
+let lang = qs.get("lang") === "en" ? "en" : "fr";
 function applyLang() {
   const t = TX[lang];
   document.documentElement.lang = lang;
   document.querySelector('[data-corner="title"]').textContent = t.title;
   document.querySelector('[data-corner="hint"]').textContent = t.hint;
-  document.querySelector(".iso-caption").textContent = t.caption;
+  document.querySelector(".iso-caption").textContent = t.caption.replace("{size}", SIZE_LABEL).replace("{weight}", SZ === 20 ? "" : t.weight10);
   document.querySelectorAll(".iso-key").forEach((el, i) => { el.lastChild.textContent = t.keys[i][1]; });
-  document.querySelector('[data-t="power"]').textContent = t.power;
+  document.querySelector('[data-t="power"]').textContent = S.bld ? t.powerB : t.power;
+  document.querySelector('[data-t="srcgen"]').textContent = t.srcgen;
+  document.querySelector('[data-t="srcbld"]').textContent = t.srcbld;
   document.querySelector('[data-t="doors"]').textContent = t.doors;
   stage.setAttribute("aria-label", t.aria);
   const b = btn("lang");
@@ -255,4 +276,6 @@ if (still.matches) {
   S.gen = false;
 }
 
-window.__rm = { S, act, draw, step, applyLang };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && visible) run(); });
+window.__rm = { S, SZ, act, draw, step, applyLang };
+applyLang();

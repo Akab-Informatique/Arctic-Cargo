@@ -51,7 +51,9 @@ export function ModelCards({ models, value, onChange }: { models: PublicModel[];
               )}
             </div>
             <div className="flex flex-1 flex-col gap-2 p-4">
-              <span className="text-lg font-semibold text-navy">{m.name}</span>
+              <span className="flex flex-wrap items-center gap-2 text-lg font-semibold text-navy">
+                {m.name}
+              </span>
               <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-brand-deep">
                 {m.lengthFt != null && m.widthFt != null && <span>{t("pub.dims", { l: m.lengthFt, w: m.widthFt })}</span>}
                 {m.tempMinC != null && m.tempMaxC != null && <span>{t("pub.temp", { min: m.tempMinC, max: m.tempMaxC })}</span>}

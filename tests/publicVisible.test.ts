@@ -16,6 +16,8 @@ beforeAll(async () => {
   admin = await t.loggedIn(ADMIN.email, ADMIN.password);
   anon = new t.Client();
   await publishBigZone(admin);
+  // The migration seeds a request-only 7' x 20' model; this file only deals with its own models.
+  await t.db.delete(t.schema.trailerModels);
   const [a, b] = await t.db.insert(t.schema.trailerModels).values([
     { name: "Visible", description: "" },
     { name: "Caché", description: "", publicVisible: false },

@@ -14,7 +14,7 @@ import { RentalOptionsEditor } from "./RentalOptions";
 import type { SelectedOption } from "@shared/pricingConfig";
 import "./i18n";
 import "./i18n.quote";
-import type { PricingSimPriced } from "@/lib/types";
+import type { PriceOverrides, PricingSimPriced } from "@/lib/types";
 
 function useDebouncedKey(key: string, ms: number): string {
   const [d, setD] = useState(key);
@@ -34,11 +34,15 @@ export interface PricingState {
   postalCode: string;
   deliveryNote: string;
   quoteId: string;
+  /** Staff amount overrides (see PriceBreakdown); the server recomputes the totals. */
+  overrides: PriceOverrides;
+  /** Computed amounts saved with the rental (to warn when they changed). */
+  baseline: Record<string, number>;
 }
 
 const POSTAL_RE = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/;
 
-export function PricingFields({ value, onChange, options, onOptions, trailerId, startIso, endIso, globalTurnaround, canOverride, locked }: {
+export function PricingFields({ value, onChange, options, onOptions, trailerId, startIso, endIso, globalTurnaround, canOverride, locked, modelId }: {
   value: PricingState;
   onChange: (patch: Partial<PricingState>) => void;
   options: SelectedOption[];
@@ -49,29 +53,54 @@ export function PricingFields({ value, onChange, options, onOptions, trailerId, 
   globalTurnaround: number;
   canOverride: boolean;
   locked?: boolean;
+  /** Model of the booking request being accepted: prices the rental before a trailer is chosen. */
+  modelId?: string;
 }) {
   const { t } = useTranslation();
   const zones = useQuery({ queryKey: ["delivery-zones", "active"], queryFn: () => api.deliveryZones.list(true), staleTime: 60_000 });
-  const dk = useDebouncedKey(JSON.stringify([trailerId, startIso, endIso, value.zoneId, value.hasInsurance, value.postalCode.trim(), value.deliveryNote.trim(), options]), 400);
-  const [dTrailer, dStart, dEnd, dZone, dIns, dPostal, dNote, dOpts] = JSON.parse(dk) as [string, string, string, string, boolean, string, string, SelectedOption[]];
+  const dk = useDebouncedKey(JSON.stringify([trailerId, startIso, endIso, value.zoneId, value.hasInsurance, value.postalCode.trim(), value.deliveryNote.trim(), options, trailerId ? "" : modelId ?? ""]), 400);
+  const [dTrailer, dStart, dEnd, dZone, dIns, dPostal, dNote, dOpts, dModel] = JSON.parse(dk) as [string, string, string, string, boolean, string, string, SelectedOption[], string];
+  const who = dTrailer ? { trailerId: dTrailer } : dModel ? { modelId: dModel } : {};
   const postalFilled = value.postalCode.trim() !== "";
   const postalOk = POSTAL_RE.test(dPostal);
-  const ready = !!dTrailer && !!dStart && !!dEnd && dEnd > dStart;
+  const ready = !!dStart && !!dEnd && dEnd > dStart;
   const quote = useQuery({
     queryKey: ["quote", dk],
     queryFn: async () => {
       if (postalOk) {
         return api.pricing.simulate({
-          trailerId: dTrailer, startAt: dStart, endAt: dEnd, postalCode: dPostal.toUpperCase(), address: dNote || undefined,
+          ...who, startAt: dStart, endAt: dEnd, postalCode: dPostal.toUpperCase(), address: dNote || undefined,
           hasInsuranceProof: dIns, options: dOpts, version: "published", save: true,
         });
       }
-      return { outcome: "priced" as const, ...(await api.pricing.quote({ trailerId: dTrailer, startAt: dStart, endAt: dEnd, zoneId: dZone || null, hasInsuranceProof: dIns, options: dOpts })) };
+      return { outcome: "priced" as const, ...(await api.pricing.quote({ ...who, startAt: dStart, endAt: dEnd, zoneId: dZone || null, hasInsuranceProof: dIns, options: dOpts })) };
     },
     enabled: ready && (!postalFilled || postalOk),
     staleTime: 30_000,
   });
-  const qd = quote.data;
+  const hasOv = !!(Object.keys(value.overrides.lines ?? {}).length || value.overrides.adjustment || value.overrides.subtotalOverride != null);
+  const baseCallback = quote.data?.outcome === "callback";
+  const needPreview = canOverride && ready && (hasOv || baseCallback);
+  const ovKey = JSON.stringify([dk, value.overrides]);
+  // Preview with the staff overrides (or a zero breakdown to type amounts into when no price can be computed); never saves a quote.
+  const preview = useQuery({
+    queryKey: ["quote", "overrides", ovKey],
+    queryFn: async () => {
+      const ovBody = { priceOverrides: value.overrides, manual: true };
+      if (postalOk) {
+        return api.pricing.simulate({
+          ...who, startAt: dStart, endAt: dEnd, postalCode: dPostal.toUpperCase(), address: dNote || undefined,
+          hasInsuranceProof: dIns, options: dOpts, version: "published", save: false, ...ovBody,
+        });
+      }
+      return { outcome: "priced" as const, ...(await api.pricing.quote({ ...who, startAt: dStart, endAt: dEnd, zoneId: dZone || null, hasInsuranceProof: dIns, options: dOpts, ...ovBody })) };
+    },
+    enabled: needPreview && quote.isSuccess && (!postalFilled || postalOk),
+    placeholderData: (prev) => prev,
+    staleTime: 10_000,
+  });
+  const shown = needPreview && preview.data ? preview : quote;
+  const qd = shown.data;
   const priced = qd && qd.outcome === "priced" ? (qd as PricingSimPriced) : null;
   const callback = qd && qd.outcome === "callback" ? qd : null;
   const newQuoteId = postalOk && priced?.quote ? priced.quote.id : "";
@@ -133,11 +162,14 @@ export function PricingFields({ value, onChange, options, onOptions, trailerId, 
           : callback ? (
             <p role="alert" className="rounded-md border border-warning/50 bg-warning/10 p-2 text-sm">{t("price.callbackWarning")}</p>
           ) : priced ? (
-            <div className={quote.isFetching ? "opacity-60" : undefined}>
+            <div className={shown.isFetching ? "opacity-60" : undefined}>
               <p className="mb-2 text-xs text-muted-foreground">
                 {t("price.days", { count: priced.days })}{priced.quote ? ` · ${t("price.quoteNumber", { number: priced.quote.number })}` : ""}
               </p>
-              <PriceBreakdown quote={priced} override={override} overrideReason={value.overrideReason} />
+              <PriceBreakdown
+                quote={priced} override={override} overrideReason={value.overrideReason}
+                {...(canOverride && !locked ? { overrides: value.overrides, onOverrides: (o: PriceOverrides) => onChange({ overrides: o }), baseline: value.baseline } : {})}
+              />
             </div>
           ) : <p className="text-sm text-muted-foreground">{t("price.calculating")}</p>}
       </div>

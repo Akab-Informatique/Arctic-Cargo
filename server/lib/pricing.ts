@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // Pricing engine: pure functions, all arithmetic in integer cents.
 //
 // ASSUMPTION (the client has not said when the monthly rate kicks in): the engine picks the CHEAPEST valid
@@ -50,9 +52,11 @@ export function rulesFromSettings(settings: Record<string, string>, modelOverrid
 }
 
 export type LineKind =
-  | "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "option" | "tps" | "tvq";
+  | "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "option" | "adjustment" | "manual" | "tps" | "tvq";
 export type PriceLine = {
   kind: LineKind; quantity: number; unitAmount: number; amount: number; note?: string;
+  /** Set when a manual override replaced the computed amount (see applyOverrides). */
+  overridden?: boolean; computedAmount?: number; computedUnitAmount?: number;
   /** Option lines only. */
   optionId?: string; name?: { fr: string; en: string }; taxable?: boolean;
 };
@@ -77,7 +81,17 @@ export type PriceBreakdown = {
   balanceDueAt: string; // ISO
   seasonPct: number;
   rules: PricingRules;
+  /** Manual overrides (staff): present only when some override is applied. */
+  overrides?: PriceOverrides;
+  computedSubtotal?: number; computedTotal?: number;
+  /** No computed price existed: every amount is typed by staff. */
+  manual?: boolean;
+  /** Overridden line keys whose computed amount changed since the override was set (after a re-pricing). */
+  overrideWarning?: string[];
 };
+
+/** Staff overrides. lines: key -> amount ($, before taxes). adjustment: free signed "Rabais / Ajustement" line. subtotalOverride: fixed pre-tax subtotal. */
+export type PriceOverrides = { lines?: Record<string, number>; adjustment?: number | null; subtotalOverride?: number | null; reason?: string };
 
 export type PriceInput = {
   startAt: Date;
@@ -216,6 +230,115 @@ export function computePrice(input: PriceInput): PriceBreakdown {
     balanceDueAt: new Date(input.startAt.getTime() - r.balanceHoursBeforeStart * 3600_000).toISOString(),
     rules: r,
   };
+}
+
+// ── Manual overrides ─────────────────────────────────────────────────────────
+export const lineKey = (l: Pick<PriceLine, "kind" | "optionId">): string => (l.kind === "option" ? `option:${l.optionId ?? ""}` : l.kind);
+const OVERRIDABLE_KINDS = ["base", "month", "extra_months", "extra_days", "season", "cleaning", "insurance", "delivery"];
+const RANK: Record<string, number> = Object.fromEntries(OVERRIDABLE_KINDS.map((k, i) => [k, i]));
+const RENTAL_KINDS = new Set(["base", "month", "extra_months", "extra_days", "season"]);
+
+export const priceOverridesSchema = z.object({
+  lines: z.record(z.string().max(80), z.number().min(0).max(10_000_000)).optional(),
+  adjustment: z.number().min(-10_000_000).max(10_000_000).nullable().optional(),
+  subtotalOverride: z.number().min(0).max(10_000_000).nullable().optional(),
+  reason: z.string().max(500).optional(),
+});
+
+export function cleanOverrides(o: PriceOverrides | null | undefined): PriceOverrides | null {
+  if (!o) return null;
+  const lines: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o.lines ?? {})) {
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0 && (OVERRIDABLE_KINDS.includes(k) || k.startsWith("option:"))) lines[k] = v;
+  }
+  const out: PriceOverrides = {};
+  if (Object.keys(lines).length) out.lines = lines;
+  if (typeof o.adjustment === "number" && Number.isFinite(o.adjustment) && o.adjustment !== 0) out.adjustment = o.adjustment;
+  if (typeof o.subtotalOverride === "number" && Number.isFinite(o.subtotalOverride) && o.subtotalOverride >= 0) out.subtotalOverride = o.subtotalOverride;
+  const reason = (o.reason ?? "").trim();
+  if (reason) out.reason = reason;
+  return out.lines || out.adjustment !== undefined || out.subtotalOverride !== undefined ? out : null;
+}
+
+type Assembled = Omit<PriceBreakdown, "days" | "seasonPct" | "insuranceWaived" | "balanceDueAt" | "rules">;
+function assemble(lines: PriceLine[], r: PricingRules): Assembled {
+  let subtotal = 0, nonTaxable = 0, optionsC = 0, rental = 0;
+  for (const l of lines) {
+    const c = cents(l.amount);
+    subtotal += c;
+    if (l.kind === "option") { optionsC += c; if (l.taxable === false) nonTaxable += c; }
+    if (RENTAL_KINDS.has(l.kind)) rental += c;
+  }
+  const out = [...lines];
+  let tps = 0, tvq = 0;
+  if (r.taxesEnabled) {
+    const base = Math.max(0, subtotal - nonTaxable);
+    tps = pct(base, r.tpsPct); tvq = pct(base, r.tvqPct);
+    out.push({ kind: "tps", quantity: 1, unitAmount: dollars(tps), amount: dollars(tps), note: `${r.tpsPct}%` });
+    out.push({ kind: "tvq", quantity: 1, unitAmount: dollars(tvq), amount: dollars(tvq), note: `${r.tvqPct}%` });
+  }
+  const total = subtotal + tps + tvq;
+  const deposit = pct(total, r.depositPct);
+  return { lines: out, rentalBase: dollars(rental), optionsTotal: dollars(optionsC), subtotal: dollars(subtotal), tps: dollars(tps), tvq: dollars(tvq), total: dollars(total), deposit: dollars(deposit), balance: dollars(total - deposit) };
+}
+
+/** Strips manual lines/taxes and restores computed amounts. */
+function rawLines(bd: PriceBreakdown): PriceLine[] {
+  return bd.lines.filter((l) => !["tps", "tvq", "adjustment", "manual"].includes(l.kind)).map((l) => {
+    if (l.computedAmount === undefined) return { ...l };
+    const { overridden: _o, computedAmount, computedUnitAmount, ...rest } = l;
+    return { ...rest, amount: computedAmount, unitAmount: computedUnitAmount ?? computedAmount };
+  });
+}
+
+/**
+ * Applies staff overrides to a breakdown (computed or already overridden) and recomputes subtotal, taxes (on the adjusted subtotal,
+ * unless taxes are disabled), total, deposit and balance. Overridden lines keep the computed amount in computedAmount.
+ */
+export function applyOverrides(bd: PriceBreakdown, input: PriceOverrides | null | undefined): PriceBreakdown {
+  const ov = cleanOverrides(input);
+  const raw = rawLines(bd);
+  const computed = assemble(raw, bd.rules);
+  const { overrides: _a, computedSubtotal: _b, computedTotal: _c, ...rest } = bd;
+  if (!ov) return { ...rest, ...computed };
+  let lines: PriceLine[] = raw.map((l) => {
+    const o = ov.lines?.[lineKey(l)];
+    if (o === undefined) return l;
+    return { ...l, amount: o, unitAmount: l.quantity > 1 ? dollars(Math.round(cents(o) / l.quantity)) : o, overridden: true, computedAmount: l.amount, computedUnitAmount: l.unitAmount };
+  });
+  for (const [k, v] of Object.entries(ov.lines ?? {})) {
+    if (k.startsWith("option:") || lines.some((l) => lineKey(l) === k)) continue;
+    lines.push({ kind: k as LineKind, quantity: 1, unitAmount: v, amount: v, overridden: true, computedAmount: 0, computedUnitAmount: 0 });
+  }
+  lines = lines.map((l, i) => ({ l, i })).sort((a, b) => (RANK[a.l.kind] ?? 99) - (RANK[b.l.kind] ?? 99) || a.i - b.i).map((x) => x.l);
+  if (ov.adjustment) lines.push({ kind: "adjustment", quantity: 1, unitAmount: ov.adjustment, amount: ov.adjustment, note: ov.reason });
+  if (ov.subtotalOverride != null) {
+    const have = lines.reduce((s, l) => s + cents(l.amount), 0);
+    const diff = cents(ov.subtotalOverride) - have;
+    if (diff !== 0) lines.push({ kind: "manual", quantity: 1, unitAmount: dollars(diff), amount: dollars(diff), note: ov.reason });
+  }
+  return { ...rest, ...assemble(lines, bd.rules), overrides: ov, computedSubtotal: computed.subtotal, computedTotal: computed.total };
+}
+
+/** Breakdown without any computed price (e.g. 7' x 20' requests): zero lines staff can override. */
+export function emptyBreakdown(rules: PricingRules, startAt: Date, endAt: Date): PriceBreakdown {
+  const zero = (kind: LineKind): PriceLine => ({ kind, quantity: 1, unitAmount: 0, amount: 0 });
+  return {
+    ...applyOverrides({
+      days: billableDays(startAt, endAt), lines: [zero("base"), zero("cleaning"), zero("insurance"), zero("delivery")], rentalBase: 0, optionsTotal: 0, insuranceWaived: false,
+      subtotal: 0, tps: 0, tvq: 0, total: 0, deposit: 0, balance: 0, seasonPct: 0, rules,
+      balanceDueAt: new Date(startAt.getTime() - rules.balanceHoursBeforeStart * 3600_000).toISOString(),
+    }, null),
+    manual: true,
+  };
+}
+
+/** Overridden line keys whose computed amount differs between the previous stored pricing and a fresh computation. */
+export function overrideDrift(prev: PriceBreakdown | null | undefined, fresh: PriceBreakdown): string[] {
+  if (!prev?.overrides) return [];
+  const prevMap = new Map(prev.lines.filter((l) => l.overridden).map((l) => [lineKey(l), l.computedAmount ?? 0]));
+  const freshMap = new Map(rawLines(fresh).map((l) => [lineKey(l), l.amount]));
+  return [...prevMap].filter(([k, v]) => cents(freshMap.get(k) ?? 0) !== cents(v)).map(([k]) => k);
 }
 
 // ── Payments ─────────────────────────────────────────────────────────────────

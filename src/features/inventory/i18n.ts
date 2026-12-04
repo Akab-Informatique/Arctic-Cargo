@@ -57,6 +57,8 @@ const fr = {
     empty: "Aucun modèle.", numberInvalid: "Nombre invalide.", saveFirst: "Enregistrez le modèle pour ajouter des photos.",
     tempOrder: "La température min. doit être inférieure ou égale à la max.",
     publicVisible: "Visible sur la page publique", hiddenBadge: "Masqué en ligne",
+    publicMode: "Sur la page publique", modeBookable: "Réservable", modeRequestOnly: "Sur demande (rappel)", requestOnlyBadge: "Sur demande",
+    staffNote: "Note interne pour l'équipe", staffNoteHint: "Jamais affichée au public. Ajoutée aux notes des demandes sur demande.",
   },
   customers: {
     title: "Clients", newTitle: "Nouveau client", company: "Entreprise", contact: "Contact", phone: "Téléphone", email: "Courriel",
@@ -164,6 +166,8 @@ const en: typeof fr = {
     empty: "No models.", numberInvalid: "Invalid number.", saveFirst: "Save the model to add photos.",
     tempOrder: "Min. temperature must be less than or equal to max.",
     publicVisible: "Shown on public page", hiddenBadge: "Hidden online",
+    publicMode: "On the public page", modeBookable: "Bookable", modeRequestOnly: "On request (call back)", requestOnlyBadge: "On request",
+    staffNote: "Internal note for the team", staffNoteHint: "Never shown to the public. Added to the notes of on-request requests.",
   },
   customers: {
     title: "Customers", newTitle: "New customer", company: "Company", contact: "Contact", phone: "Phone", email: "Email",

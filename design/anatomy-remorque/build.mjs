@@ -22,15 +22,19 @@ const H = 640;
 const AZIMUTH = 57;
 const ELEVATION = 31;
 
-const L = 300; // box length (x), front wall at x = 0, doors at x = 300
+const SIZE = process.argv.includes("--size=20") ? 20 : 10;
+const L = SIZE === 20 ? 600 : 300; // box length (x), front wall at x = 0, doors at x = L
+const DX = L - 300;
+const AXS = SIZE === 20 ? 120 : 0;
 const HW = 105; // half width
 const Z0 = 34; // underside of the box
 const ZF = 44; // top of the floor
 const ZR = 284; // underside of the roof
 const ZT = 292; // top of the roof
-const PLATE = { x: -160, y: -150, w: 566, d: 300, r: 12 };
+const PLATE = { x: -160, y: -150, w: 676 + (process.argv.includes("--size=20") ? 300 : 0), d: 300, r: 12 };
 const PLATE_H = 6;
-const AXLES = [136, 204];
+const AXLES = [136 + (process.argv.includes("--size=20") ? 120 : 0), 204 + (process.argv.includes("--size=20") ? 120 : 0)];
+const AXC = (AXLES[0] + AXLES[1]) / 2;
 const WHEEL_X = 170;
 const EVD = 63;
 const WHEEL_R = 29;
@@ -44,8 +48,8 @@ const P = k.fitProjection(
     ...k.boxCorners(PLATE, GZ - PLATE_H, GZ),
     [8, -52, 330],
     [62, 52, 330],
-    [392, 100, 220],
-    [392, -100, 220],
+    [500 + DX, 100, 220],
+    [500 + DX, -100, 220],
   ],
   W,
   H,
@@ -206,8 +210,8 @@ const screws = k.corners(PLATE, 12);
 back.push(Ln(screws.map(([x, y]) => k.ring(x, y, 2.4, GZ, P, 16)).join(""), { tone: "lo" }));
 back.push(Dots(screws.map(([x, y]) => at([x, y, GZ])), { size: 0.55 }));
 // parking bay: two paint lines, a ruler strip along the near edge
-back.push(Ln(seg3([[-140, -144, GZ], [-140, 144, GZ]], [[388, -144, GZ], [388, 144, GZ]]), { tone: "faint" }));
-const STRIP = { x: -140, y: PLATE.y + PLATE.d - 18, w: 518, d: 7, r: 1 };
+back.push(Ln(seg3([[-140, -144, GZ], [-140, 144, GZ]], [[498 + DX, -144, GZ], [498 + DX, 144, GZ]]), { tone: "faint" }));
+const STRIP = { x: -140, y: PLATE.y + PLATE.d - 18, w: 628 + DX, d: 7, r: 1 };
 back.push(S(k.slabOf(STRIP, GZ, 0.6, P, 3), { tone: "lo", crease: "none" }));
 const ticks = k.topTicks(STRIP.x + 6, STRIP.x + STRIP.w - 6, 10, 5, STRIP.y + 0.8, GZ + 0.6, [2, 3.8], P);
 back.push(Ln(ticks.minor, { tone: "lo" }), Ln(ticks.major, { tone: "mid" }));
@@ -217,11 +221,11 @@ back.push(Dots([at([STRIP.x + 2.6, STRIP.y + 3.5, GZ + 0.6]), at([STRIP.x + STRI
 // frame rails and cross members under the floor
 for (const sy of [-1, 1]) {
   const y0 = sy * 70 - 3;
-  box(`chassis.rail.${sy}`, [-2, y0, 24], [292, y0 + 6, 34], { tone: "lo" }, {
-    extra: Dots([30, 90, 150, 210, 270].map((x) => at([x, y0 + (sy > 0 ? 6 : 0), 29])), { size: 0.4, tone: "lo" }),
+  box(`chassis.rail.${sy}`, [-2, y0, 24], [292 + DX, y0 + 6, 34], { tone: "lo" }, {
+    extra: Dots(Array.from({ length: 5 + DX / 60 }, (_, i) => 30 + i * 60).map((x) => at([x, y0 + (sy > 0 ? 6 : 0), 29])), { size: 0.4, tone: "lo" }),
   });
 }
-[22, 82, 130, 200, 262].forEach((x, i) => {
+(SIZE === 20 ? [22, 82, 130, 200, 262, 322, 382, 442, 502, 562] : [22, 82, 130, 200, 262]).forEach((x, i) => {
   box(`chassis.cross.${i}`, [x - 3, -64, 26], [x + 3, 64, 34], { tone: "lo" }, { r: 0.3 });
 });
 // A-frame tongue: two beams converging on the tongue bar, which carries the coupler
@@ -279,15 +283,15 @@ for (const sy of [-1, 1]) {
   }
   for (const sy of [-1, 1]) {
     const face = sy > 0 ? 3 : -3;
-    box(`spring.leaf.${sy}.0`, [AXLES[0] - 30, sy * 70 - 3, WHEEL_Z + 3.2], [168 - 3, sy * 70 + 3, 24], { tone: "mid" }, {
+    box(`spring.leaf.${sy}.0`, [AXLES[0] - 30, sy * 70 - 3, WHEEL_Z + 3.2], [AXC - 5, sy * 70 + 3, 24], { tone: "mid" }, {
       r: 0.5,
-      extra: Ln(seg3([[AXLES[0] - 24, sy * 70 + face, 21.6], [168 - 8, sy * 70 + face, 21.6]]), { tone: "faint" }),
+      extra: Ln(seg3([[AXLES[0] - 24, sy * 70 + face, 21.6], [AXC - 8, sy * 70 + face, 21.6]]), { tone: "faint" }),
     });
-    box(`spring.leaf.${sy}.1`, [175, sy * 70 - 3, WHEEL_Z + 3.2], [AXLES[1] + 30, sy * 70 + 3, 24], { tone: "mid" }, {
+    box(`spring.leaf.${sy}.1`, [AXC + 5, sy * 70 - 3, WHEEL_Z + 3.2], [AXLES[1] + 30, sy * 70 + 3, 24], { tone: "mid" }, {
       r: 0.5,
-      extra: Ln(seg3([[177, sy * 70 + face, 21.6], [AXLES[1] + 24, sy * 70 + face, 21.6]]), { tone: "faint" }),
+      extra: Ln(seg3([[AXC + 7, sy * 70 + face, 21.6], [AXLES[1] + 24, sy * 70 + face, 21.6]]), { tone: "faint" }),
     });
-    box(`spring.equalizer.${sy}`, [165, sy * 70 - 4, 18.5], [175, sy * 70 + 4, 24], { tone: "lo" }, { r: 0.4, extra: Dots([at([170, sy * 70 + (sy > 0 ? 4 : -4), 21])], { size: 0.45 }) });
+    box(`spring.equalizer.${sy}`, [AXC - 5, sy * 70 - 4, 18.5], [AXC + 5, sy * 70 + 4, 24], { tone: "lo" }, { r: 0.4, extra: Dots([at([AXC, sy * 70 + (sy > 0 ? 4 : -4), 21])], { size: 0.45 }) });
     box(`spring.hanger.${sy}.0`, [AXLES[0] - 36, sy * 70 - 3, WHEEL_Z + 3.2], [AXLES[0] - 30, sy * 70 + 3, 24], { tone: "lo" }, { r: 0.3 });
     box(`spring.hanger.${sy}.1`, [AXLES[1] + 30, sy * 70 - 3, WHEEL_Z + 3.2], [AXLES[1] + 36, sy * 70 + 3, 24], { tone: "lo" }, { r: 0.3 });
   }
@@ -331,7 +335,7 @@ for (const sy of [-1, 1]) {
     });
   }
   box(`fender.top.${sy}`, [AXLES[0], sy > 0 ? 108 : -138, WHEEL_Z + 33.5], [AXLES[1], sy > 0 ? 138 : -108, WHEEL_Z + 36.5], { tone: "lo" }, { r: 0.4, steps: 1, owner: `fender.${sy}` });
-  for (const x of [AXLES[0] - 27, AXLES[1] + 27, 170]) box(`fender.bracket.${sy}.${x}`, [x - 2, sy > 0 ? 105 : -108, 36], [x + 2, sy > 0 ? 108 : -105, 41], { tone: "lo" }, { r: 0.3, steps: 1, owner: `fender.${sy}` });
+  for (const x of [AXLES[0] - 27, AXLES[1] + 27, AXC]) box(`fender.bracket.${sy}.${x}`, [x - 2, sy > 0 ? 105 : -108, 36], [x + 2, sy > 0 ? 108 : -105, 41], { tone: "lo" }, { r: 0.3, steps: 1, owner: `fender.${sy}` });
 }
 
 // ---------------------------------------------------------------- the box
@@ -355,7 +359,7 @@ box("floor", [0, -HW, Z0], [L, HW, ZF], { tone: "mid" }, {
 // far side wall (full height, inner liner towards us)
 const FAR = -HW + 8; // inner face y
 {
-  const seams = [PANEL_W, 2 * PANEL_W, 3 * PANEL_W].map((x) => seg3([[x, FAR, ZF], [x, FAR, ZT]])).join("");
+  const seams = Array.from({ length: L / PANEL_W - 1 }, (_, i) => (i + 1) * PANEL_W).map((x) => seg3([[x, FAR, ZF], [x, FAR, ZT]])).join("");
   box("wall.far", [0, -HW, ZF], [L, FAR, ZT], { tone: "hi" }, {
     r: 0.5,
     extra:
@@ -376,14 +380,14 @@ box("wall.front", [0, FAR, ZF], [FRONT, HW, ZR], { tone: "hi" }, {
 {
   const secX = (x) => Ln(seg3([[x, HW - 0.9, ZF], [x, HW - 0.9, ZR]], [[x, HW - 7.1, ZF], [x, HW - 7.1, ZR]], [[x, HW - 8, ZF + 0.01], [x, HW, ZF + 0.01]], [[x, HW - 8, ZR - 0.01], [x, HW, ZR - 0.01]]), { tone: "lo" }) + Dots(sectionDots("x", [HW - 6, HW - 2], [ZF + 5, ZR - 5], 7, (a, b) => [x, a, b]), { size: 0.35, tone: "lo" });
   const shard = (pts) => `<path class="rm-shard" d="${path3(pts.map(([x, z]) => [x, HW, z]), true)}"/>`;
-  box("stub.rear", [270, HW - 8, ZF], [L, HW, ZR], { tone: "hi" }, {
+  box("stub.rear", [270 + DX, HW - 8, ZF], [L, HW, ZR], { tone: "hi" }, {
     r: 0.5,
     extra:
-      secX(270) +
-      shard([[276, 60], [300, 78], [300, 100], [284, 90]]) +
-      shard([[270, 120], [292, 138], [281, 160], [270, 150]]) +
-      shard([[289, 170], [300, 176], [300, 205], [292, 196]]) +
-      shard([[270, 62], [280, 60], [274, 80]]),
+      secX(270 + DX) +
+      shard([[276 + DX, 60], [300 + DX, 78], [300 + DX, 100], [284 + DX, 90]]) +
+      shard([[270 + DX, 120], [292 + DX, 138], [281 + DX, 160], [270 + DX, 150]]) +
+      shard([[289 + DX, 170], [300 + DX, 176], [300 + DX, 205], [292 + DX, 196]]) +
+      shard([[270 + DX, 62], [280 + DX, 60], [274 + DX, 80]]),
   });
 }
 // roof, front and rear pieces (the middle is cut away)
@@ -392,18 +396,18 @@ box("roof.front", [0, FAR, ZR], [70, HW, ZT], { tone: "hi" }, {
   r: 0.5,
   extra: Ln(seg3(...[-60, -30, 30, 60, 90].map((y) => [[0, y, ZT], [70, y, ZT]])), { tone: "faint" }) + secRoof(70) + Dots(sectionDots("x", [FAR + 3, HW - 3], [ZR + 2.2, ZT - 2.2], 6, (a, b) => [70, a, b]), { size: 0.35, tone: "lo" }),
 });
-box("roof.rear", [250, FAR, ZR], [L, HW, ZT], { tone: "hi" }, { r: 0.5, extra: Ln(seg3(...[-60, -30, 0, 30, 60, 90].map((y) => [[250, y, ZT], [L, y, ZT]])), { tone: "faint" }) });
+box("roof.rear", [250 + DX, FAR, ZR], [L, HW, ZT], { tone: "hi" }, { r: 0.5, extra: Ln(seg3(...[-60, -30, 0, 30, 60, 90].map((y) => [[250 + DX, y, ZT], [L, y, ZT]])), { tone: "faint" }) });
 // drip rails (gutters) along the near edge of both roof pieces
 box("gutter.front", [10, HW, ZR + 2], [70, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
-box("gutter.rear", [250, HW, ZR + 2], [L, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
+box("gutter.rear", [250 + DX, HW, ZR + 2], [L, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
 // rear frame: posts, header, sill
-box("rear.post.near", [286, 90, ZF], [L, HW - 8, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 100, 140, 180].map((z) => at([L, 93.5, z])), { size: 0.4 }) });
-box("rear.post.far", [286, FAR, ZF], [L, -90, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 100, 140, 180].map((z) => at([L, -93.5, z])), { size: 0.4 }) });
-box("rear.header", [286, -90, ZR - 8], [L, 90, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([-70, -35, 0, 35, 70].map((y) => at([L, y, ZR - 4])), { size: 0.4 }) });
-box("rear.sill", [286, -90, ZF], [L, 90, 52], { tone: "mid" }, { r: 0.4, extra: Ln(seg3([[L, -90, 48], [L, 90, 48]]), { tone: "faint" }) });
+box("rear.post.near", [286 + DX, 90, ZF], [L, HW - 8, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 100, 140, 180].map((z) => at([L, 93.5, z])), { size: 0.4 }) });
+box("rear.post.far", [286 + DX, FAR, ZF], [L, -90, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 100, 140, 180].map((z) => at([L, -93.5, z])), { size: 0.4 }) });
+box("rear.header", [286 + DX, -90, ZR - 8], [L, 90, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([-70, -35, 0, 35, 70].map((y) => at([L, y, ZR - 4])), { size: 0.4 }) });
+box("rear.sill", [286 + DX, -90, ZF], [L, 90, 52], { tone: "mid" }, { r: 0.4, extra: Ln(seg3([[L, -90, 48], [L, 90, 48]]), { tone: "faint" }) });
 // rear bumper, licence plate, tail lights, running lamps
-box("rear.bumper", [296, -96, 24], [307, 96, 34], { tone: "lo" }, { r: 0.8, steps: 3 });
-for (const sy of [-1, 1]) box(`rear.arm.${sy}`, [292, sy * 70 - 3, 24], [296, sy * 70 + 3, 34], { tone: "lo" }, { r: 0.3, steps: 1 });
+box("rear.bumper", [296 + DX, -96, 24], [307 + DX, 96, 34], { tone: "lo" }, { r: 0.8, steps: 3 });
+for (const sy of [-1, 1]) box(`rear.arm.${sy}`, [292 + DX, sy * 70 - 3, 24], [296 + DX, sy * 70 + 3, 34], { tone: "lo" }, { r: 0.3, steps: 1 });
 box("plate.bracket", [L, -16, 34], [L + 2, 16, 50], { tone: "mid" }, { r: 0.4 });
 box("plate", [L + 2, -14, 35], [L + 3, 14, 48.4], { tone: "hi" }, {
   r: 0.4,
@@ -417,15 +421,16 @@ for (const sy of [-1, 1]) {
 // ---------------------------------------------------------------- interior: E-track, shelving, crates, pallet
 const ROW_Z = [88, 128, 168, 200, 240];
 for (const z of ROW_Z) {
-  box(`etrack.${z}`, [30, FAR, z], [280, FAR + 1.4, z + 4], { tone: "mid" }, {
+  box(`etrack.${z}`, [30, FAR, z], [280 + DX, FAR + 1.4, z + 4], { tone: "mid" }, {
     r: 0.2,
     steps: 1,
-    extra: Dots(Array.from({ length: 30 }, (_, i) => at([36 + i * 8, FAR + 1.4, z + 2])), { size: 0.32, tone: "lo" }),
+    extra: Dots(Array.from({ length: 30 + DX / 8 }, (_, i) => at([36 + i * 8, FAR + 1.4, z + 2])), { size: 0.32, tone: "lo" }),
   });
 }
 const BAYS = [
   { x0: 64, x1: 132, name: "a" },
-  { x0: 196, x1: 276, name: "b" },
+  ...(SIZE === 20 ? [{ x0: 200, x1: 268, name: "c" }, { x0: 330, x1: 398, name: "d" }] : []),
+  { x0: 196 + DX, x1: 276 + DX, name: "b" },
 ];
 const LEVELS = [{ z: 88, label: 0 }, { z: 128, label: 1 }, { z: 168, label: 2 }];
 const SHELF_D = 38;
@@ -478,30 +483,30 @@ for (const bay of BAYS) {
   CRATE("carton.4", px + 1, -33, ZF + 36, 24, 32, 22, "hi");
   CRATE("carton.5", px + 27, 1, ZF + 36, 24, 32, 22, "hi");
 }
-for (const [kx, ky] of [[250, 30], [250, 62], [226, 46]]) {
+for (const [kx, ky] of [[250 + DX, 30], [250 + DX, 62], [226 + DX, 46]]) {
   const F = G.frameAlong([kx, ky, ZF], [0, 0, 1]);
   turned(`keg.${kx}.${ky}`, F, [[0, 13], [3, 14], [4, 14], [4, 12.6], [20, 12.6], [20, 14], [21, 14], [24, 11.4]], { tone: "mid" }, {});
 }
 // floor tie-down tracks and a light switch on the front wall
 for (const y of [-80, 79]) {
-  box(`floor.track.${y}`, [20, y, ZF], [284, y + 2.4, ZF + 1.2], { tone: "lo" }, {
+  box(`floor.track.${y}`, [20, y, ZF], [284 + DX, y + 2.4, ZF + 1.2], { tone: "lo" }, {
     r: 0.3, steps: 1,
-    extra: Dots(Array.from({ length: 22 }, (_, i) => at([30 + i * 12, y + 1.2, ZF + 1.2])), { size: 0.38, tone: "lo" }),
+    extra: Dots(Array.from({ length: 22 + DX / 12 }, (_, i) => at([30 + i * 12, y + 1.2, ZF + 1.2])), { size: 0.38, tone: "lo" }),
   });
 }
 box("switch.plate", [FRONT, 76, 106], [FRONT + 1.6, 86, 120], { tone: "mid" }, { r: 0.6, steps: 2 });
 box("switch.rocker", [FRONT + 1.6, 79, 109], [FRONT + 3, 83, 117], { tone: "hi" }, { r: 0.6, steps: 2 });
 // corner trim and kick plates, rear corner post trim
 box("trim.corner.front", [FRONT, FAR, ZF], [FRONT + 3, FAR + 3, ZR], { tone: "mid" }, { r: 0.3, steps: 1 });
-box("trim.corner.rear", [283, FAR, ZF], [286, FAR + 3, ZR], { tone: "mid" }, { r: 0.3, steps: 1 });
-box("kick.far", [FRONT + 3, FAR, ZF], [283, FAR + 1.2, ZF + 16], { tone: "lo" }, {
+box("trim.corner.rear", [283 + DX, FAR, ZF], [286 + DX, FAR + 3, ZR], { tone: "mid" }, { r: 0.3, steps: 1 });
+box("kick.far", [FRONT + 3, FAR, ZF], [283 + DX, FAR + 1.2, ZF + 16], { tone: "lo" }, {
   r: 0.2, steps: 1,
   extra: Dots(Array.from({ length: 24 }, (_, i) => at([FRONT + 8 + i * 11.5, FAR + 1.2, ZF + 8])), { size: 0.4, tone: "lo" }),
 });
 box("kick.front", [FRONT, FAR + 3, ZF], [FRONT + 1.2, HW, ZF + 16], { tone: "lo" }, { r: 0.2, steps: 1 });
 // clearance and side marker lights
 for (const y of [-18, 0, 18]) box(`marker.top.${y}`, [L, y - 3, ZR + 2], [L + 2, y + 3, ZR + 6], { tone: "mid" }, { r: 0.8, steps: 3 });
-for (const x of [276, 286]) box(`marker.side.${x}`, [x, HW, 150], [x + 5, HW + 1.6, 156], { tone: "mid" }, { r: 0.6, steps: 3 });
+for (const x of [276 + DX, 286 + DX]) box(`marker.side.${x}`, [x, HW, 150], [x + 5, HW + 1.6, 156], { tone: "mid" }, { r: 0.6, steps: 3 });
 
 // ---------------------------------------------------------------- the cold unit: evaporator on the front wall
 const EV = { x0: FRONT, x1: 52, y0: -58, y1: 58, z0: 181, z1: 251 };
@@ -623,16 +628,28 @@ box("conduit.up", [0, HW, 36], [10, HW + 4, ZT + 4], { tone: "mid" }, {
   r: 0.6,
   extra: `<path class="rm-slot" d="${seg3([[5, HW + 4, 40], [5, HW + 4, ZT + 4]])}"/><path class="rm-pulse" data-pulse="up" d="${seg3([[5, HW + 4, 40], [5, HW + 4, ZT + 4]])}"/>` + Dots([60, 100, 140, 180, 214, 260].map((z) => at([8, HW + 4, z])), { size: 0.45 }),
 });
+// inlet panel on the near front corner: weatherproof box with the round L14-30R inlet and the square 14-50R
+box("inlet.panel", [10, HW, 70], [46, HW + 5.5, 110], { tone: "hi" }, { r: 1.2, steps: 3, bevel: 0.4, extra: Dots([[14, 74], [42, 74], [14, 106], [42, 106]].map(([x, z]) => at([x, HW + 5.5, z])), { size: 0.45 }) });
+disc("inlet.round", G.frameAlong([24, HW + 5.5, 92], [0, 1, 0]), 0, 1.6, 7, { tone: "mid" }, { steps: 28, extra: Ln(G.circleOf(G.frameAlong([24, HW + 5.5, 92], [0, 1, 0]), 1.6, 4.4, P, 32), { tone: "faint" }) });
+box("inlet.square", [33, HW + 5.5, 86], [41, HW + 7.1, 98], { tone: "lo" }, { r: 1, steps: 2 });
 box("conduit.roof", [0, CO.y1 + 4, ZT], [14, HW, ZT + 4], { tone: "mid" }, { r: 0.6, extra: Dots([64, 80, 96].map((y) => at([8, y, ZT + 4])), { size: 0.45 }) });
 
-// second supply: a 25 ft 110 V cable from the customer's pedestal outlet
-box("pedestal.post", [54, 118, GZ], [64, 128, GZ + 20], { tone: "mid" }, { r: 0.6, steps: 2 });
-box("pedestal.head", [52, 116, GZ + 20], [66, 130, GZ + 36], { tone: "hi" }, { r: 1, steps: 3, bevel: 0.4 });
-box("pedestal.socket", [66, 119, GZ + 23], [67.2, 127, GZ + 33], { tone: "lo" }, { r: 0.6, steps: 2 });
-cable("cord.110", [[67.2, 123, GZ + 28], [74, 123, GZ + 28], [74, 114, GZ + 2.4], [10, 114, GZ + 2.4], [7.4, 107, GZ + 2.4], [7.4, 107, 36]], 1.1, { tone: "mid", bend: 6, shells: [true, false], maxLength: 22, limp: true });
-// removable two-step stair at the rear door
-box("stair.upper", [308, -26, GZ], [334, 26, 36], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[-18, -9, 0, 9, 18].map((y) => [[309, y, 36], [333, y, 36]])), { tone: "faint" }) });
-box("stair.lower", [334, -26, GZ], [362, 26, 11], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[-18, -9, 0, 9, 18].map((y) => [[335, y, 11], [361, y, 11]])), { tone: "faint" }) });
+// building mode: a wall section with a weatherproof outlet box, and an orange extension cord to the trailer inlet
+{
+  const WX = -156;
+  const WX1 = -146;
+  box("bld.wall", [WX, -70, GZ], [WX1, 70, GZ + 150], { tone: "hi", crease: "lo" }, {
+    r: 0.4,
+    extra: Ln(seg3(...Array.from({ length: 14 }, (_, i) => [[WX1, -70, GZ + 10 + i * 10], [WX1, 70, GZ + 10 + i * 10]])), { tone: "faint" }) + Ln(seg3([[WX1, 70, GZ], [WX1, 70, GZ + 150]], [[WX1, -70, GZ], [WX1, -70, GZ + 150]]), { tone: "lo" }),
+  });
+  box("bld.cap", [WX - 2, -72, GZ + 150], [WX1 + 1, 72, GZ + 156], { tone: "mid" }, { r: 0.4, steps: 1 });
+  box("bld.outlet.box", [WX1, 38, GZ + 38], [WX1 + 5, 62, GZ + 64], { tone: "mid" }, { r: 1, steps: 3, bevel: 0.4 });
+  disc("bld.outlet.a", G.frameAlong([WX1 + 5, 46, GZ + 51], [1, 0, 0]), 0, 1, 4.6, { tone: "lo" }, { steps: 24 });
+  disc("bld.outlet.b", G.frameAlong([WX1 + 5, 56, GZ + 51], [1, 0, 0]), 0, 1, 3.4, { tone: "lo" }, { steps: 20 });
+  cable("cord.bld", [[WX1 + 6, 56, GZ + 51], [-135, 56, GZ + 51], [-135, 64, GZ + 2.4], [-135, 114, GZ + 2.4], [10, 114, GZ + 2.4], [7.4, 107, GZ + 2.4], [7.4, 107, 36]], 1.3, { tone: "mid", bend: 8, shells: [true, false], maxLength: 22, limp: true });
+}
+box("stair.upper", [308 + DX, -26, GZ], [334 + DX, 26, 36], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[-18, -9, 0, 9, 18].map((y) => [[309 + DX, y, 36], [333 + DX, y, 36]])), { tone: "faint" }) });
+box("stair.lower", [334 + DX, -26, GZ], [362 + DX, 26, 11], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[-18, -9, 0, 9, 18].map((y) => [[335 + DX, y, 11], [361 + DX, y, 11]])), { tone: "faint" }) });
 // ---------------------------------------------------------------- thermostat with its set-point dial, on the far wall
 const TS = { x: 168, w: 34, z0: 133, z1: 164 };
 const TX = TS.x - TS.w;
@@ -687,9 +704,10 @@ addSlot(indexOf("wall.front"), `<path class="rm-tint" data-tint="front" d="${fro
 addSlot(indexOf("floor"), `<path class="rm-tint" data-tint="floor" d="${floorFace}"/>`);
 
 // cold-air loop: supply along the ceiling, down over the load at the rear, return along the floor
+const ax = (x) => (x <= 60 ? x : x + DX * Math.min(1, (x - 60) / 226));
 const airLoops = [-52, -4, 40].map((y, i) => {
   const pts = [
-    [EV.x1 + 4, y * 0.55 - 12 * 0, 249], [100, y, 259], [190, y, 261], [262, y, 253], [286, y, 200], [280, y * 0.5, 90], [250, y * 0.5, 54], [170, y * 0.4, 52], [90, y * 0.3, 60], [EV.x1 + 4, y * 0.3, 221],
+    [EV.x1 + 4, y * 0.55 - 12 * 0, 249], [ax(100), y, 259], [ax(190), y, 261], [ax(262), y, 253], [ax(286), y, 200], [ax(280), y * 0.5, 90], [ax(250), y * 0.5, 54], [ax(170), y * 0.4, 52], [ax(90), y * 0.3, 60], [EV.x1 + 4, y * 0.3, 221],
   ];
   return pts;
 });
@@ -712,48 +730,22 @@ addSlot(Math.max(lastOf("etrack.168"), ...R.items.map((it, i) => (/^(crate|carto
 
 const groups = R.items.map((item, index) => `<g class="it" data-name="${item.name}"${item.attrs ?? ""}>${item.svg}</g>${slots.get(index) ?? ""}`);
 
-const doors = makeDoors(k, P);
-const label =
-  "Refrigerated trailer, Arctic Cargo, with the near side wall cut away: insulated sandwich walls, a cold unit on the front wall (condenser on the roof, evaporator and fans inside), a generator on the tongue feeding it by a cord, rear doors with gaskets and locking bars, shelving with crates, a thermostat with a set-point dial, and the chassis with its axle, wheels, fenders, jack, coupler and safety chains.";
+const doors = makeDoors(k, P, L);
+const label = `Refrigerated Arctic Cargo trailer, ${SIZE === 20 ? "7 ft by 20 ft" : "7 ft by 10 ft"}, near side wall cut away: ice-shard wrap, one rear door with kick plate and step stair, tandem axles, evaporator and condenser, generator or building power, shelving with crates, thermostat with a set-point dial.`;
 const svg = k.figureSvg({
   width: W,
   height: H,
   label,
   body: [...back, `<g class="rm-body">${groups.join("")}</g>`, `<g data-part="doors">${doors.svg(0, 0)}</g>`],
 });
-
-const HTML = JSON.parse(readFileSync(join(HERE, "text.json"), "utf8"));
 const DATA = {
-  text: HTML,
+  size: SIZE,
   P,
   geom: { FAR, L, HW, ZF, ZT },
   ev: { fans: EV_FANS.map((f) => ({ y: f.y, z: f.z })), x: EV.x1 },
   dial: { x: DIAL.x, z: DIAL.z },
 };
-
-const CSS = readFileSync(join(HERE, "remorque.css"), "utf8");
-const doorsScript = readFileSync(join(HERE, "doors.mjs"), "utf8").replace(/^export /gm, "");
-const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
-const fr = HTML.fr;
-const body =
-  `<style>${CSS}</style>` +
-  k.plateHtml({
-    fig: "Fig 1",
-    title: fr.title,
-    hint: fr.hint,
-    readout: fr.readoutOff,
-    keys: fr.keys.map(([mark, label]) => ({ mark, label })),
-    caption: fr.caption,
-    body: `<div class="iso-stage rm-stage" tabindex="0" role="group" aria-label="${fr.aria}">${svg}<span class="rm-sr" role="status" aria-live="polite" data-status></span></div>
-<div class="rm-ctl" role="group" aria-label="Commandes">
-  <button type="button" data-act="power" aria-pressed="false"><i class="rm-dot"></i><span data-t="power">${fr.power}</span></button>
-  <button type="button" data-act="doors" aria-pressed="false"><span data-t="doors">${fr.doors}</span></button>
-  <span class="rm-set"><button type="button" data-act="down" aria-label="-"><span>−</span></button><output data-set>3 °C</output><button type="button" data-act="up" aria-label="+"><span>+</span></button></span>
-  <button type="button" data-act="lang" lang="en">EN</button>
-</div>`,
-  });
-const page = k.pageHtml({ title: "Arctic Cargo · Chambre froide mobile", theme: THEME, body, script: kitScript() + "\n" + doorsScript + "\n" + LIVE, width: 980 });
-writeFileSync(join(HERE, "remorque.html"), page.replace("<html lang=\"en\">", "<html lang=\"fr\">"));
-console.log("wrote remorque.html", `${(page.length / 1024).toFixed(0)} KB`, `${R.items.length} items`, `${R.solids.length} solids`, `scale ${KS.toFixed(3)}`, `${CABLES.length} cables`);
+writeFileSync(join(HERE, `.frag-${SIZE}.json`), JSON.stringify({ svg, data: DATA }));
+console.log(`wrote fragment ${SIZE}`, `${R.items.length} items`, `${R.solids.length} solids`, `scale ${KS.toFixed(3)}`, `${CABLES.length} cables`);
 
 A.auditOrExit(R, P, {});

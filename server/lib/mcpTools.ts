@@ -87,10 +87,19 @@ async function auditCall(ctx: McpCtx, tool: string, args: unknown, outcome: stri
 }
 
 // ── tool implementations ─────────────────────────────────────────────────────
+const onRequestText = (m: { name: string; staffNote: string }) =>
+  `Le modèle « ${m.name} » est offert sur demande : aucune disponibilité n'est calculée. Un employé doit rappeler le client et proposer des solutions de rechange.${m.staffNote ? ` Note interne : ${m.staffNote}` : ""}`;
+
 async function availability(a: { debut: string; fin: string; modele?: string; depot?: "saint-jerome" | "lanoraie" }): Promise<Out> {
   dayList(a.debut, a.fin, 366);
   const { startAt, endAt } = requestWindow(a.debut, a.fin);
-  const models = a.modele ? new Set((await findModels(a.modele)).map((m) => m.id)) : null;
+  const found = a.modele ? await findModels(a.modele) : null;
+  const models = found ? new Set(found.map((m) => m.id)) : null;
+  const onRequest = (found ?? []).filter((m) => m.publicMode === "request_only");
+  if (found && found.length > 0 && onRequest.length === found.length) {
+    const text = onRequest.map(onRequestText).join("\n");
+    return { text, data: { requestOnly: true, models: onRequest.map((m) => m.name) } };
+  }
   const { cand: all, periods, globalTurn } = await loadAvailabilityData(startAt, endAt, { depot: a.depot });
   const cand = all.filter((x) => !models || (x.t.modelId && models.has(x.t.modelId)));
   const keys = dayList(torontoDateKey(startAt), torontoDateKey(new Date(endAt.getTime() - 1)), 400);
@@ -132,7 +141,8 @@ async function nextAvailability(a: { modele?: string; nombre_jours: number; a_pa
   const last = requestWindow(keys[keys.length - 1], addDaysKey(keys[keys.length - 1], a.nombre_jours));
   const { cand, periods, globalTurn } = await loadAvailabilityData(first.startAt, last.endAt, {});
   const results: { model: string; options: { date: string; units: string[] }[] }[] = [];
-  for (const m of models) {
+  const onRequest = models.filter((m) => m.publicMode === "request_only");
+  for (const m of models.filter((x) => x.publicMode !== "request_only")) {
     const trailers = cand.filter((x) => x.t.modelId === m.id);
     if (!trailers.length) continue;
     const mineBy = new Map(trailers.map((x) => [x.t.id, periods.filter((y) => y.p.trailerId === x.t.id)]));
@@ -150,7 +160,8 @@ async function nextAvailability(a: { modele?: string; nombre_jours: number; a_pa
     if (!r.options.length) { L.push(`- ${r.model} : aucune disponibilité dans les 120 jours`); continue; }
     L.push(`- ${r.model} : dès le ${fmtDate(new Date(`${r.options[0].date}T12:00:00Z`))} (${r.options[0].units.join(", ")})${r.options.length > 1 ? `; ensuite ${r.options.slice(1).map((o) => `${o.date} (${o.units.length} remorque${o.units.length > 1 ? "s" : ""})`).join(", ")}` : ""}`);
   }
-  if (!results.length) L.push("Aucune remorque active pour ce modèle.");
+  for (const m of onRequest) L.push(`- ${onRequestText(m)}`);
+  if (!results.length && !onRequest.length) L.push("Aucune remorque active pour ce modèle.");
   return { text: L.join("\n"), data: { from, nombreJours: a.nombre_jours, results } };
 }
 
@@ -211,6 +222,7 @@ async function quoteTool(ctx: McpCtx, a: { debut: string; fin: string; modele: s
   const models = await findModels(a.modele);
   if (models.length !== 1) throw new ToolError(`Modèle ambigu « ${a.modele} » : ${models.map((m) => m.name).join(", ")}. Précise le modèle.`);
   const model = models[0];
+  if (model.publicMode === "request_only") return { text: onRequestText(model), data: { outcome: "callback", reason: "request_only" } };
   const { startAt, endAt } = requestWindow(a.debut, a.fin);
   const req = { modelId: model.id, startAt, endAt, postalCode: postal, address: a.adresse || null, hasInsuranceProof: !!a.preuve_assurance, options: (a.options ?? []).map((o) => ({ id: o.id, quantity: o.quantite })) };
   const r = await computeQuote(req);

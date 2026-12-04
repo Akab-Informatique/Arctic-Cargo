@@ -68,22 +68,33 @@ publicRoutes.use("*", async (c, next) => {
   await next();
 });
 
-/** Name of a model visible on the public page; null for unknown or hidden models. */
-async function lookupModelName(modelId: string) {
-  const [m] = await db().select({ n: schema.trailerModels.name }).from(schema.trailerModels)
+/** Name (and mode) of a model visible on the public page; null for unknown or hidden models. */
+async function lookupModel(modelId: string) {
+  const [m] = await db().select({ n: schema.trailerModels.name, requestOnly: schema.trailerModels.publicMode }).from(schema.trailerModels)
     .where(and(eq(schema.trailerModels.id, modelId), eq(schema.trailerModels.publicVisible, true)));
-  return m?.n ?? null;
+  return m ? { name: m.n, requestOnly: m.requestOnly === "request_only" } : null;
 }
 
-/** Models that currently have at least one usable trailer (no count is ever returned). */
-async function activeModels() {
+/** Visible request-only models: listed even without any trailer; never priced nor checked for availability. */
+async function requestOnlyModels() {
+  return db().select().from(schema.trailerModels)
+    .where(and(eq(schema.trailerModels.publicVisible, true), eq(schema.trailerModels.publicMode, "request_only")));
+}
+
+/** Visible bookable models that currently have at least one usable trailer (no count is ever returned). */
+async function bookableModels() {
   const rows = await db().select({ m: schema.trailerModels }).from(schema.trailerModels)
     .innerJoin(schema.trailers, and(eq(schema.trailers.modelId, schema.trailerModels.id), eq(schema.trailers.archived, false), ne(schema.trailers.status, "out_of_service")))
-    .where(eq(schema.trailerModels.publicVisible, true))
+    .where(and(eq(schema.trailerModels.publicVisible, true), eq(schema.trailerModels.publicMode, "bookable")))
     .orderBy(asc(schema.trailerModels.name));
   const seen = new Map<string, typeof schema.trailerModels.$inferSelect>();
   for (const r of rows) if (!seen.has(r.m.id)) seen.set(r.m.id, r.m);
   return [...seen.values()];
+}
+
+/** All models of the public page: bookable ones with trailers plus request-only ones. */
+async function activeModels() {
+  return [...await bookableModels(), ...await requestOnlyModels()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
 async function firstPhoto(modelId: string) {
@@ -103,6 +114,7 @@ publicRoutes.get("/models", async (c) => {
   const models = await activeModels();
   return c.json(await Promise.all(models.map(async (m) => ({
     id: m.id, name: m.name, description: m.description, lengthFt: m.lengthFt, widthFt: m.widthFt, tempMinC: m.tempMinC, tempMaxC: m.tempMaxC,
+    priceHidden: m.publicMode === "request_only",
     photoUrl: (await firstPhoto(m.id)) ? `/api/public/models/${m.id}/photo` : null,
   }))));
 });
@@ -134,6 +146,7 @@ publicRoutes.get("/availability/daily", async (c) => {
   const showFew = settings.public_show_few_left === "true";
   const { cand, periods, globalTurn } = await loadAvailabilityData(torontoDayStart(q.start), torontoDayStart(addDaysKey(q.end, 1)), { modelId: q.modelId });
   const hidden = new Set((await db().select({ id: schema.trailerModels.id }).from(schema.trailerModels).where(eq(schema.trailerModels.publicVisible, false))).map((r) => r.id));
+  const requestOnlyIds = new Set((q.modelId ? (await requestOnlyModels()).filter((m) => m.id === q.modelId) : await requestOnlyModels()).map((m) => m.id));
   const byTrailer = new Map<string, typeof periods>();
   for (const x of periods) byTrailer.set(x.p.trailerId, [...(byTrailer.get(x.p.trailerId) ?? []), x]);
   const days = keys.map((date) => {
@@ -144,7 +157,9 @@ publicRoutes.get("/availability/daily", async (c) => {
       if (blocking(byTrailer.get(x.t.id) ?? [], globalTurn, s, e).length === 0) free.set(x.t.modelId, (free.get(x.t.modelId) ?? 0) + 1);
     }
     const models: Record<string, "available" | "few"> = {};
-    for (const [id, n] of free) models[id] = showFew && n <= 1 ? "few" : "available";
+    for (const [id, n] of free) if (!requestOnlyIds.has(id)) models[id] = showFew && n <= 1 ? "few" : "available";
+    // Request-only models always look available (no real check, nothing special shown).
+    for (const id of requestOnlyIds) models[id] = "available";
     return { date, models };
   });
   return c.json({ days });
@@ -165,7 +180,8 @@ publicRoutes.get("/availability", async (c) => {
   const settings = await readAllSettings();
   const showPrices = settings.public_show_prices !== "false";
   const models = [];
-  for (const m of await activeModels()) {
+  for (const m of await requestOnlyModels()) models.push({ modelId: m.id, available: true, priceFrom: null as number | null, priceWithOwnInsurance: null as number | null });
+  for (const m of await bookableModels()) {
     const available = await modelFree(m.id, startAt, endAt);
     // Prices are only given by POST /quote, once the delivery postal code is known.
     models.push({ modelId: m.id, available, priceFrom: null as number | null, priceWithOwnInsurance: null as number | null });
@@ -207,13 +223,19 @@ publicRoutes.post("/quote", async (c) => {
   if (b.endDate < b.startDate) throw bad("La fin doit suivre le début");
   const { startAt, endAt } = requestWindow(b.startDate, b.endDate, b.deliveryTime);
   if ((endAt.getTime() - startAt.getTime()) / 86400_000 > 366) throw bad("Plage trop longue");
-  const name = await lookupModelName(b.modelId);
-  if (!name) throw bad("Modèle inconnu", "unknown_model");
+  const found = await lookupModel(b.modelId);
+  if (!found) throw bad("Modèle inconnu", "unknown_model");
+  const name = found.name;
   const settings = await readAllSettings();
   const contact = { firstName: b.firstName, lastName: b.lastName, phone: b.phone, company: b.company };
   const postal = normalizePostalCode(b.postalCode)!;
   const address = composeAddress({ street: b.street, city: b.city, postalCode: postal, province: b.province, country: b.country });
   const req = { modelId: b.modelId, startAt, endAt, postalCode: b.postalCode, address, street: b.street, city: b.city, province: b.province, country: b.country, hasInsuranceProof: b.hasOwnInsurance, options: b.options };
+  if (found.requestOnly) {
+    // Request-only model: no availability, no price; the lead becomes a callback.
+    await saveCallbackLead(req, null, { source: "public", language: b.language, modelName: name, contact }, "request_only");
+    return c.json({ outcome: "callback" });
+  }
   if (settings.public_show_prices === "false") {
     await saveCallbackLead(req, null, { source: "public", language: b.language, modelName: name, contact });
     return c.json({ outcome: "callback" });
@@ -309,6 +331,10 @@ publicRoutes.post("/booking-requests", async (c) => {
 
   const requestId = crypto.randomUUID();
   const upload = form["insuranceFile"];
+  // Own insurance declared: the proof is mandatory (otherwise the customer must untick the box and the 16 % waiver does not apply).
+  if (b.hasOwnInsurance && !(upload instanceof File && upload.size > 0)) {
+    throw new HttpError(400, "Données invalides", "validation", { issues: [{ code: "custom", path: ["insuranceFile"], message: "insuranceRequired" }] });
+  }
   let file: { id: string; filename: string; content: Buffer; contentType: string } | undefined;
   if (upload instanceof File && upload.size > 0) {
     if (upload.size > MAX_INSURANCE_FILE) throw new HttpError(413, "Fichier trop volumineux (10 Mo maximum)", "file_too_large");
@@ -328,7 +354,11 @@ publicRoutes.post("/booking-requests", async (c) => {
   }
   const proof = !!file || b.hasOwnInsurance;
   const qreq = { modelId: b.modelId, startAt, endAt, postalCode: b.deliveryPostalCode, address: deliveryAddress, street: delivery.street, city: delivery.city, province: delivery.province, country: delivery.country, hasInsuranceProof: proof, options: b.options };
-  const qres = await computeQuote(qreq);
+  const requestOnly = model.publicMode === "request_only";
+  // Request-only model: never priced nor held; it always becomes a callback request.
+  const qres = requestOnly
+    ? { outcome: "callback" as const, reason: "request_only", config: (await configFor("published")).config }
+    : await computeQuote(qreq);
   // Reuse the quote the visitor saw when it still matches; otherwise price again.
   let quoteRow: Awaited<ReturnType<typeof saveQuote>> | null = null;
   if (qres.outcome === "priced") {
@@ -352,7 +382,8 @@ publicRoutes.post("/booking-requests", async (c) => {
     deliveryStreet: delivery.street, deliveryCity: delivery.city, deliveryProvince: delivery.province, deliveryCountry: delivery.country,
     billingStreet: billing.street, billingCity: billing.city, billingPostalCode: normalizePostalCode(billing.postalCode) ?? billing.postalCode, billingProvince: billing.province, billingCountry: billing.country,
     pickupAddress: deliveryAddress, hasOwnInsurance: b.hasOwnInsurance || !!file,
-    insuranceFileId: file?.id ?? null, notes: b.notes, language: b.language,
+    insuranceFileId: file?.id ?? null,
+    notes: requestOnly && model.staffNote.trim() ? `${model.staffNote.trim()}${b.notes ? `\n\n${b.notes}` : ""}` : b.notes, language: b.language,
     priceEstimate: est ? { ...est, quoteNumber: quoteRow?.number } : { callback: qres.outcome === "callback" ? qres.reason : null },
     ip: ip(c), userAgent: (c.req.header("user-agent") ?? "").slice(0, 300),
   };
@@ -388,6 +419,7 @@ publicRoutes.post("/booking-requests", async (c) => {
   return c.json({
     ok: true,
     outcome: r.type === "booking" ? "held" : "callback",
+    priceHidden: requestOnly,
     holdHours: r.type === "booking" ? holdHours(settings) : null,
     reference: r.id.slice(0, 8).toUpperCase(),
     quote: quoteRow ? { number: quoteRow.number } : null,

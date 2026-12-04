@@ -253,7 +253,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
         <h2 id="pub-done-h" tabIndex={-1} className="mt-4 text-2xl font-semibold text-navy">
           {t("pub.done.title")}
         </h2>
-        <p className="mt-2 text-muted-foreground">{done.outcome === "held" && done.holdHours ? t("pub.done.leadHeld", { hours: done.holdHours, email: done.request.email }) : t("pub.done.leadCallback", { email: done.request.email })}</p>
+        <p className="mt-2 text-muted-foreground">{done.outcome === "held" && done.holdHours ? t("pub.done.leadHeld", { hours: done.holdHours, email: done.request.email }) : done.priceHidden ? t("pub.done.leadRequestOnly", { email: done.request.email }) : t("pub.done.leadCallback", { email: done.request.email })}</p>
         <dl className="mx-auto mt-6 grid max-w-md gap-x-6 gap-y-3 rounded-lg bg-[#EEF6FC] p-5 text-left text-sm sm:grid-cols-[9rem_1fr]">
           <dt className="font-medium text-navy">{t("pub.done.reference")}</dt>
           <dd className="font-mono font-semibold">{done.reference}</dd>
@@ -407,7 +407,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
                 setTimeout(toTop, 30);
               }}
             >
-              <QuotePanel inputs={qin} onInputs={setQin} loading={quoteQ.isFetching} error={captchaErr ? null : quoteQ.error} result={captchaErr ? undefined : quoteQ.data} captcha={captchaNode} />
+              <QuotePanel priceHidden={!!model?.priceHidden} inputs={qin} onInputs={setQin} loading={quoteQ.isFetching} error={captchaErr ? null : quoteQ.error} result={captchaErr ? undefined : quoteQ.data} captcha={captchaNode} />
             </ResultCard>
           )}
         </div>

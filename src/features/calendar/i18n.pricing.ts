@@ -13,6 +13,13 @@ addTranslations("fr", "translation", {
     line: {
       base: "Location de base", extra_days: "Jours supplémentaires", month: "Forfait mensuel", extra_months: "Mois supplémentaires",
       season: "Haute saison", cleaning: "Nettoyage", insurance: "Assurance", delivery: "Livraison", tps: "TPS", tvq: "TVQ",
+      adjustment: "Rabais / Ajustement", manual: "Ajustement manuel",
+    },
+    edit: {
+      badge: "Modifié manuellement", edit: "Modifier le montant : {{label}}", reset: "Rétablir le montant calculé : {{label}}", apply: "Appliquer",
+      reason: "Raison", reasonPlaceholder: "Raison de la modification (facultatif)", addAdjustment: "Ajouter un rabais / ajustement",
+      manualOnly: "Aucun prix calculé pour cette location : saisissez les montants avec les crayons.",
+      drift: "Les valeurs calculées ont changé (dates, code postal ou grille de prix). Les montants modifiés manuellement sont conservés : vérifiez-les.",
     },
     qty: "{{qty}} × {{unit}}",
   },
@@ -47,6 +54,13 @@ addTranslations("en", "translation", {
     line: {
       base: "Base rental", extra_days: "Extra days", month: "Monthly rate", extra_months: "Extra months",
       season: "High season", cleaning: "Cleaning", insurance: "Insurance", delivery: "Delivery", tps: "GST", tvq: "QST",
+      adjustment: "Discount / Adjustment", manual: "Manual adjustment",
+    },
+    edit: {
+      badge: "Manually edited", edit: "Edit amount: {{label}}", reset: "Restore computed amount: {{label}}", apply: "Apply",
+      reason: "Reason", reasonPlaceholder: "Reason for the change (optional)", addAdjustment: "Add a discount / adjustment",
+      manualOnly: "No computed price for this rental: type the amounts with the pencils.",
+      drift: "The computed values changed (dates, postal code or price grid). Manually edited amounts were kept: please review them.",
     },
     qty: "{{qty}} × {{unit}}",
   },

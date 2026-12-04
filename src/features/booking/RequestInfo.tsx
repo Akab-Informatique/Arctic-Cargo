@@ -53,7 +53,7 @@ export function RequestInfo({ r }: { r: BookingRequestDetail }) {
       </Row>
       {optionLabels.length ? <Row label={t("rentalOptions.title")}>{optionLabels.join(", ")}</Row> : null}
       <Row label={t(`${d}notes`)}>{r.notes ? <span className="whitespace-pre-wrap">{r.notes}</span> : ""}</Row>
-      <Row label={t(`${d}estimate`)}>{r.priceEstimate ? `${formatMoney(r.priceEstimate.total)} · ${t(`${d}days`, { count: r.priceEstimate.days })}` : ""}</Row>
+      <Row label={t(`${d}estimate`)}>{r.priceEstimate && r.priceEstimate.total != null ? `${formatMoney(r.priceEstimate.total)} · ${t(`${d}days`, { count: r.priceEstimate.days })}` : ""}</Row>
       <Row label={t(`${d}receivedAt`)}>{formatDateTime(r.createdAt)}</Row>
     </dl>
   );

@@ -105,6 +105,10 @@ export const trailerModels = pgTable("trailer_models", {
   capacityNotes: text("capacity_notes").notNull().default(""),
   /** false = hidden from the public page (staff screens and MCP still see it). */
   publicVisible: boolean("public_visible").notNull().default(true),
+  /** bookable = normal availability and price; request_only = listed publicly but every request becomes a callback. */
+  publicMode: text("public_mode", { enum: ["bookable", "request_only"] }).notNull().default("bookable"),
+  /** Internal note for staff (never exposed publicly). */
+  staffNote: text("staff_note").notNull().default(""),
   /** Optional per-model pricing overrides (partial PricingRules in dollars); missing keys use the global settings. */
   pricing: jsonb("pricing").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
   createdAt: createdAt(),
@@ -218,6 +222,8 @@ export const rentals = pgTable("rentals", {
   pricing: jsonb("pricing").$type<Record<string, unknown> | null>(),
   totalOverride: numeric("total_override", { precision: 12, scale: 2 }),
   totalOverrideReason: text("total_override_reason").notNull().default(""),
+  /** Staff price overrides { lines, adjustment, subtotalOverride, reason }; already applied to `pricing`. */
+  priceOverrides: jsonb("price_overrides").$type<{ lines?: Record<string, number>; adjustment?: number | null; subtotalOverride?: number | null; reason?: string } | null>(),
   /** Hours of cleaning/transit buffer after this rental; null = global setting. */
   turnaroundHours: integer("turnaround_hours"),
   createdBy: uuid("created_by").references(() => users.id),

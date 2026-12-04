@@ -37,7 +37,7 @@ Liste des points en attente avant la mise en ligne. Mise à jour : 4 décembre 2
   - art. 4 renvoie aux « tarifs prévus à la section 17 », mais la section 17 porte sur la compensation ;
   - art. 7 : frais de nettoyage de 150 $, alors que la grille donne 60 $ par location ;
   - art. 15 i : « résigne » (probablement « résilie ») et 50 % facturés après 48 h, à concilier avec le dépôt non remboursable de 25 % ;
-  - page 4 : -18 °C à 4 °C et formats 7x10, 8x12, 8x20 (l'app affiche 2-4 °C, et le format 8x12 n'existe pas encore) ;
+  - page 4 : formats annoncés 7x10, 8x12, 8x20, mais le grand format réel est 7' x 20' (confirmé le 4 déc.) ; -18 °C à 4 °C (l'app affiche 2-4 °C, et le format 8x12 n'existe pas encore) ;
   - ~~l'exonération de 16 % : location seule ou total ?~~ Réglé (4 déc.) : 16 % sur la location de la remorque seulement, jamais sur la livraison, le nettoyage ni les options. Le texte du contrat (« prix total de location ») pourrait être précisé.
   - frais d'escalier (150 $) et de câbles (100 $) non remis : à ajouter à la tarification ?
   - version anglaise du contrat (le portail est bilingue).

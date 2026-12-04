@@ -9,6 +9,8 @@ import { normalizePostalCode } from "../lib/geo.ts";
 import {
   discardDraft, draftRow, listVersions, pricingConfigSchema, publishDraft, publishedConfig, publishedRow, saveDraft, versionJson, versionRow,
 } from "../lib/pricingVersions.ts";
+import { applyOverrides, emptyBreakdown, priceOverridesSchema } from "../lib/pricing.ts";
+import { rulesForModel } from "../lib/finance.ts";
 import { computeQuote, loadQuote, modelName, quoteJson, quotePdf, saveQuote } from "../lib/quotes.ts";
 
 // ── Pricing: versions, quotes ────────────────────────────────────────────────
@@ -61,6 +63,9 @@ const quoteBody = z.object({
   address: z.string().max(500).nullable().optional(),
   hasInsuranceProof: z.boolean().optional(),
   options: z.array(z.object({ id: z.string().min(1).max(64), quantity: z.number().int().min(0).max(100) })).max(50).optional(),
+  priceOverrides: priceOverridesSchema.nullable().optional(),
+  /** Staff form: when no price can be computed, return a zero breakdown whose amounts are typed by hand. */
+  manual: z.boolean().optional(),
   version: z.enum(["published", "draft"]).default("published"),
   save: z.boolean().optional(),
 });
@@ -87,11 +92,15 @@ pricingRoutes.post("/quote", requireAuth, async (c) => {
   };
   const r = await computeQuote(req);
   const meta = { versionId: r.versionId, versionStatus: r.versionStatus };
+  if (r.outcome === "callback" && b.manual && hasPermission(auth, "rentals.edit")) {
+    const empty = emptyBreakdown(await rulesForModel(db(), modelId), b.startAt, b.endAt);
+    return c.json({ outcome: "priced", ...applyOverrides(empty, b.priceOverrides), quote: null, delivery: null, geo: null, ...meta, disclaimer: "", validDays: 0 });
+  }
   if (r.outcome === "callback") return c.json({ outcome: "callback", reason: r.reason, delivery: r.delivery, geo: r.geo, ...meta });
   const save = b.version === "published" && (b.save ?? !!postalCode);
   const row = save ? await saveQuote(req, r, { source: "internal", createdBy: auth.user.id, modelName: await modelName(modelId) }) : null;
   return c.json({
-    outcome: "priced", ...r.breakdown, quote: row ? { id: row.id, number: row.number, validUntil: row.validUntil } : null,
+    outcome: "priced", ...applyOverrides(r.breakdown, b.priceOverrides), quote: row ? { id: row.id, number: row.number, validUntil: row.validUntil } : null,
     delivery: r.delivery, geo: r.geo, ...meta, disclaimer: r.config.disclaimer, validDays: r.config.rates.quoteValidDays,
   });
 });

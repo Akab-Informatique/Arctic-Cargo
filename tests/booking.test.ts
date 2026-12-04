@@ -36,6 +36,7 @@ beforeAll(async () => {
   anon = new t.Client();
   await t.db.insert(t.schema.settings).values({ key: "public_max_window_days", value: "3650" }).onConflictDoUpdate({ target: t.schema.settings.key, set: { value: "3650" } });
   await publishBigZone(admin);
+  await t.db.delete(t.schema.trailerModels);
   const [a, b] = await t.db.insert(t.schema.trailerModels).values([
     { name: "Modèle A", description: "Public A", lengthFt: 20, widthFt: 8, tempMinC: -20, tempMaxC: 10 },
     { name: "Modèle B", description: "Public B", lengthFt: 10, widthFt: 7 },
@@ -68,7 +69,7 @@ describe("public availability never leaks", () => {
       expect(json).not.toMatch(/unitNumber|"vin"|plate|SECRET|customer|rental|trailerId/i);
     }
     expect(a.body.map((m: { name: string }) => m.name).sort()).toEqual(["Modèle A", "Modèle B"]);
-    expect(Object.keys(a.body[0]).sort()).toEqual(["description", "id", "lengthFt", "photoUrl", "tempMaxC", "tempMinC", "widthFt", "name"].sort());
+    expect(Object.keys(a.body[0]).sort()).toEqual(["description", "id", "lengthFt", "photoUrl", "tempMaxC", "tempMinC", "widthFt", "name", "priceHidden"].sort());
     expect(c.body.models[0].available).toBe(true);
     expect(c.body.models[0].priceFrom).toBeNull(); // prices only come from /public/quote (postal code required)
   });

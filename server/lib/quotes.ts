@@ -111,14 +111,14 @@ export type SaveOpts = { source: "public" | "internal" | "mcp"; createdBy?: stri
 const contactCols = (c?: LeadContact) => ({ firstName: c?.firstName ?? "", lastName: c?.lastName ?? "", phone: c?.phone ?? "", company: c?.company ?? "" });
 
 /** Lightweight lead: a "callback" quote row (no price) so staff can call the person back. */
-export async function saveCallbackLead(req: QuoteRequest, r: QuoteResult | null, o: SaveOpts): Promise<QuoteRow> {
+export async function saveCallbackLead(req: QuoteRequest, r: QuoteResult | null, o: SaveOpts, reason?: string): Promise<QuoteRow> {
   const [row] = await db().insert(schema.quotes).values({
     number: await nextNumber(), accessToken: crypto.randomBytes(18).toString("base64url"), pricingVersionId: r?.versionId ?? null,
     source: o.source, outcome: "callback", language: o.language ?? "fr", createdBy: o.createdBy ?? null,
     inputs: {
       modelId: req.modelId ?? null, modelName: o.modelName ?? null, startAt: req.startAt.toISOString(), endAt: req.endAt.toISOString(),
       postalCode: req.postalCode ?? null, address: req.address ?? null, street: req.street ?? null, city: req.city ?? null, province: req.province ?? null, country: req.country ?? null, hasInsuranceProof: !!req.hasInsuranceProof, zoneId: null,
-      ...(r && r.outcome === "callback" ? { callbackReason: r.reason } : { callbackReason: "prices_hidden" }),
+      ...(reason ? { callbackReason: reason } : r && r.outcome === "callback" ? { callbackReason: r.reason } : { callbackReason: "prices_hidden" }),
     },
     geo: (r?.geo ?? null) as unknown as Record<string, unknown> | null, delivery: (r?.delivery ?? null) as unknown as Record<string, unknown> | null,
     ...contactCols(o.contact),

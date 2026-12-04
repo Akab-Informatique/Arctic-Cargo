@@ -165,7 +165,8 @@ export default function RentalForm() {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [options, setOptions] = useState<SelectedOption[]>(() => (editing ? [] : parseOptionsParam(sp.get("options"))));
-  const [pricing, setPricing] = useState<PricingState>({ zoneId: "", hasInsurance: false, turnaround: "", override: "", overrideReason: "", postalCode: "", deliveryNote: "", quoteId: "" });
+  const [pricing, setPricing] = useState<PricingState>({ zoneId: "", hasInsurance: false, turnaround: "", override: "", overrideReason: "", postalCode: "", deliveryNote: "", quoteId: "", overrides: {}, baseline: {} });
+  const loadedOv = useRef("");
   const insTouched = useRef(false);
   const patchPricing = (p: Partial<PricingState>) => {
     if (p.hasInsurance !== undefined) insTouched.current = true;
@@ -214,7 +215,10 @@ export default function RentalForm() {
       zoneId: r.zoneId ?? "", hasInsurance: !!r.hasInsuranceProof, turnaround: r.turnaroundHours == null ? "" : String(r.turnaroundHours),
       override: r.totalOverride == null ? "" : String(r.totalOverride), overrideReason: r.totalOverrideReason ?? "",
       postalCode: "", deliveryNote: "", quoteId: "",
+      overrides: r.priceOverrides ?? {},
+      baseline: Object.fromEntries((r.pricing?.lines ?? []).filter((l) => l.overridden).map((l) => [l.kind === "option" ? `option:${l.optionId ?? ""}` : l.kind, l.computedAmount ?? 0])),
     });
+    loadedOv.current = JSON.stringify(r.priceOverrides ?? {});
   }, [existing.data]);
 
   const onStart = (v: string) => {
@@ -262,6 +266,7 @@ export default function RentalForm() {
     const pricingBody = {
       zoneId: pricing.postalCode.trim() ? null : pricing.zoneId || null, ...(pricing.quoteId ? { quoteId: pricing.quoteId } : {}), hasInsuranceProof: pricing.hasInsurance,
       turnaroundHours: tr === "" ? null : Math.max(0, Math.min(720, Math.round(Number(tr)))),
+      ...(can("rentals", "edit") && (editing ? JSON.stringify(pricing.overrides) !== loadedOv.current : Object.keys(pricing.overrides).length > 0) ? { priceOverrides: pricing.overrides } : {}),
       ...(can("rentals", "edit") ? { totalOverride: overrideNum, totalOverrideReason: overrideNum === null ? null : pricing.overrideReason.trim() } : {}),
     };
     const body = {
@@ -359,7 +364,7 @@ export default function RentalForm() {
 
       <PricingFields
         value={pricing} onChange={patchPricing} options={options} onOptions={setOptions} trailerId={trailerId} startIso={s} endIso={e}
-        globalTurnaround={bufferHours} canOverride={can("rentals", "edit")} locked={locked}
+        globalTurnaround={bufferHours} canOverride={can("rentals", "edit")} locked={locked} modelId={prefillModelId ?? undefined}
       />
 
       <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">

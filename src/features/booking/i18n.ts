@@ -12,7 +12,7 @@ addTranslations("fr", "translation", {
   booking: {
     title: "Demandes de réservation", subtitle: "Demandes envoyées par les clients depuis le site public.",
     status: { new: "Nouvelle", accepted: "Acceptée", declined: "Refusée", cancelled: "Annulée", expired: "Expirée" },
-    type: { booking: "Réservation", callback: "À rappeler" }, allTypes: "Tous les types", filterType: "Filtrer par type", pendingDetail: "{{booking}} réservation(s), {{callback}} à rappeler", unit: "Unité",
+    type: { booking: "Réservation", callback: "À rappeler", requestOnly: "Rappel — modèle sur demande" }, allTypes: "Tous les types", filterType: "Filtrer par type", pendingDetail: "{{booking}} réservation(s), {{callback}} à rappeler", unit: "Unité",
     all: "Toutes", statusCol: "Statut", filterStatus: "Filtrer par statut", loadError: "Impossible de charger les demandes.", empty: "Aucune demande pour ce filtre.",
     received: "Reçue le", dates: "Dates", model: "Modèle", company: "Entreprise", contact: "Contact", open: "Ouvrir", count: "{{count}} demande(s)",
     prev: "Précédent", next: "Suivant", pending: "{{count}} nouvelle(s) demande(s)",
@@ -60,7 +60,7 @@ addTranslations("en", "translation", {
   booking: {
     title: "Booking requests", subtitle: "Requests sent by customers from the public site.",
     status: { new: "New", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled", expired: "Expired" },
-    type: { booking: "Booking", callback: "Call back" }, allTypes: "All types", filterType: "Filter by type", pendingDetail: "{{booking}} booking(s), {{callback}} to call back", unit: "Unit",
+    type: { booking: "Booking", callback: "Call back", requestOnly: "Call back — on-request model" }, allTypes: "All types", filterType: "Filter by type", pendingDetail: "{{booking}} booking(s), {{callback}} to call back", unit: "Unit",
     all: "All", statusCol: "Status", filterStatus: "Filter by status", loadError: "Unable to load the requests.", empty: "No requests for this filter.",
     received: "Received", dates: "Dates", model: "Model", company: "Company", contact: "Contact", open: "Open", count: "{{count}} request(s)",
     prev: "Previous", next: "Next", pending: "{{count}} new request(s)",

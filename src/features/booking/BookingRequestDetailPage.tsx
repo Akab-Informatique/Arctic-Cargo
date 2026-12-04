@@ -97,7 +97,7 @@ export default function BookingRequestDetailPage() {
           <Link to="/booking-requests"><ArrowLeft /></Link>
         </Button>
         <h1 className="text-2xl">{t("booking.detail.title")}</h1>
-        <RequestTypeBadge type={r.type} />
+        <RequestTypeBadge type={r.type} requestOnly={r.priceEstimate?.callback === "request_only"} />
         <RequestStatusBadge status={r.status} />
       </div>
 
@@ -200,14 +200,14 @@ export default function BookingRequestDetailPage() {
         </Card>
 
         <Card title={t("booking.detail.estimate")}>
-          {r.priceEstimate ? (
+          {r.priceEstimate && r.priceEstimate.total != null ? (
             <dl className="flex flex-col gap-2">
               <Row label={t("booking.detail.duration")}>{t("booking.detail.days", { count: r.priceEstimate.days })}</Row>
               <Row label={t("booking.detail.subtotal")}>{formatMoney(r.priceEstimate.subtotal)}</Row>
               <Row label={t("booking.detail.total")}><span className="font-medium">{formatMoney(r.priceEstimate.total)}</span></Row>
               <p className="text-xs text-muted-foreground">{t("booking.detail.taxesNote")}</p>
             </dl>
-          ) : <p className="text-sm text-muted-foreground">{t("booking.detail.noEstimate")}</p>}
+          ) : <p className="text-sm text-muted-foreground">{r.priceEstimate?.callback === "request_only" ? t("booking.type.requestOnly") : t("booking.detail.noEstimate")}</p>}
         </Card>
 
         {r.quote ? <QuoteCard quote={r.quote} /> : null}

@@ -53,7 +53,7 @@ export function ModelsListPage() {
               <tbody>
                 {rows.map((m) => (
                   <tr key={m.id} className={`${trCls} hover:bg-accent/60`}>
-                    <td className={`${tdCls} font-medium`}><Link to={`/models/${m.id}`} className="hover:underline">{m.name}</Link>{m.publicVisible === false && <Badge variant="outline" className="ml-2 font-normal text-muted-foreground">{t("inv.models.hiddenBadge")}</Badge>}</td>
+                    <td className={`${tdCls} font-medium`}><Link to={`/models/${m.id}`} className="hover:underline">{m.name}</Link>{m.publicMode === "request_only" && <Badge variant="outline" className="ml-2 border-[#F2B33D] bg-[#fff4d6] font-normal text-[#7a5200]">{t("inv.models.requestOnlyBadge")}</Badge>}{m.publicVisible === false && <Badge variant="outline" className="ml-2 font-normal text-muted-foreground">{t("inv.models.hiddenBadge")}</Badge>}</td>
                     <td className={tdCls}>{dims(m, dash)}</td>
                     <td className={tdCls}>{temps(m, dash)}</td>
                     <td className={`${tdCls} hidden max-w-md truncate md:table-cell`}>{m.description || dash}</td>
@@ -68,7 +68,7 @@ export function ModelsListPage() {
   );
 }
 
-interface FormState { name: string; description: string; lengthFt: string; widthFt: string; tempMinC: string; tempMaxC: string; capacityNotes: string; publicVisible: boolean }
+interface FormState { name: string; description: string; lengthFt: string; widthFt: string; tempMinC: string; tempMaxC: string; capacityNotes: string; publicVisible: boolean; publicMode: "bookable" | "request_only"; staffNote: string }
 
 function ModelForm({ model }: { model?: TrailerModel }) {
   const { t } = useTranslation();
@@ -78,10 +78,10 @@ function ModelForm({ model }: { model?: TrailerModel }) {
   const [f, setF] = useState<FormState>({
     name: model?.name ?? "", description: str(model?.description), lengthFt: numStr(model?.lengthFt), widthFt: numStr(model?.widthFt),
     tempMinC: numStr(model?.tempMinC), tempMaxC: numStr(model?.tempMaxC), capacityNotes: str(model?.capacityNotes),
-    publicVisible: model?.publicVisible ?? true,
+    publicVisible: model?.publicVisible ?? true, publicMode: model?.publicMode ?? "bookable", staffNote: str(model?.staffNote),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (k: Exclude<keyof FormState, "publicVisible">, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const set = (k: Exclude<keyof FormState, "publicVisible" | "publicMode">, v: string) => setF((s) => ({ ...s, [k]: v }));
   const del = useDisclosure();
   const inv = [["models"], ["model"], ["trailer"], ["trailers"]];
 
@@ -103,7 +103,7 @@ function ModelForm({ model }: { model?: TrailerModel }) {
     save.mutate({
       name: f.name.trim(), description: f.description, lengthFt: numOrNull(f.lengthFt), widthFt: numOrNull(f.widthFt),
       tempMinC: numOrNull(f.tempMinC), tempMaxC: numOrNull(f.tempMaxC), capacityNotes: f.capacityNotes,
-      publicVisible: f.publicVisible,
+      publicVisible: f.publicVisible, publicMode: f.publicMode, staffNote: f.staffNote,
     });
   };
 
@@ -128,7 +128,17 @@ function ModelForm({ model }: { model?: TrailerModel }) {
             <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
               <Switch id="mpv" checked={f.publicVisible} onCheckedChange={(v) => setF((s) => ({ ...s, publicVisible: v }))} />
               <label htmlFor="mpv" className="text-sm font-medium">{t("inv.models.publicVisible")}</label>
+              <label htmlFor="mpm" className="ml-4 text-sm font-medium">{t("inv.models.publicMode")}</label>
+              <select id="mpm" value={f.publicMode} onChange={(e) => setF((s) => ({ ...s, publicMode: e.target.value as FormState["publicMode"] }))}
+                className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                <option value="bookable">{t("inv.models.modeBookable")}</option>
+                <option value="request_only">{t("inv.models.modeRequestOnly")}</option>
+              </select>
             </div>
+            <Field label={t("inv.models.staffNote")} htmlFor="msn" className="sm:col-span-2 lg:col-span-4">
+              <Textarea id="msn" rows={2} value={f.staffNote} maxLength={2000} onChange={(e) => set("staffNote", e.target.value)} />
+              <p className="mt-1 text-xs text-muted-foreground">{t("inv.models.staffNoteHint")}</p>
+            </Field>
             <div className="sm:col-span-2 lg:col-span-4">
               <h3 className="mb-1 text-sm font-medium">{t("inv.pricing.group")}</h3>
               <p className="text-xs text-muted-foreground">

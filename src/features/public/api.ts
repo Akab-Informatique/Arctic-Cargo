@@ -7,6 +7,7 @@ export interface PublicModel {
   tempMinC: number;
   tempMaxC: number;
   photoUrl: string | null;
+  priceHidden?: boolean;
 }
 export type DayState = "available" | "few";
 export interface DailyAvailability {
@@ -15,6 +16,7 @@ export interface DailyAvailability {
 export interface ModelQuote {
   modelId: string;
   available: boolean;
+  priceHidden?: boolean;
   priceFrom: number | null;
   priceWithOwnInsurance: number | null;
 }
@@ -28,6 +30,7 @@ export interface RangeAvailability {
 export interface BookingResponse {
   ok: true;
   outcome: "held" | "callback";
+  priceHidden?: boolean;
   holdHours: number | null;
   reference: string;
   quote?: { number: string } | null;

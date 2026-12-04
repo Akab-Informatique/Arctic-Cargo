@@ -19,8 +19,8 @@ export function RequestStatusBadge({ status }: { status: BookingRequestStatus })
   return <Badge variant="outline" className={cn("border", CLASS[status])}>{t(`booking.status.${status}`)}</Badge>;
 }
 
-export function RequestTypeBadge({ type }: { type: BookingRequestType }) {
+export function RequestTypeBadge({ type, requestOnly }: { type: BookingRequestType; requestOnly?: boolean }) {
   const { t } = useTranslation();
   if (type !== "callback") return null;
-  return <Badge variant="outline" className="border border-[#F2B33D] bg-[#fff4d6] text-[#7a5200]">{t("booking.type.callback")}</Badge>;
+  return <Badge variant="outline" className="border border-[#F2B33D] bg-[#fff4d6] text-[#7a5200]">{requestOnly ? t("booking.type.requestOnly") : t("booking.type.callback")}</Badge>;
 }

@@ -123,6 +123,8 @@ export interface TrailerModelInput {
   tempMaxC: number | null;
   capacityNotes: string | null;
   publicVisible?: boolean;
+  publicMode?: "bookable" | "request_only";
+  staffNote?: string;
   pricing?: ModelPricing | null;
 }
 export interface TrailerModel extends TrailerModelInput {
@@ -286,7 +288,7 @@ export interface DeliveryZoneInput {
 export interface DeliveryZone extends DeliveryZoneInput {
   id: string;
 }
-export type QuoteLineKind = "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "option" | "tps" | "tvq";
+export type QuoteLineKind = "base" | "extra_days" | "month" | "extra_months" | "season" | "cleaning" | "insurance" | "delivery" | "option" | "adjustment" | "manual" | "tps" | "tvq";
 export interface QuoteLine {
   kind: QuoteLineKind;
   optionId?: string;
@@ -295,6 +297,15 @@ export interface QuoteLine {
   unitAmount: number;
   amount: number;
   note?: string;
+  overridden?: boolean;
+  computedAmount?: number;
+}
+/** Staff overrides (amounts in $, before taxes). */
+export interface PriceOverrides {
+  lines?: Record<string, number>;
+  adjustment?: number | null;
+  subtotalOverride?: number | null;
+  reason?: string;
 }
 export interface Quote {
   days: number;
@@ -309,6 +320,11 @@ export interface Quote {
   balance: number;
   balanceDueAt: ISODateTime | null;
   rules?: unknown;
+  overrides?: PriceOverrides;
+  computedSubtotal?: number;
+  computedTotal?: number;
+  manual?: boolean;
+  overrideWarning?: string[];
 }
 export interface QuoteInput {
   modelId?: string;
@@ -318,6 +334,8 @@ export interface QuoteInput {
   zoneId: string | null;
   hasInsuranceProof: boolean;
   options?: { id: string; quantity: number }[];
+  priceOverrides?: PriceOverrides | null;
+  manual?: boolean;
 }
 
 // ---------- payments ----------
@@ -411,6 +429,7 @@ export interface RentalInput {
   hasInsuranceProof?: boolean;
   totalOverride?: number | null;
   totalOverrideReason?: string | null;
+  priceOverrides?: PriceOverrides | null;
   turnaroundHours?: number | null;
   quoteId?: string | null;
   options?: { id: string; quantity: number }[];
@@ -499,7 +518,7 @@ export interface BookingRequest {
   trailerId: string | null;
   trailerUnitNumber: string | null;
   holdExpiresAt: ISODateTime | null;
-  priceEstimate: { subtotal: number; total: number; days: number } | null;
+  priceEstimate: { subtotal: number; total: number; days: number; callback?: string | null } | null;
   startDate: string;
   endDate: string;
   company: string;
@@ -589,6 +608,7 @@ export interface MailStatus { provider: "mailjet" | "smtp" | "log"; mailjetConfi
 export interface PricingQuoteSimInput {
   modelId?: string; trailerId?: string; startAt: string; endAt: string; zoneId?: string; postalCode?: string; address?: string;
   hasInsuranceProof?: boolean; options?: { id: string; quantity: number }[]; version?: "published" | "draft"; save?: boolean;
+  priceOverrides?: PriceOverrides | null; manual?: boolean;
 }
 export interface PricingSimPriced extends Quote {
   outcome: "priced";

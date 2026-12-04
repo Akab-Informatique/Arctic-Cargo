@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/format";
 import "./i18n.quote";
-import OptionsPicker, { type SelectedOption } from "./OptionsPicker";
+import type { SelectedOption } from "./OptionsPicker";
 import AddressFields, { EMPTY_ADDRESS } from "./AddressFields";
 import { Turnstile, usePublicConfig, type TurnstileHandle } from "./Turnstile";
 import { PublicApiError, publicApi, type PublicQuote, type PublicQuoteResponse } from "./api";
@@ -47,9 +47,11 @@ interface Props {
   result: PublicQuoteResponse | undefined;
   /** Anti-robot widget block, shown before the first quote. */
   captcha?: React.ReactNode;
+  /** Request-only model: no price, no options; a callback message instead. */
+  priceHidden?: boolean;
 }
 
-export default function QuotePanel({ inputs, onInputs, loading, error, result, captcha }: Props) {
+export default function QuotePanel({ inputs, onInputs, loading, error, result, captcha, priceHidden }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "fr";
   const postalOk = POSTAL_RE.test(inputs.postalCode.trim());
@@ -112,7 +114,6 @@ export default function QuotePanel({ inputs, onInputs, loading, error, result, c
           <Checkbox checked={inputs.ownInsurance} onCheckedChange={(c) => onInputs({ ...inputs, ownInsurance: c === true })} className="size-5" />
           {t("pubq.ownInsurance")}
         </label>
-        <OptionsPicker value={inputs.options} onChange={(options) => onInputs({ ...inputs, options })} />
       </div>
 
       {captcha}
@@ -123,6 +124,11 @@ export default function QuotePanel({ inputs, onInputs, loading, error, result, c
           <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
             <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t("pubq.loading")}
           </p>
+        ) : priceHidden && !error ? (
+          <div role="status" className="flex gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-navy">
+            <PhoneCall className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+            <p>{t("pubq.priceConfirmed")}</p>
+          </div>
         ) : serverBad ? null : error ? (
           <p role="alert" className="text-sm font-medium text-red-700">
             {t("pubq.error")}

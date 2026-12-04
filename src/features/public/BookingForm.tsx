@@ -12,7 +12,7 @@ import { PublicApiError, publicApi, type BookingResponse, type PublicModel, type
 import { fileProblem } from "./lib";
 import "./i18n.quote";
 import AddressFields, { EMPTY_ADDRESS, type AddressValue } from "./AddressFields";
-import { cleanOptions, usePublicOptions } from "./OptionsPicker";
+import OptionsPicker, { cleanOptions, usePublicOptions } from "./OptionsPicker";
 import { POSTAL_RE, money2, phoneOk, type QuoteInputs } from "./QuotePanel";
 
 type FieldName =
@@ -22,6 +22,7 @@ type FieldName =
 const STEP_FIELDS: FieldName[][] = [
   ["firstName", "lastName", "company", "email", "phone", "billingStreet", "billingCity", "billingPostalCode"],
   ["deliveryStreet", "deliveryCity", "deliveryPostalCode", "deliveryTime", "insuranceFile"],
+  [],
   ["consent"],
 ];
 const stepOfField = (f: string) => STEP_FIELDS.findIndex((s) => (s as string[]).includes(f));
@@ -125,11 +126,12 @@ export default function BookingForm(p: Props) {
       if (!p.inputs.postalCode.trim()) r.deliveryPostalCode = "postalRequired";
       else if (!POSTAL_RE.test(p.inputs.postalCode.trim())) r.deliveryPostalCode = "postalBad";
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.deliveryTime)) r.deliveryTime = v.deliveryTime ? "time" : "required";
+      if (p.inputs.ownInsurance && !file) r.insuranceFile = "insuranceRequired";
       if (file) {
         const pr = fileProblem(file);
         if (pr) r.insuranceFile = pr === "type" ? "fileType" : "fileSize";
       }
-    } else if (!consent) r.consent = "consent";
+    } else if (s === 3 && !consent) r.consent = "consent";
     return r;
   }
 
@@ -150,8 +152,8 @@ export default function BookingForm(p: Props) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (step < 2) return goNext();
-    const all: Partial<Record<FieldName, string>> = { ...validate(0), ...validate(1), ...validate(2) };
+    if (step < 3) return goNext();
+    const all: Partial<Record<FieldName, string>> = { ...validate(0), ...validate(1), ...validate(3) };
     setErrors(all);
     const first = Object.keys(all)[0];
     if (first) {
@@ -221,7 +223,7 @@ export default function BookingForm(p: Props) {
     }
   }
 
-  const stepLabels = [t("pub.form.s1"), t("pub.form.s2"), t("pub.form.s3")];
+  const stepLabels = [t("pub.form.s1"), t("pub.form.s2"), t("pub.form.sOptions"), t("pub.form.s3")];
   const input = "h-11 bg-white text-base";
   const dates = p.start === p.end ? formatDate(p.start) : `${formatDate(p.start)} → ${formatDate(p.end)}`;
 
@@ -349,7 +351,7 @@ export default function BookingForm(p: Props) {
             </div>
           </fieldset>
           <div className="sm:col-span-2">
-            <Field id="f-insuranceFile" label={t("pub.form.insuranceFile")} optional hint={t("pub.form.insuranceHelp")} error={errors.insuranceFile && e_("insuranceFile")}>
+            <Field id="f-insuranceFile" label={t("pub.form.insuranceFile")} optional={!p.inputs.ownInsurance} hint={t("pub.form.insuranceHelp")} error={errors.insuranceFile && e_("insuranceFile")}>
               <div className="flex flex-wrap items-center gap-3">
                 <input
                   {...aria("insuranceFile", true)}
@@ -392,7 +394,18 @@ export default function BookingForm(p: Props) {
           </div>
         </div>
 
-        <div className={cn("space-y-5", step !== 2 && "hidden")}>
+        <div className={cn("space-y-4", step !== 2 && "hidden")}>
+          <p className="text-sm text-muted-foreground">{t("pub.form.optionsIntro")}</p>
+          <OptionsPicker value={p.inputs.options} onChange={(options) => p.onInputs({ ...p.inputs, options })} />
+          {!p.model.priceHidden && p.quoteResult?.outcome === "priced" && (
+            <p className="rounded-lg bg-[#EEF6FC] p-3 text-sm font-medium text-navy">
+              {t("pub.form.estimate")} : {money2(p.quoteResult.quote.total, lang)}
+            </p>
+          )}
+          {p.model.priceHidden && <p className="text-sm text-muted-foreground">{t("pubq.priceConfirmed")}</p>}
+        </div>
+
+        <div className={cn("space-y-5", step !== 3 && "hidden")}>
           <dl className="grid gap-x-6 gap-y-3 rounded-lg bg-[#EEF6FC] p-4 text-sm sm:grid-cols-[10rem_1fr]">
             <dt className="font-medium text-navy">{t("pub.form.model")}</dt>
             <dd>{p.model.name}</dd>
@@ -402,7 +415,7 @@ export default function BookingForm(p: Props) {
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.estimate")}</dt>
             <dd>
-              {p.quoteResult?.outcome === "priced" ? `${money2(p.quoteResult.quote.total, lang)} (${t("pubq.quoteNo", { number: p.quoteResult.quote.number })})` : t("pub.form.estimateNone")}
+              {p.model.priceHidden ? t("pubq.priceConfirmed") : p.quoteResult?.outcome === "priced" ? `${money2(p.quoteResult.quote.total, lang)} (${t("pubq.quoteNo", { number: p.quoteResult.quote.number })})` : t("pub.form.estimateNone")}
             </dd>
             {chosenOptions.length > 0 && (
               <>
@@ -420,6 +433,12 @@ export default function BookingForm(p: Props) {
             <dd>
               {composed(deliveryAddr)} · {v.deliveryTime}
             </dd>
+            {file && (
+              <>
+                <dt className="font-medium text-navy">{t("pub.form.insuranceFile")}</dt>
+                <dd>{file.name}</dd>
+              </>
+            )}
             <dt className="font-medium text-navy">{t("pub.form.pickup")}</dt>
             <dd>{t("pub.form.pickupSameShort")}</dd>
           </dl>
@@ -444,7 +463,7 @@ export default function BookingForm(p: Props) {
           </div>
         </div>
 
-        {step === 2 && (
+        {step === 3 && (
           <Turnstile ref={tsRef} lang={lang} onToken={(tok) => { setTsToken(tok); setFormError((f) => (f && f.code.startsWith("captcha_") ? null : f)); }} onExpire={() => setTsToken(null)} onError={() => setTsToken(null)} />
         )}
 
@@ -462,7 +481,7 @@ export default function BookingForm(p: Props) {
           ) : (
             <span />
           )}
-          {step < 2 ? (
+          {step < 3 ? (
             <Button type="button" className="h-11 px-8" onClick={goNext}>
               {t("pub.form.next")} <ArrowRight />
             </Button>

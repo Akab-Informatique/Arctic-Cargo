@@ -3,11 +3,12 @@ import { and, asc, eq, gt, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/index.ts";
 import { audit, requireAuth, requireModule, requirePermission, type Env } from "../lib/auth.ts";
-import { addDays, bad, isoDate, notFound, param, readJson, readQuery, today, uuidSchema } from "../lib/http.ts";
+import { HttpError, addDays, bad, isoDate, notFound, param, readJson, readQuery, today, uuidSchema } from "../lib/http.ts";
 import { addDaysKey, auditForced, checkConflicts, findConflicts, periodBlocks, torontoDateKey, torontoDayStart, turnaroundHours, usableTrailer, withTrailerLock, type Conflict } from "../lib/scheduling.ts";
 import { dueRows, documentsWithFiles } from "./fleet.ts";
 import { loadQuote } from "../lib/quotes.ts";
-import { buildQuote, customerProofValid, effectiveTotal, financeFor, type Finance } from "../lib/finance.ts";
+import { buildQuote, customerProofValid, effectiveTotal, financeFor, rulesForModel, type Finance } from "../lib/finance.ts";
+import { applyOverrides, cleanOverrides, emptyBreakdown, overrideDrift, priceOverridesSchema, type PriceBreakdown, type PriceOverrides } from "../lib/pricing.ts";
 import { notifyNewRental } from "../lib/mailer.ts";
 import { fileMeta, removeFileRow, saveUpload } from "../lib/files.ts";
 import type { Q } from "../lib/scheduling.ts";
@@ -130,6 +131,7 @@ const rentalFields = z.object({
   options: z.array(z.object({ id: z.string().min(1).max(64), quantity: z.number().int().min(0).max(100) })).max(50).optional(),
   totalOverride: z.number().min(0).max(10_000_000).nullable().optional(),
   totalOverrideReason: z.string().max(500).optional(),
+  priceOverrides: priceOverridesSchema.nullable().optional(),
   turnaroundHours: z.number().int().min(0).max(720).nullable().optional(),
   force: z.boolean().optional(),
 });
@@ -160,7 +162,7 @@ async function loadRental(id: string) {
 }
 
 /** Pricing snapshot to store for a rental whose pricing inputs are `i`. */
-async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endAt: Date; zoneId?: string | null; quoteId?: string | null; hasInsuranceProof: boolean; options?: { id: string; quantity: number }[]; allowInactiveOptions?: string[] }) {
+async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endAt: Date; zoneId?: string | null; quoteId?: string | null; hasInsuranceProof: boolean; options?: { id: string; quantity: number }[]; allowInactiveOptions?: string[]; priceOverrides?: PriceOverrides | null; prevPricing?: Record<string, unknown> | null }) {
   let fixedDeliveryFee: number | null = null;
   if (i.quoteId) {
     const q = await loadQuote(i.quoteId, tx);
@@ -169,7 +171,20 @@ async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endA
     if (d?.outcome === "priced" && typeof d.fee === "number") fixedDeliveryFee = d.fee;
     else if (q.breakdown) fixedDeliveryFee = (q.breakdown as { lines?: { kind: string; amount: number }[] }).lines?.find((l) => l.kind === "delivery")?.amount ?? 0;
   }
-  return { pricing: (await buildQuote(tx, { ...i, fixedDeliveryFee: i.zoneId ? null : fixedDeliveryFee, options: i.options ?? [] })) as unknown as Record<string, unknown> };
+  let raw: PriceBreakdown;
+  try {
+    raw = await buildQuote(tx, { ...i, fixedDeliveryFee: i.zoneId ? null : fixedDeliveryFee, options: i.options ?? [] });
+  } catch (e) {
+    // No computed price (e.g. 7 x 20 request): zero lines the staff overrides by hand.
+    if (!(e instanceof HttpError) || e.code !== "no_price") throw e;
+    const [t] = await tx.select({ modelId: T.modelId }).from(T).where(eq(T.id, i.trailerId));
+    raw = emptyBreakdown(await rulesForModel(tx, t?.modelId), i.startAt, i.endAt);
+  }
+  const ov = cleanOverrides(i.priceOverrides);
+  const pricing = applyOverrides(raw, ov);
+  const drift = overrideDrift(i.prevPricing as PriceBreakdown | null | undefined, raw);
+  if (drift.length) pricing.overrideWarning = drift;
+  return { pricing: pricing as unknown as Record<string, unknown>, priceOverrides: ov };
 }
 
 async function linkQuote(quoteId: string | null | undefined, rentalId: string) {
@@ -208,7 +223,7 @@ rentalsRoutes.get("/:id", async (c) => c.json(await loadRental(param(c))));
 rentalsRoutes.post("/", async (c) => {
   const b = await readJson(c, createBody);
   if (b.endAt <= b.startAt) throw bad("La fin doit suivre le début");
-  const { force, totalOverride, totalOverrideReason, hasInsuranceProof, options: optsIn, ...vals } = b;
+  const { force, totalOverride, totalOverrideReason, hasInsuranceProof, options: optsIn, priceOverrides, ...vals } = b;
   const options = (optsIn ?? []).filter((o) => o.quantity > 0);
   const ovr = overrideColumns({ totalOverride, totalOverrideReason });
   let forced: Conflict[] = [];
@@ -221,7 +236,7 @@ rentalsRoutes.post("/", async (c) => {
     const proof = hasInsuranceProof ?? customerProofValid(cust, b.endAt);
     const [r] = await tx.insert(R).values({
       ...vals, pickupAddress: vals.deliveryAddress, ...ovr, hasInsuranceProof: proof, options,
-      ...(await pricingColumns(tx, { ...b, hasInsuranceProof: proof, options })), createdBy: c.get("auth").user.id,
+      ...(await pricingColumns(tx, { ...b, hasInsuranceProof: proof, options, priceOverrides })), createdBy: c.get("auth").user.id,
     }).returning();
     await tx.insert(P).values({
       trailerId: r.trailerId, kind: "rental", startAt: r.startAt, endAt: r.endAt, title: cust.company, rentalId: r.id, createdBy: c.get("auth").user.id,
@@ -230,6 +245,7 @@ rentalsRoutes.post("/", async (c) => {
   });
   await linkQuote(row.quoteId, row.id);
   await audit(c, "create", "rental", row.id, { trailerId: row.trailerId, customerId: row.customerId, status: row.status });
+  if (row.priceOverrides) await audit(c, "price_override", "rental", row.id, { before: null, after: { overrides: row.priceOverrides, total: (row.pricing as { total?: number } | null)?.total ?? null } });
   if (forced.length) await auditForced(c, "rental", row.id, forced);
   const created = await loadRental(row.id);
   await notifyNewRental(row, created.customerCompany, created.trailerUnitNumber, created.total);
@@ -249,7 +265,11 @@ rentalsRoutes.patch("/:id", async (c) => {
   if ((cur.status === "cancelled" || cur.status === "closed") && (timingChanged || customerChanged)) {
     throw bad("Une location annulée ou fermée ne peut plus changer de client, de remorque ou de dates", "rental_locked");
   }
-  const { force, totalOverride, totalOverrideReason, hasInsuranceProof, options: optsIn, ...vals } = b;
+  const { force, totalOverride, totalOverrideReason, hasInsuranceProof, options: optsIn, priceOverrides, ...vals } = b;
+  const prevOv = cleanOverrides(cur.priceOverrides);
+  const nextOv = priceOverrides === undefined ? prevOv : cleanOverrides(priceOverrides);
+  const ovChanged = JSON.stringify(nextOv) !== JSON.stringify(prevOv);
+  if (ovChanged && (cur.status === "cancelled" || cur.status === "closed")) throw bad("Une location annulée ou fermée ne peut plus changer de prix", "rental_locked");
   const nextOptions = optsIn ? optsIn.filter((o) => o.quantity > 0) : cur.options;
   const optionsChanged = !!optsIn && JSON.stringify([...nextOptions].sort((a, b) => a.id.localeCompare(b.id))) !== JSON.stringify([...cur.options].sort((a, b) => a.id.localeCompare(b.id)));
   const turnChanged = b.turnaroundHours !== undefined && b.turnaroundHours !== cur.turnaroundHours;
@@ -275,7 +295,8 @@ rentalsRoutes.patch("/:id", async (c) => {
     await tx.update(R).set({
       ...vals, pickupAddress: vals.deliveryAddress ?? cur.deliveryAddress, ...ovr, hasInsuranceProof: proof,
       ...(optionsChanged && !frozen ? { options: nextOptions } : {}),
-      ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, quoteId, hasInsuranceProof: proof, options: nextOptions, allowInactiveOptions: cur.options.map((o) => o.id) }) : {}),
+      ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, quoteId, hasInsuranceProof: proof, options: nextOptions, allowInactiveOptions: cur.options.map((o) => o.id), priceOverrides: nextOv, prevPricing: ovChanged ? null : cur.pricing }) : {}),
+      ...(!repriced && ovChanged ? { priceOverrides: nextOv, pricing: { ...applyOverrides(cur.pricing as unknown as PriceBreakdown, nextOv), overrideWarning: undefined } as unknown as Record<string, unknown> } : {}),
       updatedAt: new Date(),
     }).where(eq(R.id, id));
     if (cur.status !== "cancelled") {
@@ -286,6 +307,13 @@ rentalsRoutes.patch("/:id", async (c) => {
   });
   if (b.quoteId) await linkQuote(b.quoteId, id);
   await audit(c, "update", "rental", id, { fields: Object.keys(vals) });
+  if (ovChanged) {
+    const after = await db().select().from(R).where(eq(R.id, id)).then((x) => x[0]);
+    await audit(c, "price_override", "rental", id, {
+      before: { overrides: prevOv, total: (cur.pricing as { total?: number } | null)?.total ?? null },
+      after: { overrides: nextOv, total: (after?.pricing as { total?: number } | null)?.total ?? null },
+    });
+  }
   if (forced.length) await auditForced(c, "rental", id, forced);
   return c.json(await loadRental(id));
 });
