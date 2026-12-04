@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { Context } from "hono";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
@@ -19,6 +20,8 @@ import { configFor, versionRow } from "../lib/pricingVersions.ts";
 import { addDaysKey, torontoDateKey, torontoDayStart } from "../lib/scheduling.ts";
 import { blocking, loadAvailabilityData } from "./schedule.ts";
 import { cleanName, removeFileRow, saveUpload, sniff } from "../lib/files.ts";
+import { holdCapReached, publicEmailAllowed } from "../lib/limits.ts";
+import { loadTurnstile, requireTurnstile } from "../lib/turnstile.ts";
 import { holdHours, insertWithHold, requestWindow, sendCustomerEmail, sendStaffEmail } from "../lib/booking.ts";
 
 export const publicRoutes = new Hono();
@@ -39,7 +42,20 @@ publicRoutes.use("*", async (c, next) => {
   await next();
 });
 
+const tokenEq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const ip = (c: Context) => clientIp(c) || "unknown";
+
+// Body size limits: 64 KB JSON everywhere, 11 MB for the multipart booking route (10 MB insurance file + fields).
+const tooBig = () => { throw new HttpError(413, "Requête trop volumineuse", "payload_too_large"); };
+const smallBody = bodyLimit({ maxSize: 64 * 1024, onError: tooBig });
+const bigBody = bodyLimit({ maxSize: 11 * 1024 * 1024, onError: tooBig });
+publicRoutes.use("*", (c, next) => (c.req.method === "POST" && new URL(c.req.url).pathname.endsWith("/public/booking-requests") ? bigBody(c, next) : smallBody(c, next)));
+
+/** Public front-end configuration (Turnstile site key only; the secret never leaves the server). */
+publicRoutes.get("/config", async (c) => {
+  const t = await loadTurnstile();
+  return c.json({ turnstile: { enabled: !!t, siteKey: t?.siteKey ?? "" } });
+});
 
 // Generous limit on reads.
 publicRoutes.use("*", async (c, next) => {
@@ -152,7 +168,7 @@ publicRoutes.get("/availability", async (c) => {
 
 // ── Quotes (postal code required) ────────────────────────────────────────────
 const nameField = (label: string) => z.string().trim().min(1, "requis").max(100, label);
-const phoneField = z.string().trim().max(40).refine((s) => s.replace(/D/g, "").length >= 10, "téléphone invalide");
+const phoneField = z.string().trim().max(40).refine((s) => s.replace(/\D/g, "").length >= 10, "téléphone invalide");
 const quoteBody = z.object({
   firstName: nameField("prénom"),
   lastName: nameField("nom"),
@@ -175,6 +191,7 @@ publicRoutes.post("/quote", async (c) => {
   const key = `pub-quote:${ip(c)}`;
   if (!rateLimit(key, 60, 3600_000)) throw new HttpError(429, "Trop de demandes, réessayez plus tard", "rate_limited");
   rateHit(key);
+  await requireTurnstile(c, { allowPassCookie: true, issuePassCookie: true });
   const b = await readJson(c, quoteBody);
   if (!normalizePostalCode(b.postalCode)) throw new HttpError(400, "Code postal invalide", "bad_postal_code");
   if (b.startDate < torontoDateKey(new Date())) throw bad("La date de début est passée", "past_date");
@@ -206,6 +223,7 @@ publicRoutes.post("/quote/:number/email", async (c) => {
   const key = `pub-quote-mail:${ip(c)}`;
   if (!rateLimit(key, 5, 3600_000)) throw new HttpError(429, "Trop de demandes, réessayez plus tard", "rate_limited");
   rateHit(key);
+  await requireTurnstile(c);
   const b = await readJson(c, z.object({ token: z.string().min(1).max(100), email: z.string().trim().email().max(200), language: z.enum(["fr", "en"]).default("fr") }));
   const [q] = await db().select().from(schema.quotes).where(eq(schema.quotes.number, (c.req.param("number") ?? "").slice(0, 20).toUpperCase()));
   const a = Buffer.from(q?.accessToken ?? ""), t = Buffer.from(b.token);
@@ -213,7 +231,8 @@ publicRoutes.post("/quote/:number/email", async (c) => {
   if (q.emailSends >= 5) throw new HttpError(429, "Limite d'envois atteinte pour cette soumission", "rate_limited");
   const cfg = q.pricingVersionId ? (await versionRow(q.pricingVersionId)).data : (await configFor("published")).config;
   await db().update(schema.quotes).set({ emailSends: q.emailSends + 1 }).where(eq(schema.quotes.id, q.id));
-  await emailQuote(q, b.email.toLowerCase(), b.language, cfg);
+  // Over the daily caps: silently skip the send (the visitor sees the usual confirmation).
+  if (await publicEmailAllowed(b.email.toLowerCase())) await emailQuote(q, b.email.toLowerCase(), b.language, cfg);
   return c.json({ ok: true });
 });
 
@@ -252,6 +271,7 @@ publicRoutes.post("/booking-requests", async (c) => {
   const key = `pub-book:${ip(c)}`;
   if (!rateLimit(key, 5, 3600_000)) throw new HttpError(429, "Trop de demandes. Réessayez plus tard ou appelez-nous au 514 416-4500.", "rate_limited");
   rateHit(key);
+  await requireTurnstile(c);
 
   const form = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));
   const field = (k: string) => (typeof form[k] === "string" ? (form[k] as string) : undefined);
@@ -301,7 +321,7 @@ publicRoutes.post("/booking-requests", async (c) => {
   if (qres.outcome === "priced") {
     const [seen] = b.quoteNumber ? await db().select().from(schema.quotes).where(eq(schema.quotes.number, b.quoteNumber.toUpperCase())) : [];
     const i = (seen?.inputs ?? {}) as { modelId?: string; startAt?: string; endAt?: string; postalCode?: string; hasInsuranceProof?: boolean };
-    const same = !!seen && seen.source === "public" && seen.accessToken === b.quoteToken && i.modelId === b.modelId && i.startAt === startAt.toISOString()
+    const same = !!seen && seen.source === "public" && tokenEq(seen.accessToken, b.quoteToken) && i.modelId === b.modelId && i.startAt === startAt.toISOString()
       && i.endAt === endAt.toISOString() && normalizePostalCode(i.postalCode) === normalizePostalCode(b.deliveryPostalCode) && !!i.hasInsuranceProof === proof
       && Number(seen.total) === qres.breakdown.total;
     quoteRow = same ? seen : await saveQuote(qreq, qres, { source: "public", language: b.language, modelName: model.name, contact: { firstName: b.firstName, lastName: b.lastName, phone: b.phone, company: b.company } });
@@ -326,7 +346,9 @@ publicRoutes.post("/booking-requests", async (c) => {
   let unit: string | null = null;
   try {
     // Outside zones / uncertain location: never hold a trailer on a price we cannot give, staff calls back.
-    row = qres.outcome === "priced" ? await insertWithHold(values, holdHours(settings)) : null;
+    // Abuse caps (window, per email / phone, per model) fall back to the callback outcome, never an "unavailable" message.
+    const capped = qres.outcome === "priced" && await holdCapReached({ email: values.email, phone: values.phone, modelId: b.modelId, startDate: b.startDate }, settings);
+    row = qres.outcome === "priced" && !capped ? await insertWithHold(values, holdHours(settings)) : null;
     if (!row) {
       // Nothing free (or taken in the meantime): silently becomes a callback request, no hold.
       [row] = await db().insert(schema.bookingRequests).values({ ...values, type: "callback" }).returning();
@@ -344,7 +366,7 @@ publicRoutes.post("/booking-requests", async (c) => {
     if (quoteRow) await db().update(schema.quotes).set({ bookingRequestId: row!.id }).where(eq(schema.quotes.id, quoteRow.id));
     await sendStaffEmail(row!, model.name, unit, est, file ? { filename: file.filename, content: file.content, contentType: file.contentType } : undefined,
       { quote: quoteRow, cfg: qres.config, callbackReason: qres.outcome === "callback" ? qres.reason : null });
-    await sendCustomerEmail(row!, model.name);
+    if (await publicEmailAllowed(row!.email)) await sendCustomerEmail(row!, model.name);
   } catch (e) {
     console.error("[booking] courriel impossible :", e);
   }

@@ -1,6 +1,10 @@
 import { addTranslations } from "@/i18n";
 
 addTranslations("fr", "translation", {
+  pub: { form: { server: {
+    captcha_required: "Veuillez d'abord confirmer que vous n'êtes pas un robot.",
+    captcha_failed: "La vérification anti-robot a expiré ou a échoué. Veuillez la refaire.",
+  } } },
   pubq: {
     addr: { street: "Adresse (numéro et rue)", city: "Ville", postal: "Code postal", province: "Province", country: "Pays", canada: "Canada", sameAsDelivery: "Même adresse que la livraison", billingTitle: "Adresse de facturation" },
     prov: { AB: "Alberta", BC: "Colombie-Britannique", MB: "Manitoba", NB: "Nouveau-Brunswick", NL: "Terre-Neuve-et-Labrador", NS: "Nouvelle-Écosse", NT: "Territoires du Nord-Ouest", NU: "Nunavut", ON: "Ontario", PE: "Île-du-Prince-Édouard", QC: "Québec", SK: "Saskatchewan", YT: "Yukon" },
@@ -49,6 +53,10 @@ addTranslations("fr", "translation", {
     emailInvalid: "Courriel invalide.",
     emailRate: "Trop de demandes. Réessayez dans quelques minutes.",
     emailError: "Envoi impossible pour le moment.",
+    captchaTitle: "Vérification anti-robot",
+    captchaNeeded: "Confirmez que vous êtes humain pour afficher le prix.",
+    captchaRetry: "La vérification a expiré ou a échoué. Veuillez la refaire pour afficher le prix.",
+    captchaError: "Impossible de charger la vérification anti-robot. Rechargez la page.",
     quoteRef: "Numéro de soumission",
     postalRequired: "Le code postal de livraison est requis.",
     postalBad: "Code postal invalide (format A1A 1A1).",
@@ -56,6 +64,10 @@ addTranslations("fr", "translation", {
 });
 
 addTranslations("en", "translation", {
+  pub: { form: { server: {
+    captcha_required: "Please confirm first that you are not a robot.",
+    captcha_failed: "The anti-robot check expired or failed. Please do it again.",
+  } } },
   pubq: {
     addr: { street: "Street address", city: "City", postal: "Postal code", province: "Province", country: "Country", canada: "Canada", sameAsDelivery: "Same as delivery address", billingTitle: "Billing address" },
     prov: { AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador", NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island", QC: "Quebec", SK: "Saskatchewan", YT: "Yukon" },
@@ -104,6 +116,10 @@ addTranslations("en", "translation", {
     emailInvalid: "Invalid email.",
     emailRate: "Too many requests. Try again in a few minutes.",
     emailError: "Unable to send right now.",
+    captchaTitle: "Anti-robot check",
+    captchaNeeded: "Confirm you are human to see the price.",
+    captchaRetry: "The check expired or failed. Please redo it to see the price.",
+    captchaError: "Unable to load the anti-robot check. Please reload the page.",
     quoteRef: "Quote number",
     postalRequired: "The delivery postal code is required.",
     postalBad: "Invalid postal code (format A1A 1A1).",

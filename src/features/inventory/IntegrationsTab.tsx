@@ -5,11 +5,12 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
-import type { GoogleMapsIntegration, MailjetIntegration, StripeIntegration } from "@/lib/types";
+import type { GoogleMapsIntegration, MailjetIntegration, StripeIntegration, TurnstileIntegration } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { StripeForm } from "./StripeIntegration";
+import { TurnstileForm } from "./TurnstileIntegration";
 import { Field, Panel, Pill, QueryBoundary, useMutate } from "./shared";
 import "./i18n.api";
 import "@/features/pricing/i18n";
@@ -184,11 +185,13 @@ export function IntegrationsTab() {
           // keyed on the saved state so the form re-initialises after a save
           const gm = list.find((i): i is GoogleMapsIntegration => i.provider === "google_maps");
           const st = list.find((i): i is StripeIntegration => i.provider === "stripe");
+          const ts = list.find((i): i is TurnstileIntegration => i.provider === "turnstile");
           return (
             <>
               {mj ? <MailjetForm key={`${mj.enabled}|${mj.lastTestAt}|${mj.secrets.apiKey}|${mj.secrets.secretKey}|${JSON.stringify(mj.config)}`} data={mj} canEdit={canEdit} /> : null}
               {gm ? <GoogleMapsForm key={`${gm.enabled}|${gm.lastTestAt}|${gm.secrets.apiKey}`} data={gm} canEdit={canEdit} /> : null}
               {st ? <StripeForm key={`${st.enabled}|${st.lastTestAt}|${st.secrets.secretKey}|${st.secrets.webhookSecret}|${st.secrets.publishableKey}`} data={st} canEdit={canEdit} /> : null}
+              {ts ? <TurnstileForm key={`${ts.enabled}|${ts.lastTestAt}|${ts.secrets.secretKey}|${ts.config.siteKey}`} data={ts} canEdit={canEdit} /> : null}
             </>
           );
         }}

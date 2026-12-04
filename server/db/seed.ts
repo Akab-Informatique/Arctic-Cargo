@@ -11,7 +11,7 @@ export async function seedRoles() {
     if (!cur) {
       await db().insert(schema.roles).values({ name: r.name, description: r.description, permissions: r.permissions, requireTotp: r.requireTotp ?? false, system });
     } else if (system) {
-      await db().update(schema.roles).set({ permissions: [...ALL_PERMISSIONS], system: true }).where(eq(schema.roles.id, cur.id));
+      await db().update(schema.roles).set({ permissions: [...ALL_PERMISSIONS], system: true, requireTotp: true }).where(eq(schema.roles.id, cur.id));
     }
   }
 }
@@ -34,7 +34,7 @@ export async function seedSettings() {
     price_insurance_pct: "16", price_deposit_pct: "25", balance_hours_before_start: "48",
     taxes_enabled: "true", tax_tps_pct: "5", tax_tvq_pct: "9.975",
     notify_new_rental_emails: "",
-    booking_request_emails: "info@arctic-cargo.com", public_show_prices: "true", public_show_few_left: "false", booking_hold_hours: "24",
+    booking_request_emails: "info@arctic-cargo.com", public_show_prices: "true", public_show_few_left: "false", booking_hold_hours: "24", public_max_window_days: "120",
   };
   for (const [key, value] of Object.entries(defaults)) await db().insert(schema.settings).values({ key, value }).onConflictDoNothing();
 }

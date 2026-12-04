@@ -20,6 +20,8 @@ function TarifsForm({ settings, canEdit }: { settings: Record<string, string>; c
   const [showPrices, setShowPrices] = useState((settings.public_show_prices ?? "true") !== "false");
   const [showFewLeft, setShowFewLeft] = useState((settings.public_show_few_left ?? "false") === "true");
   const [holdHours, setHoldHours] = useState(settings.booking_hold_hours ?? "24");
+  const [windowDays, setWindowDays] = useState(settings.public_max_window_days ?? "120");
+  const [windowErr, setWindowErr] = useState<string | null>(null);
   const [holdErr, setHoldErr] = useState<string | null>(null);
   const [bookingErr, setBookingErr] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -29,6 +31,7 @@ function TarifsForm({ settings, canEdit }: { settings: Record<string, string>; c
       notify_new_rental_emails: emails.split(",").map((x) => x.trim()).filter(Boolean).join(", "),
       booking_request_emails: bookingEmails.split(",").map((x) => x.trim()).filter(Boolean).join(", "),
       booking_hold_hours: holdHours.trim(),
+      public_max_window_days: windowDays.trim(),
       public_show_prices: showPrices ? "true" : "false",
       public_show_few_left: showFewLeft ? "true" : "false",
     }),
@@ -40,9 +43,11 @@ function TarifsForm({ settings, canEdit }: { settings: Record<string, string>; c
     const bList = bookingEmails.split(",").map((x) => x.trim()).filter(Boolean);
     if (bList.some((x) => !/^\S+@\S+\.\S+$/.test(x))) { setErr(null); return setBookingErr(t("inv.tarifs.emailsInvalid")); }
     if (!/^\d+$/.test(holdHours.trim()) || Number(holdHours) < 1 || Number(holdHours) > 720) { setErr(null); setBookingErr(null); return setHoldErr(t("inv.booking.holdHoursInvalid")); }
+    if (!/^\d+$/.test(windowDays.trim()) || Number(windowDays) < 1 || Number(windowDays) > 3650) { setErr(null); setBookingErr(null); setHoldErr(null); return setWindowErr(t("inv.booking.maxWindowInvalid")); }
     setErr(null);
     setBookingErr(null);
     setHoldErr(null);
+    setWindowErr(null);
     save.mutate();
   };
   return (
@@ -60,6 +65,9 @@ function TarifsForm({ settings, canEdit }: { settings: Record<string, string>; c
         </Field>
         <Field label={t("inv.booking.holdHours")} hint={t("inv.booking.holdHoursHelp")} htmlFor="hold-hours" error={holdErr}>
           <Input id="hold-hours" inputMode="numeric" className="max-w-32" value={holdHours} disabled={!canEdit} onChange={(e) => setHoldHours(e.target.value)} />
+        </Field>
+        <Field label={t("inv.booking.maxWindow")} hint={t("inv.booking.maxWindowHelp")} htmlFor="max-window" error={windowErr}>
+          <Input id="max-window" inputMode="numeric" className="max-w-32" value={windowDays} disabled={!canEdit} onChange={(e) => setWindowDays(e.target.value)} />
         </Field>
         <div className="flex items-start gap-2">
           <Switch id="show-prices" checked={showPrices} disabled={!canEdit} onCheckedChange={setShowPrices} className="mt-0.5" />

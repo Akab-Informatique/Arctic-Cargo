@@ -118,13 +118,20 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export interface PublicConfig {
+  turnstile: { enabled: boolean; siteKey: string };
+}
+
+const tsHeader = (token?: string | null): Record<string, string> => (token ? { "X-Turnstile-Token": token } : {});
+
 export const publicApi = {
+  config: () => req<PublicConfig>("/config"),
   models: () => req<PublicModel[]>("/models"),
   daily: (start: string, end: string) => req<DailyAvailability>(`/availability/daily?start=${start}&end=${end}`),
   availability: (start: string, end: string) => req<RangeAvailability>(`/availability?start=${start}&end=${end}`),
-  quote: (body: QuoteInput) =>
-    req<PublicQuoteResponse>("/quote", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
-  emailQuote: (number: string, body: { token: string; email: string; language: "fr" | "en" }) =>
-    req<{ ok: true }>(`/quote/${encodeURIComponent(number)}/email`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
-  submit: (form: FormData) => req<BookingResponse>("/booking-requests", { method: "POST", body: form }),
+  quote: (body: QuoteInput, turnstileToken?: string | null) =>
+    req<PublicQuoteResponse>("/quote", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...tsHeader(turnstileToken) } }),
+  emailQuote: (number: string, body: { token: string; email: string; language: "fr" | "en" }, turnstileToken?: string | null) =>
+    req<{ ok: true }>(`/quote/${encodeURIComponent(number)}/email`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...tsHeader(turnstileToken) } }),
+  submit: (form: FormData, turnstileToken?: string | null) => req<BookingResponse>("/booking-requests", { method: "POST", body: form, headers: tsHeader(turnstileToken) }),
 };

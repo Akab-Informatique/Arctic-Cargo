@@ -47,7 +47,11 @@ export default function ClaudeConsentPage() {
           <div className="space-y-4 text-sm">
             <p>{t("claude.consent.text", { client: q.data.clientName })}</p>
             <p className="text-muted-foreground">{t("claude.consent.note")}</p>
-            <p className="text-xs text-muted-foreground">{t("claude.consent.redirect", { host: q.data.redirectHost })}</p>
+            <div className="rounded-md border-2 border-amber-500 bg-amber-50 p-3 text-center text-amber-950" role="note">
+              <p className="text-xs">{t("claude.consent.redirect", { host: "" })}</p>
+              <p className="mt-1 break-all text-lg font-bold">{q.data.redirectHost}</p>
+              <p className="mt-1 text-xs">{t("claude.consent.redirectWarn")}</p>
+            </div>
             {error && <p role="alert" className="text-destructive">{error}</p>}
             <div className="flex gap-2">
               <Button className="flex-1" disabled={busy} onClick={() => void decide(true)}>{t("claude.consent.allow")}</Button>

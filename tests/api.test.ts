@@ -27,8 +27,10 @@ describe("auth", () => {
     const c = new t.Client();
     const r = await c.login("ADMIN@Test.local", ADMIN.password);
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ mfaRequired: false });
+    // The Administrateur role requires 2FA: the helper enrolled this admin, so a TOTP step follows.
+    expect(r.body).toEqual({ mfaRequired: true });
     expect(r.headers.get("set-cookie")).toMatch(/HttpOnly/i);
+    expect((await c.post("/auth/totp", { code: await t.totpCode(ADMIN.email, 1) })).status).toBe(200);
     const me = await c.get("/auth/me");
     expect(me.status).toBe(200);
     expect(me.body.user.email).toBe(ADMIN.email);
@@ -83,7 +85,7 @@ describe("auth", () => {
     const [role] = await t.db.insert(t.schema.roles).values({ name: "Strict", permissions: ["trailers.view"], requireTotp: true }).returning();
     const { hashPassword } = await import("../server/lib/crypto.ts");
     await t.db.insert(t.schema.users).values({ email: "strict@test.local", name: "S", roleId: role.id, passwordHash: await hashPassword(PASSWORD) });
-    const c = await t.loggedIn("strict@test.local");
+    const c = await t.loggedIn("strict@test.local", PASSWORD, { enroll: false });
     const r = await c.get("/trailers");
     expect(r.status).toBe(403);
     expect(r.body.code).toBe("totp_setup_required");
@@ -92,7 +94,8 @@ describe("auth", () => {
   });
 
   it("logout ends the session", async () => {
-    const c = await t.loggedIn(ADMIN.email, ADMIN.password);
+    await t.makeUser("Lecture seule", "logout@test.local");
+    const c = await t.loggedIn("logout@test.local");
     expect((await c.post("/auth/logout")).status).toBe(200);
     expect((await c.get("/auth/me")).status).toBe(401);
   });

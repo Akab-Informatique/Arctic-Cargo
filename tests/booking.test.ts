@@ -9,11 +9,12 @@ let modelA: string, trailer1: string;
 const PDF = () => new File([Buffer.from("%PDF-1.4\n%test\n")], "preuve.pdf", { type: "application/pdf" });
 const addDays = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
 let seq = 0;
+let phoneSeq = 0;
 
 function form(over: Record<string, string | File | undefined> = {}) {
   const base: Record<string, string | File | undefined> = {
     modelId: modelA, startDate: addDays(40), endDate: addDays(43), company: "Acme Inc.", firstName: "Jeanne", lastName: "Client",
-    email: "jeanne@acme.example", phone: "514-555-0100", deliveryStreet: "2 rue Livraison", deliveryCity: "Laval", deliveryPostalCode: "J7Y 2K1", deliveryProvince: "QC", deliveryCountry: "Canada",
+    email: "jeanne@acme.example", phone: `514-555-${String(1000 + phoneSeq++)}`, deliveryStreet: "2 rue Livraison", deliveryCity: "Laval", deliveryPostalCode: "J7Y 2K1", deliveryProvince: "QC", deliveryCountry: "Canada",
     billingStreet: "1 rue Facture", billingCity: "Montréal", billingPostalCode: "H2X 1Y4", billingProvince: "QC", billingCountry: "Canada",
     deliveryTime: "10:00", pickupAddress: "999 Autre rue, Montréal", hasOwnInsurance: "no", notes: "Merci", language: "fr", consent: "true", website: "", ...over,
   };
@@ -33,6 +34,7 @@ beforeAll(async () => {
   });
   admin = await t.loggedIn(ADMIN.email, ADMIN.password);
   anon = new t.Client();
+  await t.db.insert(t.schema.settings).values({ key: "public_max_window_days", value: "3650" }).onConflictDoUpdate({ target: t.schema.settings.key, set: { value: "3650" } });
   await publishBigZone(admin);
   const [a, b] = await t.db.insert(t.schema.trailerModels).values([
     { name: "Modèle A", description: "Public A", lengthFt: 20, widthFt: 8, tempMinC: -20, tempMaxC: 10 },
@@ -49,6 +51,10 @@ afterAll(async () => { await t.closeDb(); });
 beforeEach(async () => {
   const { resetRateLimits } = await import("../server/lib/auth.ts");
   resetRateLimits();
+  // Abuse caps (open holds per model / contact) must not leak between tests: close every open hold.
+  const { eq, and } = await import("drizzle-orm");
+  await t.db.delete(t.schema.trailerPeriods).where(eq(t.schema.trailerPeriods.kind, "hold"));
+  await t.db.update(t.schema.bookingRequests).set({ status: "expired" }).where(and(eq(t.schema.bookingRequests.type, "booking"), eq(t.schema.bookingRequests.status, "new")));
 });
 
 describe("public availability never leaks", () => {

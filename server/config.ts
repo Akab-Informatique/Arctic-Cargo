@@ -63,6 +63,10 @@ export const config = {
   secret: appSecret(),
   db: dbConfig(),
   cookieSecure: bool("COOKIE_SECURE", production),
+  /** TRUST_PROXY: "false" (socket address), "cloudflare" (CF-Connecting-IP) or N (Nth X-Forwarded-For entry from the right). */
+  trustProxy: env("TRUST_PROXY").toLowerCase() || "false",
+  /** Origins allowed to embed the public booking pages in an iframe (CSP frame-ancestors). */
+  embedOrigins: (env("PUBLIC_EMBED_ORIGINS") || "https://arctic-cargo.com https://www.arctic-cargo.com").split(/[\s,]+/).filter(Boolean),
   admin: {
     email: env("ADMIN_EMAIL"),
     name: env("ADMIN_NAME") || "Administrateur",

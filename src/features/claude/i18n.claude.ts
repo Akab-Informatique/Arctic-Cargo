@@ -15,7 +15,8 @@ addTranslations("fr", "translation", {
       title: "Autoriser Claude", loading: "Vérification de la demande…",
       text: "Claude ({{client}}) veut accéder au portail Arctic Cargo en votre nom — lecture des disponibilités, locations, livraisons, soumissions.",
       note: "Claude agit avec vos permissions, ni plus ni moins. Vous pouvez révoquer cet accès à tout moment dans « Mes connexions Claude ».",
-      redirect: "Après votre choix, vous serez redirigé vers : {{host}}",
+      redirect: "Après votre choix, vous serez redirigé vers :",
+      redirectWarn: "N'autorisez que si vous reconnaissez cette adresse.",
       allow: "Autoriser", deny: "Refuser", invalid: "Demande d'autorisation invalide ou expirée.", back: "Retour au portail",
     },
     tab: {
@@ -51,7 +52,8 @@ addTranslations("en", "translation", {
       title: "Authorize Claude", loading: "Checking the request…",
       text: "Claude ({{client}}) wants to access the Arctic Cargo portal on your behalf — reading availability, rentals, deliveries and quotes.",
       note: "Claude acts with your permissions, no more and no less. You can revoke this access at any time in \"My Claude connections\".",
-      redirect: "After your choice you will be redirected to: {{host}}",
+      redirect: "After your choice you will be redirected to:",
+      redirectWarn: "Only allow if you recognise this address.",
       allow: "Authorize", deny: "Deny", invalid: "Invalid or expired authorization request.", back: "Back to the portal",
     },
     tab: {

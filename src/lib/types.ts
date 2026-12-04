@@ -616,6 +616,12 @@ export interface StripeIntegration {
   webhookUrl: string;
   lastTestAt: ISODateTime | null; lastTestOk: boolean | null; lastError: string;
 }
+export interface TurnstileIntegration {
+  provider: "turnstile"; enabled: boolean; config: { siteKey?: string };
+  secrets: { secretKey: string | null };
+  lastTestAt: ISODateTime | null; lastTestOk: boolean | null; lastError: string;
+}
+export interface TurnstileInput { enabled: boolean; config: { siteKey: string }; secrets: { secretKey?: string } }
 export interface StripeInput { enabled: boolean; secrets: { secretKey?: string; publishableKey?: string; webhookSecret?: string } }
 export type StripeLinkKind = "deposit" | "balance" | "other";
 export interface StripeLink {

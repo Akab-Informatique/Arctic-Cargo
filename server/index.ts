@@ -6,12 +6,14 @@ import { createApp } from "./app.ts";
 import { startHoldCleanup } from "./lib/booking.ts";
 import { startBalanceReminders } from "./lib/stripe.ts";
 import { startApiLogCleanup } from "./lib/apiKeys.ts";
+import { warnIfTurnstileMissing } from "./lib/turnstile.ts";
 
 await initDb();
 await runSeed();
 startHoldCleanup();
 startApiLogCleanup();
 startBalanceReminders();
+void warnIfTurnstileMissing();
 
 const host = config.production ? "0.0.0.0" : "127.0.0.1";
 const server = serve({ fetch: createApp().fetch, port: config.port, hostname: host }, (info) => {

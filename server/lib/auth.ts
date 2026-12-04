@@ -27,16 +27,28 @@ export type AuthCtx = {
 };
 export type Env = { Variables: { auth: AuthCtx } };
 
+/** Resolves the client IP according to TRUST_PROXY (never trusts X-Forwarded-For blindly). */
+export function resolveClientIp(mode: string, header: (n: string) => string | undefined, socket: () => string): string {
+  const m = mode.trim().toLowerCase();
+  if (m === "cloudflare") {
+    const v = header("cf-connecting-ip")?.trim();
+    if (v) return v;
+  } else if (/^\d+$/.test(m) && Number(m) > 0) {
+    const parts = (header("x-forwarded-for") ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const v = parts[parts.length - Number(m)];
+    if (v) return v;
+  }
+  return socket();
+}
+
 export function clientIp(c: Context): string {
-  if (config.production) {
-    const xf = c.req.header("x-forwarded-for");
-    if (xf) return xf.split(",")[0].trim();
-  }
-  try {
-    return getConnInfo(c).remote.address ?? "";
-  } catch {
-    return "";
-  }
+  return resolveClientIp(config.trustProxy, (n) => c.req.header(n), () => {
+    try {
+      return getConnInfo(c).remote.address ?? "";
+    } catch {
+      return "";
+    }
+  });
 }
 
 export async function loadOverrides(userId: string): Promise<PermissionOverride[]> {
@@ -181,11 +193,30 @@ export async function audit(
 
 // ── Simple in-memory rate limiting ───────────────────────────────────────────
 const buckets = new Map<string, number[]>();
+const MAX_BUCKETS = 50_000;
+const MAX_WINDOW_MS = 24 * 3600_000;
+let lastPrune = 0;
+
+/** Drops expired buckets (at most once a minute) and, past MAX_BUCKETS, the oldest ones. */
+export function pruneBuckets(now = Date.now(), force = false) {
+  if (!force && now - lastPrune < 60_000 && buckets.size <= MAX_BUCKETS) return;
+  lastPrune = now;
+  for (const [k, hits] of buckets) {
+    if (!hits.length || now - hits[hits.length - 1] > MAX_WINDOW_MS) buckets.delete(k);
+  }
+  if (buckets.size > MAX_BUCKETS) {
+    const over = buckets.size - MAX_BUCKETS;
+    let i = 0;
+    for (const k of buckets.keys()) { if (i++ >= over) break; buckets.delete(k); }
+  }
+}
+export const bucketCount = () => buckets.size;
 
 export function rateLimit(key: string, max: number, windowMs: number): boolean {
   const now = Date.now();
+  pruneBuckets(now);
   const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
-  buckets.set(key, hits);
+  if (hits.length) buckets.set(key, hits); else buckets.delete(key);
   return hits.length < max;
 }
 export function rateHit(key: string) {

@@ -1,6 +1,6 @@
 // OAuth 2.1 authorization server for MCP connectors (public clients, PKCE S256, rotating refresh tokens).
 import crypto from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, lt, notExists, sql } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
 import { randomToken, sha256 } from "./crypto.ts";
 
@@ -24,7 +24,22 @@ export function validRedirectUri(u: unknown): u is string {
   return url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
 }
 
+export const MAX_CLIENTS = 200;
+export const CLIENT_UNUSED_MS = 30 * 86400_000;
+
+/** Deletes clients registered more than 30 days ago that never got a token. */
+export async function pruneClients(now = Date.now()) {
+  const C = schema.oauthClients;
+  const stale = await db().select({ id: C.id }).from(C)
+    .where(and(lt(C.createdAt, new Date(now - CLIENT_UNUSED_MS)), notExists(db().select({ x: sql`1` }).from(schema.oauthTokens).where(eq(schema.oauthTokens.clientId, C.id)))));
+  if (stale.length) await db().delete(C).where(inArray(C.id, stale.map((r) => r.id)));
+}
+
+/** Registers a public client. Returns null when the registry is full (after pruning unused clients). */
 export async function registerClient(name: string, redirectUris: string[]) {
+  await pruneClients();
+  const [{ n }] = await db().select({ n: count() }).from(schema.oauthClients);
+  if (n >= MAX_CLIENTS) return null;
   const [row] = await db().insert(schema.oauthClients).values({ id: randomToken(18), name, redirectUris }).returning();
   return row;
 }
@@ -57,6 +72,7 @@ export async function checkAuthorize(p: AuthorizeParams, opts: { needResponseTyp
   if (opts.needResponseType !== false && p.response_type !== "code") return fail("unsupported_response_type", "response_type=code requis");
   if (p.code_challenge_method !== "S256") return fail("invalid_request", "PKCE S256 requis");
   if (!p.code_challenge || !CHALLENGE.test(p.code_challenge)) return fail("invalid_request", "code_challenge invalide");
+  if (p.resource && p.resource.replace(/\/+$/, "") !== mcpUrl()) return fail("invalid_target", "resource doit être " + mcpUrl());
   if (!p.state) return fail("invalid_request", "state requis");
   if (p.state.length > 2000) return fail("invalid_request", "state trop long");
   return { ok: true, client, redirectUri: p.redirect_uri };

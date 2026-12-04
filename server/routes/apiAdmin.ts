@@ -12,6 +12,7 @@ import { decryptSecret, encryptSecret, maskSecret } from "../lib/secrets.ts";
 import { loadStripeConfig, stripeClient, stripeModeOf, STRIPE_KEY_RE, STRIPE_PK_RE, STRIPE_WEBHOOK_RE } from "../lib/stripe.ts";
 import { appUrl } from "../lib/booking.ts";
 import { MODULES, isPermissionKey } from "../../shared/permissions.ts";
+import { siteverify } from "../lib/turnstile.ts";
 
 const view = requirePermission("api", "view");
 const edit = requirePermission("api", "edit");
@@ -105,6 +106,7 @@ const PROVIDERS = {
   mailjet: { secrets: ["apiKey", "secretKey"], config: ["senderEmail", "senderName", "replyTo"] },
   google_maps: { secrets: ["apiKey"], config: [] },
   stripe: { secrets: ["secretKey", "publishableKey", "webhookSecret"], config: ["mode"] },
+  turnstile: { secrets: ["secretKey"], config: ["siteKey"] },
 } as const;
 
 function publicIntegration(provider: keyof typeof PROVIDERS, row?: typeof schema.integrations.$inferSelect) {
@@ -122,6 +124,7 @@ const getRow = async (provider: string) =>
 
 integrationsRoutes.get("/", view, async (c) => c.json([
   publicIntegration("mailjet", await getRow("mailjet")), publicIntegration("google_maps", await getRow("google_maps")), publicIntegration("stripe", await getRow("stripe")),
+  publicIntegration("turnstile", await getRow("turnstile")),
 ]));
 
 integrationsRoutes.get("/mail-status", view, async (c) => {
@@ -238,4 +241,37 @@ integrationsRoutes.post("/stripe/test", edit, async (c) => {
   await db().update(schema.integrations).set({ lastTestAt: new Date(), lastTestOk: ok, lastError: error }).where(eq(schema.integrations.provider, "stripe"));
   await audit(c, "test", "integration", "stripe", { ok, mode: cfg.mode });
   return c.json({ ok, error, mode: cfg.mode, integration: publicIntegration("stripe", await getRow("stripe")) });
+});
+
+// Cloudflare Turnstile (CAPTCHA on the public booking flow). Disabled / incomplete = verification skipped.
+integrationsRoutes.put("/turnstile", edit, async (c) => {
+  const body = await readJson(c, z.object({
+    enabled: z.boolean(),
+    config: z.object({ siteKey: z.string().trim().max(200).default("") }).default({ siteKey: "" }),
+    secrets: z.object({ secretKey: z.string().trim().max(200).optional() }).default({}),
+  }));
+  const cur = await getRow("turnstile");
+  const secrets = { ...(cur?.secrets ?? {}) };
+  if (body.secrets.secretKey) secrets.secretKey = encryptSecret(body.secrets.secretKey);
+  if (body.enabled && (!secrets.secretKey || !body.config.siteKey)) throw bad("Clé du site et clé secrète requises pour activer Turnstile", "incomplete");
+  const values = { provider: "turnstile", config: { siteKey: body.config.siteKey }, secrets, enabled: body.enabled, updatedAt: new Date() };
+  const [row] = await db().insert(schema.integrations).values(values)
+    .onConflictDoUpdate({ target: schema.integrations.provider, set: values }).returning();
+  await audit(c, "update", "integration", "turnstile", { enabled: body.enabled, secretsChanged: !!body.secrets.secretKey });
+  return c.json(publicIntegration("turnstile", row));
+});
+
+integrationsRoutes.post("/turnstile/test", edit, async (c) => {
+  const cur = await getRow("turnstile");
+  const secret = decryptSecret(cur?.secrets.secretKey);
+  if (!secret) throw bad("Enregistrez d'abord la clé secrète", "incomplete");
+  // A dummy token is always rejected, but with "invalid-input-secret" only when the secret key itself is wrong.
+  const r = await siteverify(secret, "XXXX.DUMMY.TOKEN.XXXX");
+  const secretBad = r.errors.includes("invalid-input-secret");
+  const unreachable = r.errors.some((e) => e === "TimeoutError" || e === "network" || e === "TypeError");
+  const ok = !secretBad && !unreachable;
+  const error = ok ? "" : secretBad ? "Clé secrète refusée par Cloudflare" : "Cloudflare injoignable";
+  await db().update(schema.integrations).set({ lastTestAt: new Date(), lastTestOk: ok, lastError: error }).where(eq(schema.integrations.provider, "turnstile"));
+  await audit(c, "test", "integration", "turnstile", { ok });
+  return c.json({ ok, error, integration: publicIntegration("turnstile", await getRow("turnstile")) });
 });

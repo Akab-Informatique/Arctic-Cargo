@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDate } from "@/lib/format";
+import { Turnstile, usePublicConfig, type TurnstileHandle } from "./Turnstile";
 import { PublicApiError, publicApi, type BookingResponse, type PublicModel, type PublicQuoteResponse } from "./api";
 import { fileProblem } from "./lib";
 import "./i18n.quote";
@@ -77,6 +78,9 @@ export default function BookingForm(p: Props) {
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [formError, setFormError] = useState<{ code: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const cfg = usePublicConfig();
+  const [tsToken, setTsToken] = useState<string | null>(null);
+  const tsRef = useRef<TurnstileHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -181,13 +185,14 @@ export default function BookingForm(p: Props) {
     fd.set("language", lang);
     fd.set("consent", "true");
     fd.set("website", v.website);
+    if (cfg.enabled && !tsToken) return setFormError({ code: "captcha_required" });
     setSubmitting(true);
     setFormError(null);
     try {
-      p.onDone(await publicApi.submit(fd));
+      p.onDone(await publicApi.submit(fd, tsToken));
     } catch (err) {
       const pe = err instanceof PublicApiError ? err : new PublicApiError(0, "network", "network");
-      let code = ["rate_limited", "file_too_large", "file_type", "validation", "network"].includes(pe.code) ? pe.code : "error";
+      let code = ["rate_limited", "captcha_required", "captcha_failed", "file_too_large", "file_type", "validation", "network"].includes(pe.code) ? pe.code : "error";
       if (pe.status === 413) code = "file_too_large";
       if (pe.code === "validation" && pe.issues.length) {
         const mapped: Partial<Record<FieldName, string>> = {};
@@ -206,6 +211,9 @@ export default function BookingForm(p: Props) {
       setFormError({ code });
     } finally {
       setSubmitting(false);
+      // Turnstile tokens are single-use.
+      setTsToken(null);
+      tsRef.current?.reset();
     }
   }
 
@@ -425,6 +433,10 @@ export default function BookingForm(p: Props) {
             )}
           </div>
         </div>
+
+        {step === 2 && (
+          <Turnstile ref={tsRef} lang={lang} onToken={(tok) => { setTsToken(tok); setFormError((f) => (f && f.code.startsWith("captcha_") ? null : f)); }} onExpire={() => setTsToken(null)} onError={() => setTsToken(null)} />
+        )}
 
         {formError && (
           <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-900">

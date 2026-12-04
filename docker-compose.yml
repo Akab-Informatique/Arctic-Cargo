@@ -32,7 +32,8 @@ services:
     volumes:
       - arctic_data:/data
     ports:
-      - "${APP_PUBLISH:-3000}:3000"
+      # Lie a 127.0.0.1 seulement : l'app est derriere un proxy inverse (Cloudflare / cloudflared / nginx sur le meme hote).
+      - "127.0.0.1:${APP_PUBLISH:-3000}:3000"
 volumes:
   arctic_pgdata:
   arctic_data:

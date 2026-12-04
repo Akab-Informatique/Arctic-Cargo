@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Hono } from "hono";
-import { secureHeaders } from "hono/secure-headers";
 import { ZodError } from "zod";
 import { config } from "./config.ts";
 import { HttpError } from "./lib/http.ts";
@@ -22,6 +21,7 @@ import { backupRoutes } from "./routes/backup.ts";
 import { stripeRoutes } from "./routes/stripe.ts";
 import { mcpRoutes } from "./routes/mcp.ts";
 import { apiKeyAuth } from "./lib/apiKeys.ts";
+import { csrfProtection, securityHeaders } from "./lib/security.ts";
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -31,9 +31,10 @@ const MIME: Record<string, string> = {
 
 export function createApp() {
   const app = new Hono<Env>();
-  app.use("*", secureHeaders({ contentSecurityPolicy: undefined }));
+  app.use("*", securityHeaders);
 
   const api = new Hono<Env>();
+  api.use("*", csrfProtection);
   api.use("*", apiKeyAuth);
   api.get("/health", (c) => c.json({ ok: true }));
   api.route("/auth", authRoutes);

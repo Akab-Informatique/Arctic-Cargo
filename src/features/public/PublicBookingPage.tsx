@@ -10,7 +10,8 @@ import { formatDate, todayKey } from "@/lib/format";
 import { addMonthsKey, diffDays, startOfMonthKey } from "@/features/calendar/lib";
 import "./i18n";
 import "./i18n.quote";
-import { publicApi, type BookingResponse, type DayState } from "./api";
+import { PublicApiError, publicApi, type BookingResponse, type DayState } from "./api";
+import { Turnstile, usePublicConfig, type TurnstileHandle } from "./Turnstile";
 import { isPastKey, lastDayOfMonthKey, useMediaQuery, validKey } from "./lib";
 import PublicLayout from "./PublicLayout";
 import BookingCalendar from "./BookingCalendar";
@@ -120,10 +121,22 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
     staleTime: 30_000,
   });
 
+  // Cloudflare Turnstile: one token unlocks the first quote, then a short-lived cookie covers the re-quotes.
+  const cfg = usePublicConfig();
+  const [verified, setVerified] = useState(false);
+  const [tsToken, setTsToken] = useState<string | null>(null);
+  const [captchaFailed, setCaptchaFailed] = useState(false);
+  const [captchaEpoch, setCaptchaEpoch] = useState(0);
+  const tsTokenRef = useRef<string | null>(null);
+  tsTokenRef.current = tsToken;
+  const tsRef = useRef<TurnstileHandle>(null);
+  const showCaptcha = cfg.enabled && !verified;
+  const captchaGate = !cfg.loading && (!cfg.enabled || verified || !!tsToken);
+
   const debReady = quoteReady(deb) && quoteReady(qin);
   const modelAvailable = !!availQ.data?.models.find((m) => m.modelId === modelId)?.available;
   const quoteQ = useQuery({
-    queryKey: ["pub", "quote", modelId, start, end, deb.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), deb.street.trim(), deb.city.trim(), deb.province, deb.country, deb.firstName.trim(), deb.lastName.trim(), deb.phone.trim(), deb.company.trim(), qin.ownInsurance, lang],
+    queryKey: ["pub", "quote", modelId, start, end, deb.postalCode.trim().toUpperCase().replace(/[ -]/g, ""), deb.street.trim(), deb.city.trim(), deb.province, deb.country, deb.firstName.trim(), deb.lastName.trim(), deb.phone.trim(), deb.company.trim(), qin.ownInsurance, lang, captchaEpoch],
     queryFn: () =>
       publicApi.quote({
         modelId: modelId!,
@@ -140,11 +153,45 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
         country: deb.country,
         hasOwnInsurance: qin.ownInsurance,
         language: lang,
-      }),
-    enabled: !!start && !!end && !!modelId && debReady && modelAvailable && stage !== "done",
+      }, tsTokenRef.current),
+    enabled: !!start && !!end && !!modelId && debReady && modelAvailable && stage !== "done" && captchaGate,
     staleTime: 60_000,
     retry: false,
   });
+
+  const captchaErr = quoteQ.error instanceof PublicApiError && (quoteQ.error.code === "captcha_required" || quoteQ.error.code === "captcha_failed");
+  useEffect(() => {
+    if (quoteQ.isSuccess && cfg.enabled) {
+      setVerified(true);
+      setTsToken(null);
+      setCaptchaFailed(false);
+    }
+  }, [quoteQ.isSuccess, quoteQ.data, cfg.enabled]);
+  useEffect(() => {
+    if (!captchaErr) return;
+    setVerified(false);
+    setTsToken(null);
+    setCaptchaFailed(true);
+    setCaptchaEpoch((n) => n + 1);
+    tsRef.current?.reset();
+  }, [captchaErr, quoteQ.errorUpdatedAt]);
+
+  const captchaNode = showCaptcha ? (
+    <div className="space-y-2" role="group" aria-label={t("pubq.captchaTitle")}>
+      {captchaFailed ? (
+        <p role="alert" className="text-sm font-medium text-red-700">{t("pubq.captchaRetry")}</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("pubq.captchaNeeded")}</p>
+      )}
+      <Turnstile
+        ref={tsRef}
+        lang={lang}
+        onToken={(tok) => { setTsToken(tok); setCaptchaFailed(false); }}
+        onExpire={() => setTsToken(null)}
+        onError={() => setTsToken(null)}
+      />
+    </div>
+  ) : null;
 
   function pick(day: string) {
     if (!start || !awaitingEnd) {
@@ -359,7 +406,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
                 setTimeout(toTop, 30);
               }}
             >
-              <QuotePanel inputs={qin} onInputs={setQin} loading={quoteQ.isFetching} error={quoteQ.error} result={quoteQ.data} />
+              <QuotePanel inputs={qin} onInputs={setQin} loading={quoteQ.isFetching} error={captchaErr ? null : quoteQ.error} result={captchaErr ? undefined : quoteQ.data} captcha={captchaNode} />
             </ResultCard>
           )}
         </div>

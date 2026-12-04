@@ -1,6 +1,6 @@
 import type { PricingConfig, PricingVersion } from "@shared/pricingConfig";
 import type {
-  GoogleMapsInput, GoogleMapsIntegration, StripeInput, StripeIntegration, StripeLink, StripeLinkKind, StripeStatus, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
+  GoogleMapsInput, GoogleMapsIntegration, StripeInput, StripeIntegration, TurnstileInput, TurnstileIntegration, StripeLink, StripeLinkKind, StripeStatus, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
   AgendaEvent, AuditFilters, BookingRequest, BookingRequestDetail, BookingRequestFilters, BookingRequestList, BookingRequestStatus, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
   CustomerInput, Dashboard, DocumentFilters, DocumentPatch, DocumentUploadInput, FileRecord, MaintenanceDue,
   MaintenanceDueFilters, MaintenanceDueInput, MaintenanceRecord, MaintenanceRecordInput, Me, PermissionsCatalog, Period,
@@ -160,11 +160,13 @@ export const api = {
   },
   apiLog: (f: ApiLogFilters = {}) => get<ApiLogPage>("/api-log", f as Query),
   integrations: {
-    list: () => get<(MailjetIntegration | GoogleMapsIntegration | StripeIntegration)[]>("/integrations"),
+    list: () => get<(MailjetIntegration | GoogleMapsIntegration | StripeIntegration | TurnstileIntegration)[]>("/integrations"),
     mailStatus: () => get<MailStatus>("/integrations/mail-status"),
     saveMailjet: (i: MailjetInput) => put<MailjetIntegration>("/integrations/mailjet", i),
     saveGoogleMaps: (i: GoogleMapsInput) => put<GoogleMapsIntegration>("/integrations/google_maps", i),
     saveStripe: (i: StripeInput) => put<StripeIntegration>("/integrations/stripe", i),
+    saveTurnstile: (i: TurnstileInput) => put<TurnstileIntegration>("/integrations/turnstile", i),
+    testTurnstile: () => post<{ ok: boolean; error: string; integration: TurnstileIntegration }>("/integrations/turnstile/test"),
     testStripe: () => post<{ ok: boolean; error: string; mode: string; integration: StripeIntegration }>("/integrations/stripe/test"),
     testGoogleMaps: () => post<{ ok: boolean; error: string; integration: GoogleMapsIntegration }>("/integrations/google_maps/test"),
     testMailjet: () => post<{ ok: boolean; to: string; error: string; integration: MailjetIntegration }>("/integrations/mailjet/test"),

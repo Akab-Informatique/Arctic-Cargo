@@ -38,8 +38,9 @@ export async function boot() {
 
   class Client {
     cookie = "";
+    extraHeaders: Record<string, string> = {};
     async call(method: string, url: string, body?: unknown): Promise<{ status: number; body: Json; headers: Headers }> {
-      const headers: Record<string, string> = {};
+      const headers: Record<string, string> = { "sec-fetch-site": "same-origin", ...this.extraHeaders };
       if (this.cookie) headers.cookie = this.cookie;
       let payload: string | FormData | undefined;
       if (body instanceof FormData) payload = body;
@@ -68,14 +69,34 @@ export async function boot() {
     }
   }
 
-  async function loggedIn(email: string, password = PASSWORD) {
+  // Roles that require TOTP (Administrateur): enroll once per user (real setup/enable flow), then reuse that session
+  // (a TOTP code can only be used once per 30 s step, so repeated logins would be refused).
+  const enrolled = new Map<string, { cookie: string; secret: string }>();
+  /** Code for an enrolled user, `steps` 30-second steps ahead (each step can only be used once). */
+  async function totpCode(email: string, steps = 0) {
+    const OTPAuth = await import("otpauth");
+    return new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(enrolled.get(email.toLowerCase())!.secret) }).generate({ timestamp: Date.now() + steps * 30_000 });
+  }
+  async function loggedIn(email: string, password = PASSWORD, opts: { enroll?: boolean } = {}) {
+    const key = email.toLowerCase();
+    const known = enrolled.get(key);
+    if (known) { const c = new Client(); c.cookie = known.cookie; return c; }
     const c = new Client();
     const r = await c.login(email, password);
     if (r.status !== 200) throw new Error(`login failed for ${email}: ${r.status}`);
+    const me = await c.get("/auth/me");
+    if (opts.enroll !== false && me.body?.user?.requireTotp && !me.body.user.totpEnabled) {
+      const setup = await c.post("/auth/totp/setup");
+      const OTPAuth = await import("otpauth");
+      const code = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(setup.body.secret) }).generate();
+      const en = await c.post("/auth/totp/enable", { code });
+      if (en.status !== 200) throw new Error(`totp enroll failed for ${email}: ${en.status}`);
+      enrolled.set(key, { cookie: c.cookie, secret: setup.body.secret });
+    }
     return c;
   }
 
-  return { app, db: dbm.db(), schema: dbm.schema, makeUser, loggedIn, Client, roleId, closeDb: dbm.closeDb };
+  return { app, db: dbm.db(), schema: dbm.schema, makeUser, loggedIn, totpCode, Client, roleId, closeDb: dbm.closeDb };
 }
 
 export const iso = (s: string) => new Date(s).toISOString();

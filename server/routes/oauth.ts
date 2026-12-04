@@ -69,6 +69,7 @@ oauthRoutes.post("/oauth/register", async (c) => {
   if (b.grant_types?.some((g) => g !== "authorization_code" && g !== "refresh_token")) return bad("grant_types non pris en charge");
   const name = (b.client_name || "Client MCP").replace(/[\u0000-\u001f<>]/g, "").slice(0, 100) || "Client MCP";
   const client = await registerClient(name, [...new Set(b.redirect_uris as string[])]);
+  if (!client) return oauthError(c, 429, "slow_down", "Trop de clients enregistrés, réessayez plus tard");
   return c.json({
     client_id: client.id, client_name: client.name, redirect_uris: client.redirectUris, grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"], token_endpoint_auth_method: "none", client_id_issued_at: Math.floor(client.createdAt.getTime() / 1000),

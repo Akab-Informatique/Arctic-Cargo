@@ -26,7 +26,14 @@ export function param(c: Context, name = "id"): string {
 }
 
 export async function readJson<S extends z.ZodType>(c: Context, schema: S): Promise<z.output<S>> {
-  const raw = await c.req.json().catch(() => ({}));
+  const ct = (c.req.header("content-type") ?? "").toLowerCase();
+  const text = await c.req.text().catch(() => "");
+  // Browsers cannot send application/json cross-site without a CORS preflight: refuse other content types (CSRF hardening).
+  if (!ct.startsWith("application/json") && !ct.startsWith("multipart/form-data") && text.trim() !== "") {
+    throw new HttpError(400, "Content-Type application/json requis", "bad_content_type");
+  }
+  let raw: unknown = {};
+  try { raw = text.trim() ? JSON.parse(text) : {}; } catch { raw = {}; }
   return schema.parse(raw);
 }
 

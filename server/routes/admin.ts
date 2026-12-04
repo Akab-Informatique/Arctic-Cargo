@@ -249,10 +249,11 @@ settingsRoutes.put("/", async (c) => {
   if ("notify_new_rental_emails" in body && body.notify_new_rental_emails.trim() && parseRecipients(body.notify_new_rental_emails).length !== body.notify_new_rental_emails.split(/[,;\s]+/).filter(Boolean).length) {
     throw bad("notify_new_rental_emails contient une adresse invalide");
   }
-  if ("booking_request_emails" in body && body.booking_request_emails.trim() && parseRecipients(body.booking_request_emails).length !== body.booking_request_emails.split(/[,;s]+/).filter(Boolean).length) {
+  if ("booking_request_emails" in body && body.booking_request_emails.trim() && parseRecipients(body.booking_request_emails).length !== body.booking_request_emails.split(/[,;\s]+/).filter(Boolean).length) {
     throw bad("booking_request_emails contient une adresse invalide");
   }
-  if ("booking_hold_hours" in body && !(/^d+$/.test(body.booking_hold_hours) && Number(body.booking_hold_hours) >= 1 && Number(body.booking_hold_hours) <= 720)) throw bad("booking_hold_hours doit être un entier entre 1 et 720");
+  if ("booking_hold_hours" in body && !(/^\d+$/.test(body.booking_hold_hours) && Number(body.booking_hold_hours) >= 1 && Number(body.booking_hold_hours) <= 720)) throw bad("booking_hold_hours doit être un entier entre 1 et 720");
+  if ("public_max_window_days" in body && !(/^\d+$/.test(body.public_max_window_days) && Number(body.public_max_window_days) >= 1 && Number(body.public_max_window_days) <= 3650)) throw bad("public_max_window_days doit être un entier entre 1 et 3650");
   for (const k of ["public_show_prices", "public_show_few_left"]) {
     if (k in body && !["true", "false"].includes(body[k])) throw bad(`${k} doit être true ou false`);
   }

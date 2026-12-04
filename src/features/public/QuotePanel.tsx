@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, Mail, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/format";
 import "./i18n.quote";
 import AddressFields, { EMPTY_ADDRESS } from "./AddressFields";
+import { Turnstile, usePublicConfig, type TurnstileHandle } from "./Turnstile";
 import { PublicApiError, publicApi, type PublicQuote, type PublicQuoteResponse } from "./api";
 
 export const POSTAL_RE = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/;
@@ -42,9 +43,11 @@ interface Props {
   loading: boolean;
   error: unknown;
   result: PublicQuoteResponse | undefined;
+  /** Anti-robot widget block, shown before the first quote. */
+  captcha?: React.ReactNode;
 }
 
-export default function QuotePanel({ inputs, onInputs, loading, error, result }: Props) {
+export default function QuotePanel({ inputs, onInputs, loading, error, result, captcha }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "fr";
   const postalOk = POSTAL_RE.test(inputs.postalCode.trim());
@@ -109,6 +112,7 @@ export default function QuotePanel({ inputs, onInputs, loading, error, result }:
         </label>
       </div>
 
+      {captcha}
       <div aria-live="polite" aria-busy={loading}>
         {!ready ? (
           <p className="text-sm text-muted-foreground">{t("pubq.needFields")}</p>
@@ -199,17 +203,25 @@ function QuoteBreakdown({ quote: q, disclaimer, lang }: { quote: PublicQuote; di
 function EmailQuote({ quote, lang }: { quote: PublicQuote; lang: "fr" | "en" }) {
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "ok" | "invalid" | "rate" | "error">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "ok" | "invalid" | "rate" | "error" | "captcha">("idle");
+  const cfg = usePublicConfig();
+  const [tsToken, setTsToken] = useState<string | null>(null);
+  const tsRef = useRef<TurnstileHandle>(null);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setState("invalid");
+    if (cfg.enabled && !tsToken) return setState("captcha");
     setState("sending");
     try {
-      await publicApi.emailQuote(quote.number, { token: quote.token, email: email.trim(), language: lang });
+      await publicApi.emailQuote(quote.number, { token: quote.token, email: email.trim(), language: lang }, tsToken);
       setState("ok");
     } catch (err) {
-      setState(err instanceof PublicApiError && err.status === 429 ? "rate" : "error");
+      setState(err instanceof PublicApiError ? (err.status === 429 ? "rate" : err.code === "captcha_required" || err.code === "captcha_failed" ? "captcha" : "error") : "error");
+    } finally {
+      // Turnstile tokens are single-use.
+      setTsToken(null);
+      tsRef.current?.reset();
     }
   }
 
@@ -237,6 +249,8 @@ function EmailQuote({ quote, lang }: { quote: PublicQuote; lang: "fr" | "en" }) 
           {state === "sending" ? t("pubq.emailSending") : t("pubq.emailSend")}
         </Button>
       </div>
+      <Turnstile ref={tsRef} lang={lang} onToken={(tok) => { setTsToken(tok); setState((s) => (s === "captcha" ? "idle" : s)); }} onExpire={() => setTsToken(null)} onError={() => setTsToken(null)} />
+      {state === "captcha" && <p role="alert" className="text-sm font-medium text-red-700">{t("pub.form.server.captcha_required")}</p>}
       {state === "ok" && <p role="status" className="text-sm font-medium text-emerald-800">{t("pubq.emailOk")}</p>}
       {state === "invalid" && <p role="alert" className="text-sm font-medium text-red-700">{t("pubq.emailInvalid")}</p>}
       {state === "rate" && <p role="alert" className="text-sm font-medium text-red-700">{t("pubq.emailRate")}</p>}

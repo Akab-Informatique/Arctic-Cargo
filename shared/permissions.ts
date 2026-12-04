@@ -45,7 +45,7 @@ const viewAll = (exclude: PermModule[] = []) =>
 const edit = (...mods: PermModule[]) => mods.map((m) => `${m}.edit` as PermissionKey);
 
 export const SEED_ROLES: { name: string; description: string; permissions: PermissionKey[]; requireTotp?: boolean }[] = [
-  { name: "Administrateur", description: "Acces complet", permissions: [...ALL_PERMISSIONS] },
+  { name: "Administrateur", description: "Acces complet", permissions: [...ALL_PERMISSIONS], requireTotp: true },
   {
     name: "Répartiteur",
     description: "Locations, calendrier, livraisons, clients; inventaire en lecture",
