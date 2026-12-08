@@ -38,7 +38,7 @@ const figure = (n) =>
     readout: fr.readoutOff,
     keys: fr.keys.map(([mark, label]) => ({ mark, label })),
     caption: fr.caption.replace("{size}", n === 20 ? "7' × 20'" : "7' × 10'").replace("{weight}", n === 20 ? "" : fr.weight10),
-    body: `<div class="iso-stage rm-stage" tabindex="0" role="group" aria-label="${fr.aria}">${frag[n].svg}<span class="rm-sr" role="status" aria-live="polite" data-status></span></div>\n${controls}`,
+    body: `<div class="iso-stage rm-stage" tabindex="0" role="group" aria-label="${fr.aria}">${frag[n].svg}<span class="rm-sr" role="status" aria-live="polite" data-status></span></div>\n<p class="rm-note">${fr.doorNote}</p>\n${controls}`,
   }) +
   `</section>`;
 const body = figure(10) + figure(20);

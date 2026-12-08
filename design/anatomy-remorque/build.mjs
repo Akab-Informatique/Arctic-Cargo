@@ -400,11 +400,22 @@ box("roof.rear", [250 + DX, FAR, ZR], [L, HW, ZT], { tone: "hi" }, { r: 0.5, ext
 // drip rails (gutters) along the near edge of both roof pieces
 box("gutter.front", [10, HW, ZR + 2], [70, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
 box("gutter.rear", [250 + DX, HW, ZR + 2], [L, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
-// rear frame: posts, header, sill
-box("rear.post.near", [286 + DX, 90, ZF], [L, HW - 8, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 100, 140, 180].map((z) => at([L, 93.5, z])), { size: 0.4 }) });
-box("rear.post.far", [286 + DX, FAR, ZF], [L, -90, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 100, 140, 180].map((z) => at([L, -93.5, z])), { size: 0.4 }) });
-box("rear.header", [286 + DX, -90, ZR - 8], [L, 90, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([-70, -35, 0, 35, 70].map((y) => at([L, y, ZR - 4])), { size: 0.4 }) });
-box("rear.sill", [286 + DX, -90, ZF], [L, 90, 52], { tone: "mid" }, { r: 0.4, extra: Ln(seg3([[L, -90, 48], [L, 90, 48]]), { tone: "faint" }) });
+// rear wall: solid insulated panel around ONE narrow personnel door (opening y -10..70 = 32 in, z 52..242 = 76 in)
+const DOOR_Y0 = -10;
+const DOOR_Y1 = 70;
+const DOOR_Z0 = 52;
+const DOOR_Z1 = 242;
+const rearShard = (pts) => `<path class="rm-shard" d="${path3(pts.map(([y, z]) => [L, y, z]), true)}"/>`;
+box("rear.post.near", [L - 12, DOOR_Y1, ZF], [L, HW - 8, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 110, 160, 210, 260].map((z) => at([L, 93.5, z])), { size: 0.4 }) });
+box("rear.post.far", [L - 12, FAR, ZF], [L, DOOR_Y0, ZR], { tone: "mid" }, {
+  r: 0.4,
+  extra:
+    Ln(seg3([[L, -55, ZF + 1], [L, -55, ZR - 1]]), { tone: "faint" }) +
+    Dots([60, 110, 160, 210, 260].map((z) => at([L, -93.5, z])), { size: 0.4 }) +
+    rearShard([[-96, 270], [-70, 270], [-84, 236]]) + rearShard([[-60, 120], [-30, 134], [-24, 96], [-50, 90]]) + rearShard([[-92, 196], [-66, 208], [-78, 160]]),
+});
+box("rear.header", [L - 12, DOOR_Y0, DOOR_Z1], [L, DOOR_Y1, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([-4, 20, 44, 66].map((y) => at([L, y, ZR - 4])), { size: 0.4 }) });
+box("rear.sill", [L - 12, DOOR_Y0, ZF], [L, DOOR_Y1, DOOR_Z0], { tone: "mid" }, { r: 0.4, extra: Ln(seg3([[L, DOOR_Y0, 48], [L, DOOR_Y1, 48]]), { tone: "faint" }) });
 // rear bumper, licence plate, tail lights, running lamps
 box("rear.bumper", [296 + DX, -96, 24], [307 + DX, 96, 34], { tone: "lo" }, { r: 0.8, steps: 3 });
 for (const sy of [-1, 1]) box(`rear.arm.${sy}`, [292 + DX, sy * 70 - 3, 24], [296 + DX, sy * 70 + 3, 34], { tone: "lo" }, { r: 0.3, steps: 1 });
@@ -648,8 +659,8 @@ box("conduit.roof", [0, CO.y1 + 4, ZT], [14, HW, ZT + 4], { tone: "mid" }, { r: 
   disc("bld.outlet.b", G.frameAlong([WX1 + 5, 56, GZ + 51], [1, 0, 0]), 0, 1, 3.4, { tone: "lo" }, { steps: 20 });
   cable("cord.bld", [[WX1 + 6, 56, GZ + 51], [-135, 56, GZ + 51], [-135, 64, GZ + 2.4], [-135, 114, GZ + 2.4], [10, 114, GZ + 2.4], [7.4, 107, GZ + 2.4], [7.4, 107, 36]], 1.3, { tone: "mid", bend: 8, shells: [true, false], maxLength: 22, limp: true });
 }
-box("stair.upper", [308 + DX, -26, GZ], [334 + DX, 26, 36], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[-18, -9, 0, 9, 18].map((y) => [[309 + DX, y, 36], [333 + DX, y, 36]])), { tone: "faint" }) });
-box("stair.lower", [334 + DX, -26, GZ], [362 + DX, 26, 11], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[-18, -9, 0, 9, 18].map((y) => [[335 + DX, y, 11], [361 + DX, y, 11]])), { tone: "faint" }) });
+box("stair.upper", [308 + DX, 4, GZ], [334 + DX, 56, 36], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[12, 21, 30, 39, 48].map((y) => [[309 + DX, y, 36], [333 + DX, y, 36]])), { tone: "faint" }) });
+box("stair.lower", [334 + DX, 4, GZ], [362 + DX, 56, 11], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[12, 21, 30, 39, 48].map((y) => [[335 + DX, y, 11], [361 + DX, y, 11]])), { tone: "faint" }) });
 // ---------------------------------------------------------------- thermostat with its set-point dial, on the far wall
 const TS = { x: 168, w: 34, z0: 133, z1: 164 };
 const TX = TS.x - TS.w;
@@ -731,12 +742,28 @@ addSlot(Math.max(lastOf("etrack.168"), ...R.items.map((it, i) => (/^(crate|carto
 const groups = R.items.map((item, index) => `<g class="it" data-name="${item.name}"${item.attrs ?? ""}>${item.svg}</g>${slots.get(index) ?? ""}`);
 
 const doors = makeDoors(k, P, L);
-const label = `Refrigerated Arctic Cargo trailer, ${SIZE === 20 ? "7 ft by 20 ft" : "7 ft by 10 ft"}, near side wall cut away: ice-shard wrap, one rear door with kick plate and step stair, tandem axles, evaporator and condenser, generator or building power, shelving with crates, thermostat with a set-point dial.`;
+// dimension callout on the door: a thin dimension line along the free edge, ticks at both ends, a leader to the label
+const DIM_Y = -26;
+const DIM_X = L + 0.4;
+const dimTick = (y, z) => seg3([[DIM_X, y - 3.2, z], [DIM_X, y + 3.2, z]]);
+const dimPath =
+  seg3([[DIM_X, DIM_Y, DOOR_Z0], [DIM_X, DIM_Y, DOOR_Z1]]) + dimTick(DIM_Y, DOOR_Z0) + dimTick(DIM_Y, DOOR_Z1) +
+  seg3([[DIM_X, DOOR_Y0, DOOR_Z1 + 14], [DIM_X, DOOR_Y1, DOOR_Z1 + 14]]) +
+  seg3([[DIM_X, DOOR_Y0, DOOR_Z1 + 10.8], [DIM_X, DOOR_Y0, DOOR_Z1 + 17.2]]) + seg3([[DIM_X, DOOR_Y1, DOOR_Z1 + 10.8], [DIM_X, DOOR_Y1, DOOR_Z1 + 17.2]]);
+const dimMid = at([DIM_X, DIM_Y, (DOOR_Z0 + DOOR_Z1) / 2]);
+const dimTxt = [dimMid[0] + 42, dimMid[1] - 40];
+const dimLeader = `M${f2(dimMid[0])} ${f2(dimMid[1])}L${f2(dimTxt[0])} ${f2(dimTxt[1])}L${f2(dimTxt[0] + 190)} ${f2(dimTxt[1])}`;
+const dimG =
+  `<g data-part="dim" class="rm-dim">${Ln(dimPath, { tone: "hi", free: true })}${Ln(dimLeader, { tone: "hi", free: true })}` +
+  `<circle class="rm-dim-dot" cx="${f2(dimMid[0])}" cy="${f2(dimMid[1])}" r="1.6"/>` +
+  `<text class="rm-dim-text" data-dim="1" x="${f2(dimTxt[0] + 2)}" y="${f2(dimTxt[1] - 20)}"></text>` +
+  `<text class="rm-dim-text" data-dim="2" x="${f2(dimTxt[0] + 2)}" y="${f2(dimTxt[1] - 4)}"></text></g>`;
+const label = `Refrigerated Arctic Cargo trailer, ${SIZE === 20 ? "7 ft by 20 ft" : "7 ft by 10 ft"}, near side wall cut away: ice-shard wrap, one narrow personnel door (one person, not for pallets) with kick plate, optional step stair, tandem axles, evaporator and condenser, generator or building power, shelving with crates, thermostat with a set-point dial.`;
 const svg = k.figureSvg({
   width: W,
   height: H,
   label,
-  body: [...back, `<g class="rm-body">${groups.join("")}</g>`, `<g data-part="doors">${doors.svg(0, 0)}</g>`],
+  body: [...back, `<g class="rm-body">${groups.join("")}</g>`, `<g data-part="doors">${doors.svg(0, 0)}</g>`, dimG],
 });
 const DATA = {
   size: SIZE,

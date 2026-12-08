@@ -29,10 +29,16 @@ interface Props {
 const selectCls =
   "h-11 w-full min-w-0 rounded-md border border-input bg-white px-3 text-base shadow-xs outline-none hover:border-ring/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-destructive";
 
+/** "h7n1a1" / "H7N-1A1" / "h7n  1a1" -> "H7N 1A1" while typing: uppercase, letters and digits only, space after the 3rd character. */
+export function formatPostal(raw: string): string {
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  return s.length > 3 ? `${s.slice(0, 3)} ${s.slice(3)}` : s;
+}
+
 /** Street / city / postal code / province / country, 2 columns from the sm breakpoint. */
 export default function AddressFields({ idPrefix, section, value, onChange, errors = {}, onBlurField, postalHint }: Props) {
   const { t } = useTranslation();
-  const set = (k: K) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ ...value, [k]: e.target.value });
+  const set = (k: K) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ ...value, [k]: k === "postalCode" ? formatPostal(e.target.value) : e.target.value });
   const id = (k: K) => `${idPrefix}${k[0].toUpperCase()}${k.slice(1)}`;
   const field = (k: K, label: string, autoComplete: string, children: (a: Record<string, unknown>) => React.ReactNode, wide = false, hint?: string) => {
     const err = errors[k];

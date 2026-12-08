@@ -678,11 +678,11 @@ const ISO_CSS = `
 // for the closed pose, from this one module.
 function makeDoors(k, P, HX0 = 300) {
   const HX = HX0; // hinge pin x: the outer face of the jamb
-  const HY = 94; // hinge pin |y|
+  const HY = 70; // hinge pin y: door right of centre seen from behind, hinges on the right (as on the real trailer)
   const Z0 = 52;
-  const Z1 = 276;
-  const A0 = 4; // leaf starts this far from the pin (knuckle barrel)
-  const A1 = 186; // leaf free edge: one full-width door
+  const Z1 = 242; // 76 in tall at 2.5 px per in
+  const A0 = 3; // leaf starts this far from the pin (knuckle barrel)
+  const A1 = 79; // leaf free edge: a single 32 in personnel door
   const TH = 8; // leaf thickness
   const at = (p) => k.iso(p, P);
   const tv = k.towardViewer(P);
@@ -717,23 +717,17 @@ function makeDoors(k, P, HX0 = 300) {
       for (const a of [A0 + 6, A1 - 6]) rib.push(`M${at(pt(a, b, Z0 + 6)).join(" ")}L${at(pt(a, b, Z1 - 6)).join(" ")}`);
       out.push(k.lineSvg(rib.join(""), { tone: "faint" }));
       out.push(L([pt(A0 + 6, b, Z0 + 6), pt(A1 - 6, b, Z0 + 6), pt(A1 - 6, b, Z1 - 6), pt(A0 + 6, b, Z1 - 6)], true));
-      const barA = A1 - 12;
-      // two locking rods with cams, a handle
-      for (const [bz0, bz1] of [[Z0 + 9, Z1 - 9]]) out.push(S(k.extrude(ring(barA - 1, barA + 1, 0, 1.6), bz0, bz1 - bz0, P), { tone: "mid", crease: "none" }));
-      for (const z of [Z0 + 9, Z1 - 11]) out.push(S(k.extrude(ring(barA - 4, barA + 4, 0, 2.4), z, 2.4, P), { tone: "mid" }));
-      out.push(S(k.extrude(ring(barA - 3, barA + 3, 0, 3.4), 150, 14, P, { bevel: 0.3 }), { tone: "mid", crease: "lo" }));
-      out.push(S(k.extrude(ring(barA - 1.2, barA + 1.2, 3.4, 8.6), 158, 3, P), { tone: "hi", crease: "lo" }));
+      const barA = A1 - 10;
+      // lever handle with its back plate and a lock cylinder, on the free-edge side
+      out.push(S(k.extrude(ring(barA - 3, barA + 3, 0, 3), 128, 22, P, { bevel: 0.3 }), { tone: "mid", crease: "lo" }));
+      out.push(S(k.extrude(ring(barA - 1.2, barA + 1.2, 3, 7.4), 137, 3, P), { tone: "hi", crease: "lo" }));
+      out.push(S(k.extrude(ring(barA - 17, barA + 1.6, 6.2, 9), 135.5, 4.4, P, { bevel: 0.3 }), { tone: "hi", crease: "lo" }));
+      out.push(S(k.extrude(ring(barA - 1.2, barA + 1.2, 3, 4.4), 143, 3, P), { tone: "lo", crease: "none" }));
       // stainless kick plate over the lower part of the door, with its top edge and screws
-      out.push(S(k.extrude(ring(A0 + 2, A1 - 2, 0, 0.9), Z0 + 1, 84, P), { tone: "lo", crease: "none", className: "rm-steel" }));
-      out.push(k.lineSvg(`M${at(pt(A0 + 2, 0.9, Z0 + 76)).join(" ")}L${at(pt(A1 - 2, 0.9, Z0 + 76)).join(" ")}`, { tone: "faint" }));
-      // printed ice-shard wrap and the one logo
+      out.push(S(k.extrude(ring(A0 + 2, A1 - 2, 0, 0.9), Z0 + 1, 70, P), { tone: "lo", crease: "none", className: "rm-steel" }));
+      out.push(k.lineSvg(`M${at(pt(A0 + 2, 0.9, Z0 + 71)).join(" ")}L${at(pt(A1 - 2, 0.9, Z0 + 71)).join(" ")}`, { tone: "faint" }));
+      // printed ice-shard wrap
       for (const s of SHARDS) out.push(`<path class="rm-shard" d="M${s.map(([a, z]) => at(pt(a, 0.15, z)).map(f1).join(" ")).join("L")}Z"/>`);
-      const txt = (str, a, z, size, len, tone = "hi") => `<text class="iso-face-text" data-tone="${tone}" transform="${matrix(pt(a, 0.5, z), [e1[0], e1[1], 0], [0, 0, -1])}" font-size="${size}" textLength="${len}" lengthAdjust="spacingAndGlyphs">${str}</text>`;
-      if (sign > 0) {
-        out.push(txt("ARCTIC", 36, 258, 17, 92));
-        out.push(txt("CARGO", 56, 238, 17, 72));
-        out.push(txt("LOCATION DE FROID", 36, 222, 5.6, 92, "mid"));
-      }
     } else {
       // inner face: the gasket loop, a second step and the keeper plates
       const b = -TH;
@@ -742,18 +736,16 @@ function makeDoors(k, P, HX0 = 300) {
       for (const z of [Z0 + 12, Z1 - 12]) out.push(S(k.extrude(ring(A1 - 12, A1 - 4, b - 1.4, b), z, 4, P), { tone: "mid" }));
     }
     // hinge barrels
-    for (const z of [70, 150, 230]) out.push(S(k.extrude(ring(-2.2, A0 + 1, -TH + 1.5, 1.2), z, 10, P, { bevel: 0.2 }), { tone: "mid", crease: "lo" }));
+    for (const z of [76, 147, 214]) out.push(S(k.extrude(ring(-2.2, A0 + 1, -TH + 1.5, 1.2), z, 10, P, { bevel: 0.2 }), { tone: "mid", crease: "lo" }));
     return { svg: out.join(""), mid: [...plan((A0 + A1) / 2, -TH / 2), (Z0 + Z1) / 2] };
   }
 
   const SHARDS = [
-    [[8, 276], [60, 276], [28, 236]],
-    [[120, 276], [182, 276], [176, 252], [150, 262]],
-    [[4, 150], [30, 160], [18, 120], [6, 126]],
-    [[150, 196], [182, 206], [180, 150], [160, 170]],
-    [[90, 140], [128, 160], [140, 118], [110, 110]],
-    [[20, 100], [48, 118], [40, 92]],
-    [[130, 276], [160, 250], [144, 244]],
+    [[6, 242], [34, 242], [18, 214]],
+    [[52, 242], [78, 242], [76, 226], [62, 232]],
+    [[4, 192], [22, 200], [14, 168], [5, 174]],
+    [[58, 202], [78, 208], [77, 172], [64, 184]],
+    [[30, 172], [46, 186], [52, 158], [38, 152]],
   ];
   function svg(near, far) {
     return leaf(1, near).svg;
@@ -761,7 +753,7 @@ function makeDoors(k, P, HX0 = 300) {
   return { svg, leaf, HX, HY };
 }
 
-const ALL = {"text":{"fr":{"title":"Chambre froide mobile","hint":"Source · groupe · portes · consigne (← →)","readoutOff":"groupe arrêté · 20,0 °C","aria":"Remorque réfrigérée Arctic Cargo à deux essieux, paroi latérale coupée. Touche G : groupe électrogène. Touche P : portes. Flèches gauche et droite : consigne de -18 à 4 degrés Celsius. Touche S : source d'alimentation.","keys":[["lit","Air froid, voyants et conduit sous tension : ce qui bouge quand le groupe tourne"],["raised","Paroi sandwich : tôle, mousse isolante, revêtement intérieur"],["edge","Cordon, conduit, lignes frigorifiques : du groupe à l'évaporateur"]],"caption":"Remorque Arctic Cargo {size}, paroi latérale coupée : hauteur intérieure de 8 pi, essieux tandem, boîte blanche à motif de glace. {weight}Consigne de -18 à 4 °C (le contrôleur affiche aussi les °F, de 39,2 à -0,4) : mode congelé, 24 h de prérefroidissement ; mode réfrigéré, 2 h. Alimentation par la génératrice ou par la prise extérieure d'un bâtiment (câble fourni de 20 pi / 220 V ou de 25 pi / 110 V, entrée NEMA L14-30R ou 14-50R, rallonge orange du client). Porte arrière unique avec plaque de protection et marchepied amovible. La température affichée vient d'un modèle de refroidissement simple : le même calcul pilote l'affichage, les ventilateurs et l'air froid.","power":"Marche","doors":"Portes","off":"groupe arrêté","starting":"démarrage…","on":"groupe en marche","compressor":"compresseur","idle":"au repos","open":"portes ouvertes","closed":"portes fermées","set":"consigne","inside":"intérieur","srcgen":"Génératrice","srcbld":"Bâtiment","powerB":"Branché","offB":"bâtiment : hors tension","startingB":"mise sous tension…","onB":"bâtiment : sous tension","weight10":"Poids à vide 1 200 lb, charge utile 3 500 lb. "},"en":{"title":"Mobile cold room","hint":"Source · power · doors · set point (← →)","readoutOff":"generator off · 20.0 °C","aria":"Arctic Cargo refrigerated tandem-axle trailer, side wall cut away. Key G: generator. Key P: doors. Left and right arrows: set point from -18 to 4 degrees Celsius. Key S: power source.","keys":[["lit","Cold air, indicator lamps and the live conduit: what moves when the generator runs"],["raised","Sandwich wall: steel skin, insulating foam, inner liner"],["edge","Cord, conduit, refrigerant lines: from the generator to the evaporator"]],"caption":"Arctic Cargo trailer {size}, side wall cut away: 8 ft interior height, tandem axles, white box with an ice-shard wrap. {weight}Set point from -18 to 4 °C (the controller also shows °F, 39.2 down to -0.4): frozen mode needs 24 h of pre-cooling, refrigerated mode 2 h. Power comes from the generator or from a building's outdoor outlet (supplied 20 ft 220 V or 25 ft 110 V cable, NEMA L14-30R or 14-50R inlet, the customer's orange extension cord). One rear door with a kick plate and a removable step stair. The temperature shown comes from a simple cooling model: the same calculation drives the readout, the fans and the cold air.","power":"Run","doors":"Doors","off":"generator off","starting":"starting…","on":"generator running","compressor":"compressor","idle":"idle","open":"doors open","closed":"doors closed","set":"set point","inside":"inside","srcgen":"Generator","srcbld":"Building","powerB":"Connected","offB":"building: power off","startingB":"powering up…","onB":"building: power on","weight10":"1,200 lb empty, 3,500 lb capacity. "}},"sizes":{"10":{"size":10,"P":{"origin":[266.5595708230246,361.82476157015316],"scale":0.865541903273884,"azimuth":57,"elevation":31},"geom":{"FAR":-97,"L":300,"HW":105,"ZF":44,"ZT":292},"ev":{"fans":[{"y":-28,"z":209},{"y":28,"z":209}],"x":52},"dial":{"x":151,"z":143}},"20":{"size":20,"P":{"origin":[205.8840048232051,316.8433411985648],"scale":0.6440915713206385,"azimuth":57,"elevation":31},"geom":{"FAR":-97,"L":600,"HW":105,"ZF":44,"ZT":292},"ev":{"fans":[{"y":-28,"z":209},{"y":28,"z":209}],"x":52},"dial":{"x":151,"z":143}}}};
+const ALL = {"text":{"fr":{"title":"Chambre froide mobile","hint":"Source · groupe · porte · consigne (← →)","readoutOff":"groupe arrêté · 20,0 °C","aria":"Remorque réfrigérée Arctic Cargo à deux essieux, avec une porte d'accès étroite à l'arrière, paroi latérale coupée. Touche G : groupe électrogène. Touche P : porte d'accès pour une personne. Flèches gauche et droite : consigne de -18 à 4 degrés Celsius. Touche S : source d'alimentation.","keys":[["lit","Air froid, voyants et conduit sous tension : ce qui bouge quand le groupe tourne"],["raised","Paroi sandwich : tôle, mousse isolante, revêtement intérieur"],["edge","Cordon, conduit, lignes frigorifiques : du groupe à l'évaporateur"]],"caption":"Remorque Arctic Cargo {size}, paroi latérale coupée : hauteur intérieure de 8 pi, essieux tandem, boîte blanche à motif de glace. {weight}Consigne de -18 à 4 °C (le contrôleur affiche aussi les °F, de 39,2 à -0,4) : mode congelé, 24 h de prérefroidissement ; mode réfrigéré, 2 h. Alimentation par la génératrice ou par la prise extérieure d'un bâtiment (câble fourni de 20 pi / 220 V ou de 25 pi / 110 V, entrée NEMA L14-30R ou 14-50R, rallonge orange du client). Une seule porte d'accès à l'arrière, pour une personne (≈ 32 po × 76 po) : on ne charge pas de palette par la porte. Plaque de protection ; marchepied amovible en option. La température affichée vient d'un modèle de refroidissement simple : le même calcul pilote l'affichage, les ventilateurs et l'air froid.","power":"Marche","doors":"Porte","off":"groupe arrêté","starting":"démarrage…","on":"groupe en marche","compressor":"compresseur","idle":"au repos","open":"porte ouverte","closed":"porte fermée","set":"consigne","inside":"intérieur","srcgen":"Génératrice","srcbld":"Bâtiment","powerB":"Branché","offB":"bâtiment : hors tension","startingB":"mise sous tension…","onB":"bâtiment : sous tension","weight10":"Poids à vide 1 200 lb, charge utile 3 500 lb. ","doorNote":"Porte d'accès pour une personne — pas de chargement de palette par la porte","dim1":"Porte d'accès : 1 personne","dim2":"≈ 32 po × 76 po"},"en":{"title":"Mobile cold room","hint":"Source · power · door · set point (← →)","readoutOff":"generator off · 20.0 °C","aria":"Arctic Cargo refrigerated tandem-axle trailer, side wall cut away. Key G: generator. Key P: one-person access door. Left and right arrows: set point from -18 to 4 degrees Celsius. Key S: power source.","keys":[["lit","Cold air, indicator lamps and the live conduit: what moves when the generator runs"],["raised","Sandwich wall: steel skin, insulating foam, inner liner"],["edge","Cord, conduit, refrigerant lines: from the generator to the evaporator"]],"caption":"Arctic Cargo trailer {size}, side wall cut away: 8 ft interior height, tandem axles, white box with an ice-shard wrap. {weight}Set point from -18 to 4 °C (the controller also shows °F, 39.2 down to -0.4): frozen mode needs 24 h of pre-cooling, refrigerated mode 2 h. Power comes from the generator or from a building's outdoor outlet (supplied 20 ft 220 V or 25 ft 110 V cable, NEMA L14-30R or 14-50R inlet, the customer's orange extension cord). A single rear access door for one person (≈ 32 in × 76 in): pallets are not loaded through the door. Kick plate; removable step stair optional. The temperature shown comes from a simple cooling model: the same calculation drives the readout, the fans and the cold air.","power":"Run","doors":"Door","off":"generator off","starting":"starting…","on":"generator running","compressor":"compressor","idle":"idle","open":"door open","closed":"door closed","set":"set point","inside":"inside","srcgen":"Generator","srcbld":"Building","powerB":"Connected","offB":"building: power off","startingB":"powering up…","onB":"building: power on","weight10":"1,200 lb empty, 3,500 lb capacity. ","doorNote":"Access door for one person — no pallet loading through the door","dim1":"Access door: one person","dim2":"≈ 32 in × 76 in"}},"sizes":{"10":{"size":10,"P":{"origin":[266.5595708230246,361.82476157015316],"scale":0.865541903273884,"azimuth":57,"elevation":31},"geom":{"FAR":-97,"L":300,"HW":105,"ZF":44,"ZT":292},"ev":{"fans":[{"y":-28,"z":209},{"y":28,"z":209}],"x":52},"dial":{"x":151,"z":143}},"20":{"size":20,"P":{"origin":[205.8840048232051,316.8433411985648],"scale":0.6440915713206385,"azimuth":57,"elevation":31},"geom":{"FAR":-97,"L":600,"HW":105,"ZF":44,"ZT":292},"ev":{"fans":[{"y":-28,"z":209},{"y":28,"z":209}],"x":52},"dial":{"x":151,"z":143}}}};
 const qs = new URLSearchParams(location.search);
 const SZ = qs.get("size") === "20" ? 20 : 10;
 const SIZE_LABEL = SZ === 20 ? "7' × 20'" : "7' × 10'";
@@ -1019,6 +1011,8 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelector('[data-corner="title"]').textContent = t.title;
   document.querySelector('[data-corner="hint"]').textContent = t.hint;
+  document.querySelectorAll("[data-dim]").forEach((el) => { el.textContent = t["dim" + el.dataset.dim]; });
+  document.querySelector(".rm-note").textContent = t.doorNote;
   document.querySelector(".iso-caption").textContent = t.caption.replace("{size}", SIZE_LABEL).replace("{weight}", SZ === 20 ? "" : t.weight10);
   document.querySelectorAll(".iso-key").forEach((el, i) => { el.lastChild.textContent = t.keys[i][1]; });
   document.querySelector('[data-t="power"]').textContent = S.bld ? t.powerB : t.power;

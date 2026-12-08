@@ -1,9 +1,9 @@
 {
   "fr": {
     "title": "Chambre froide mobile",
-    "hint": "Source · groupe · portes · consigne (← →)",
+    "hint": "Source · groupe · porte · consigne (← →)",
     "readoutOff": "groupe arrêté · 20,0 °C",
-    "aria": "Remorque réfrigérée Arctic Cargo à deux essieux, paroi latérale coupée. Touche G : groupe électrogène. Touche P : portes. Flèches gauche et droite : consigne de -18 à 4 degrés Celsius. Touche S : source d'alimentation.",
+    "aria": "Remorque réfrigérée Arctic Cargo à deux essieux, avec une porte d'accès étroite à l'arrière, paroi latérale coupée. Touche G : groupe électrogène. Touche P : porte d'accès pour une personne. Flèches gauche et droite : consigne de -18 à 4 degrés Celsius. Touche S : source d'alimentation.",
     "keys": [
       [
         "lit",
@@ -18,16 +18,16 @@
         "Cordon, conduit, lignes frigorifiques : du groupe à l'évaporateur"
       ]
     ],
-    "caption": "Remorque Arctic Cargo {size}, paroi latérale coupée : hauteur intérieure de 8 pi, essieux tandem, boîte blanche à motif de glace. {weight}Consigne de -18 à 4 °C (le contrôleur affiche aussi les °F, de 39,2 à -0,4) : mode congelé, 24 h de prérefroidissement ; mode réfrigéré, 2 h. Alimentation par la génératrice ou par la prise extérieure d'un bâtiment (câble fourni de 20 pi / 220 V ou de 25 pi / 110 V, entrée NEMA L14-30R ou 14-50R, rallonge orange du client). Porte arrière unique avec plaque de protection et marchepied amovible. La température affichée vient d'un modèle de refroidissement simple : le même calcul pilote l'affichage, les ventilateurs et l'air froid.",
+    "caption": "Remorque Arctic Cargo {size}, paroi latérale coupée : hauteur intérieure de 8 pi, essieux tandem, boîte blanche à motif de glace. {weight}Consigne de -18 à 4 °C (le contrôleur affiche aussi les °F, de 39,2 à -0,4) : mode congelé, 24 h de prérefroidissement ; mode réfrigéré, 2 h. Alimentation par la génératrice ou par la prise extérieure d'un bâtiment (câble fourni de 20 pi / 220 V ou de 25 pi / 110 V, entrée NEMA L14-30R ou 14-50R, rallonge orange du client). Une seule porte d'accès à l'arrière, pour une personne (≈ 32 po × 76 po) : on ne charge pas de palette par la porte. Plaque de protection ; marchepied amovible en option. La température affichée vient d'un modèle de refroidissement simple : le même calcul pilote l'affichage, les ventilateurs et l'air froid.",
     "power": "Marche",
-    "doors": "Portes",
+    "doors": "Porte",
     "off": "groupe arrêté",
     "starting": "démarrage…",
     "on": "groupe en marche",
     "compressor": "compresseur",
     "idle": "au repos",
-    "open": "portes ouvertes",
-    "closed": "portes fermées",
+    "open": "porte ouverte",
+    "closed": "porte fermée",
     "set": "consigne",
     "inside": "intérieur",
     "srcgen": "Génératrice",
@@ -36,13 +36,16 @@
     "offB": "bâtiment : hors tension",
     "startingB": "mise sous tension…",
     "onB": "bâtiment : sous tension",
-    "weight10": "Poids à vide 1 200 lb, charge utile 3 500 lb. "
+    "weight10": "Poids à vide 1 200 lb, charge utile 3 500 lb. ",
+    "doorNote": "Porte d'accès pour une personne — pas de chargement de palette par la porte",
+    "dim1": "Porte d'accès : 1 personne",
+    "dim2": "≈ 32 po × 76 po"
   },
   "en": {
     "title": "Mobile cold room",
-    "hint": "Source · power · doors · set point (← →)",
+    "hint": "Source · power · door · set point (← →)",
     "readoutOff": "generator off · 20.0 °C",
-    "aria": "Arctic Cargo refrigerated tandem-axle trailer, side wall cut away. Key G: generator. Key P: doors. Left and right arrows: set point from -18 to 4 degrees Celsius. Key S: power source.",
+    "aria": "Arctic Cargo refrigerated tandem-axle trailer, side wall cut away. Key G: generator. Key P: one-person access door. Left and right arrows: set point from -18 to 4 degrees Celsius. Key S: power source.",
     "keys": [
       [
         "lit",
@@ -57,16 +60,16 @@
         "Cord, conduit, refrigerant lines: from the generator to the evaporator"
       ]
     ],
-    "caption": "Arctic Cargo trailer {size}, side wall cut away: 8 ft interior height, tandem axles, white box with an ice-shard wrap. {weight}Set point from -18 to 4 °C (the controller also shows °F, 39.2 down to -0.4): frozen mode needs 24 h of pre-cooling, refrigerated mode 2 h. Power comes from the generator or from a building's outdoor outlet (supplied 20 ft 220 V or 25 ft 110 V cable, NEMA L14-30R or 14-50R inlet, the customer's orange extension cord). One rear door with a kick plate and a removable step stair. The temperature shown comes from a simple cooling model: the same calculation drives the readout, the fans and the cold air.",
+    "caption": "Arctic Cargo trailer {size}, side wall cut away: 8 ft interior height, tandem axles, white box with an ice-shard wrap. {weight}Set point from -18 to 4 °C (the controller also shows °F, 39.2 down to -0.4): frozen mode needs 24 h of pre-cooling, refrigerated mode 2 h. Power comes from the generator or from a building's outdoor outlet (supplied 20 ft 220 V or 25 ft 110 V cable, NEMA L14-30R or 14-50R inlet, the customer's orange extension cord). A single rear access door for one person (≈ 32 in × 76 in): pallets are not loaded through the door. Kick plate; removable step stair optional. The temperature shown comes from a simple cooling model: the same calculation drives the readout, the fans and the cold air.",
     "power": "Run",
-    "doors": "Doors",
+    "doors": "Door",
     "off": "generator off",
     "starting": "starting…",
     "on": "generator running",
     "compressor": "compressor",
     "idle": "idle",
-    "open": "doors open",
-    "closed": "doors closed",
+    "open": "door open",
+    "closed": "door closed",
     "set": "set point",
     "inside": "inside",
     "srcgen": "Generator",
@@ -75,6 +78,9 @@
     "offB": "building: power off",
     "startingB": "powering up…",
     "onB": "building: power on",
-    "weight10": "1,200 lb empty, 3,500 lb capacity. "
+    "weight10": "1,200 lb empty, 3,500 lb capacity. ",
+    "doorNote": "Access door for one person — no pallet loading through the door",
+    "dim1": "Access door: one person",
+    "dim2": "≈ 32 in × 76 in"
   }
 }

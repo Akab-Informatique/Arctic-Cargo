@@ -256,6 +256,8 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelector('[data-corner="title"]').textContent = t.title;
   document.querySelector('[data-corner="hint"]').textContent = t.hint;
+  document.querySelectorAll("[data-dim]").forEach((el) => { el.textContent = t["dim" + el.dataset.dim]; });
+  document.querySelector(".rm-note").textContent = t.doorNote;
   document.querySelector(".iso-caption").textContent = t.caption.replace("{size}", SIZE_LABEL).replace("{weight}", SZ === 20 ? "" : t.weight10);
   document.querySelectorAll(".iso-key").forEach((el, i) => { el.lastChild.textContent = t.keys[i][1]; });
   document.querySelector('[data-t="power"]').textContent = S.bld ? t.powerB : t.power;
