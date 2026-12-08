@@ -177,7 +177,7 @@ export async function createPaymentLink(o: CreateLinkOpts): Promise<{ session: S
       lang, kind: o.kind, amount, url: created.url, company: ctx.customer?.contactName || ctx.customer?.company || "", startAt: ctx.rental.startAt, endAt: ctx.rental.endAt,
       expiresAt: session.expiresAt, reminder: !!o.reminder, full: o.full,
     });
-    mail = (await deliverEmail({ to: [email], ...m, context: `stripe_link:${o.rentalId}` })).status;
+    mail = (await deliverEmail({ to: [email], ...m, context: `stripe_link:${o.rentalId}`, footer: true, lang })).status;
   }
   await auditStripe(o.userId ? "link_create" : "link_create_auto", "rental", o.rentalId, { sessionId: session.id, kind: o.kind, amount, source: o.source, email: mail, to: email || null, full: !!o.full }, o.userId);
   return { session, email: mail };

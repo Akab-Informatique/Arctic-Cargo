@@ -1,6 +1,7 @@
 // In-portal e-signature of rental contracts + the hold / confirmation workflow.
 // Strict owner rule: NOTHING here (nor any timer) ever releases or cancels a held rental by itself.
 // The alerts below only raise badges and send reminder emails; only a staff action (releaseHold) frees the trailer.
+import { loadCompany } from "./company.ts";
 import crypto from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import PDFDocument from "pdfkit";
@@ -103,7 +104,7 @@ export async function sendContractForSignature(rentalId: string, userId: string,
   const st = await contractSendStatus(rentalId);
   if (st.reason) throw new HttpError(409, BLOCK_MESSAGE[st.reason], st.reason);
   const snap = await contractSnapshotData(rentalId);
-  const { pdf } = await renderContractPdf(snap);
+  const { pdf } = await renderContractPdf(snap, (await loadCompany()).name);
   const token = randomToken(32);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SIGN_DEFAULT_DAYS * DAY);
@@ -122,7 +123,7 @@ export async function sendContractForSignature(rentalId: string, userId: string,
   const label = fr ? "Lire et signer le contrat" : "Review and sign the agreement";
   const mail = await deliverEmail({
     to: [st.email], subject: fr ? `Contrat de location à signer - ${snap.number}` : `Rental agreement to sign - ${snap.number}`,
-    text: `${lines.join("\n\n")}\n\n${url}\n\nArctic Cargo`, html: mailHtml(lines, { href: url, label }), context: `contract_sign:${rentalId}`,
+    text: `${lines.join("\n\n")}\n\n${url}\n\nArctic Cargo`, html: mailHtml(lines, { href: url, label }), context: `contract_sign:${rentalId}`, footer: true, lang: snap.lang,
   });
   if (mail.status === "failed") {
     await cancelPendingSignatures(rentalId, ctx, "mail_failed");
@@ -177,7 +178,7 @@ export async function sendCode(s: Sig, ctx: Ctx) {
   const lines = fr
     ? [`Votre code de vérification pour signer le contrat ${(s.snapshot as unknown as ContractSnapshot).number} : ${code}`, "Il est valide 10 minutes. Si vous n'avez pas demandé ce code, ignorez ce courriel."]
     : [`Your verification code to sign agreement ${(s.snapshot as unknown as ContractSnapshot).number}: ${code}`, "It is valid for 10 minutes. If you did not request this code, ignore this email."];
-  const r = await deliverEmail({ to: [s.recipientEmail], subject: fr ? "Code de vérification - signature du contrat" : "Verification code - agreement signature", text: lines.join("\n\n"), html: mailHtml(lines), context: `contract_code:${s.rentalId}` });
+  const r = await deliverEmail({ to: [s.recipientEmail], subject: fr ? "Code de vérification - signature du contrat" : "Verification code - agreement signature", text: lines.join("\n\n"), html: mailHtml(lines), context: `contract_code:${s.rentalId}`, footer: true, lang: s.lang });
   await logEvent(s.id, "code_sent", ctx, { mail: r.status, sends: s.codeSends + 1 });
   if (r.status === "failed") throw new HttpError(502, "Le courriel n'a pas pu être envoyé, réessayez dans un instant", "mail_failed");
   return { sent: true, sendsLeft: CODE_MAX_SENDS - (s.codeSends + 1), expiresInSeconds: CODE_TTL_MS / 1000 };
@@ -256,7 +257,7 @@ export async function signContract(s: Sig, input: SignInput, ctx: Ctx) {
   const custLines = fr
     ? [`Merci ${input.name.trim()}, votre contrat ${snap.number} est signé.`, `Vous trouverez en pièce jointe la copie signée (identifiant de signature ${signatureId}).`]
     : [`Thank you ${input.name.trim()}, your agreement ${snap.number} is signed.`, `Attached is the signed copy (signature ID ${signatureId}).`];
-  await deliverEmail({ to: [s.recipientEmail], subject: fr ? `Contrat signé - ${snap.number}` : `Signed agreement - ${snap.number}`, text: custLines.join("\n\n"), html: mailHtml(custLines), attachments: attach, context: `contract_signed:${s.rentalId}` }).catch(() => undefined);
+  await deliverEmail({ to: [s.recipientEmail], subject: fr ? `Contrat signé - ${snap.number}` : `Signed agreement - ${snap.number}`, text: custLines.join("\n\n"), html: mailHtml(custLines), attachments: attach, context: `contract_signed:${s.rentalId}`, footer: true, lang: snap.lang }).catch(() => undefined);
   const staff = await staffRecipients();
   if (staff.length) {
     await sendEmail({

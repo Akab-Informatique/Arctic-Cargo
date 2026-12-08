@@ -202,21 +202,21 @@ export async function sendCustomerEmail(r: Req, modelName: string) {
       callback ? "A member of our team will contact you shortly to find a solution." : "A member of our team will review it and get back to you shortly to confirm.",
       "", `Reference: ${ref}`, `Model: ${modelName}`, `From: ${dayLabel(r.startDate, "en")}`, `To: ${dayLabel(r.endDate, "en")}`,
       "", "Policy: a non-refundable 25% deposit is required at booking, and full payment is due 48 hours before the start date.",
-      "", "Arctic Cargo — 514 416-4500"]
+      "", "Arctic Cargo"]
     : [`Bonjour ${r.contactName},`, "", "Merci pour votre demande. Elle a bien été reçue, mais elle n'est PAS encore confirmée.",
       callback ? "Un membre de notre équipe communiquera avec vous sous peu pour trouver une solution." : "Un membre de notre équipe l'examinera et vous reviendra sous peu pour la confirmer.",
       "", `Référence : ${ref}`, `Modèle : ${modelName}`, `Du : ${dayLabel(r.startDate, "fr")}`, `Au : ${dayLabel(r.endDate, "fr")}`,
       "", "Politique : un dépôt non remboursable de 25 % est exigé à la réservation et le paiement complet est exigé 48 h avant la date de début.",
-      "", "Arctic Cargo — 514 416-4500"];
+      "", "Arctic Cargo"];
   const html = `<div style="font-family:Arial,sans-serif;color:#333;max-width:560px">${lines.map((l) => (l ? `<p style="margin:0 0 10px">${esc(l)}</p>` : "")).join("")}</div>`;
-  await sendEmail({ to: [r.email], subject, text: lines.join("\n"), html, context: `booking_request_customer:${r.id}` });
+  await sendEmail({ to: [r.email], subject, text: lines.join("\n"), html, context: `booking_request_customer:${r.id}`, footer: true, lang: r.language });
 }
 
 export async function sendDeclineEmail(r: Req, message: string) {
   const en = r.language === "en";
   const subject = en ? "About your Arctic Cargo request" : "À propos de votre demande Arctic Cargo";
   const lines = en
-    ? [`Hello ${r.contactName},`, "", "Unfortunately we are unable to follow up on your request for the requested dates.", ...(message ? ["", message] : []), "", "Arctic Cargo — 514 416-4500"]
-    : [`Bonjour ${r.contactName},`, "", "Malheureusement, nous ne pouvons pas donner suite à votre demande pour les dates demandées.", ...(message ? ["", message] : []), "", "Arctic Cargo — 514 416-4500"];
-  await sendEmail({ to: [r.email], subject, text: lines.join("\n"), html: `<div style="font-family:Arial,sans-serif;color:#333">${lines.map((l) => (l ? `<p>${esc(l)}</p>` : "")).join("")}</div>`, context: `booking_request_decline:${r.id}` });
+    ? [`Hello ${r.contactName},`, "", "Unfortunately we are unable to follow up on your request for the requested dates.", ...(message ? ["", message] : []), "", "Arctic Cargo"]
+    : [`Bonjour ${r.contactName},`, "", "Malheureusement, nous ne pouvons pas donner suite à votre demande pour les dates demandées.", ...(message ? ["", message] : []), "", "Arctic Cargo"];
+  await sendEmail({ to: [r.email], subject, text: lines.join("\n"), html: `<div style="font-family:Arial,sans-serif;color:#333">${lines.map((l) => (l ? `<p>${esc(l)}</p>` : "")).join("")}</div>`, context: `booking_request_decline:${r.id}`, footer: true, lang: r.language });
 }

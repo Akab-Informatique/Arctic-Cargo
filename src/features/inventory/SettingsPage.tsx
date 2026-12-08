@@ -17,6 +17,7 @@ import {
   tableCls, tdCls, thCls, trCls, useDisclosure, useMutate,
 } from "./shared";
 import { PricingSettings } from "./PricingSettings";
+import { CompanySettings } from "./CompanySettings";
 
 function TurnaroundCard() {
   const { t } = useTranslation();
@@ -222,6 +223,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title={t("pages.adminSettings")} />
       <div className="space-y-5">
+        <CompanySettings />
         <TurnaroundCard />
         <PricingSettings />
         {can("users", "view") && <RolesCard />}

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { config } from "../config.ts";
 import { db, schema } from "../db/index.ts";
 import { clientIp, rateHit, rateLimit } from "../lib/auth.ts";
-import { HttpError, bad, param, readJson, readQuery } from "../lib/http.ts";
+import { HttpError, bad, invalidDataMessage, param, readJson, readQuery } from "../lib/http.ts";
 import { readAllSettings } from "../lib/finance.ts";
 import { normalizePostalCode } from "../lib/geo.ts";
 import { PROVINCES, composeAddress, countryField, provinceField } from "../lib/address.ts";
@@ -347,7 +347,7 @@ publicRoutes.post("/booking-requests", async (c) => {
   const upload = form["insuranceFile"];
   // Own insurance declared: the proof is mandatory (otherwise the customer must untick the box and the 16 % waiver does not apply).
   if (b.hasOwnInsurance && !(upload instanceof File && upload.size > 0)) {
-    throw new HttpError(400, "Données invalides", "validation", { issues: [{ code: "custom", path: ["insuranceFile"], message: "insuranceRequired" }] });
+    throw new HttpError(400, invalidDataMessage(b.language), "validation", { issues: [{ code: "custom", path: ["insuranceFile"], message: "insuranceRequired" }] });
   }
   let file: { id: string; filename: string; content: Buffer; contentType: string } | undefined;
   if (upload instanceof File && upload.size > 0) {

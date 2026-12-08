@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
+import { footerHtml, footerText, loadCompany } from "./company.ts";
 import {
   activeProvider, loadMailjet, sendViaMailjet, sendViaSmtp, smtpConfigured,
   type Mail, type ProviderName, type SendResult,
@@ -28,7 +29,15 @@ export type DeliveryResult = { status: "sent" | "logged" | "failed"; provider: P
  * Sends through the active provider (or `opts.provider`) and records the attempt in `email_log`.
  * A network/5xx failure is retried once after 30 s in the background (the log row is updated). Never throws.
  */
-export async function deliverEmail(m: Mail, opts: { provider?: ProviderName; retry?: boolean } = {}): Promise<DeliveryResult> {
+export async function deliverEmail(m0: Mail, opts: { provider?: ProviderName; retry?: boolean } = {}): Promise<DeliveryResult> {
+  let m = m0;
+  if (m0.footer) {
+    const co = await loadCompany();
+    const lang = m0.lang ?? (/[àéèêç]|Bonjour|Votre|Merci/.test(m0.text) ? "fr" : "en");
+    m = { ...m0, text: `${m0.text}
+
+${footerText(co, lang)}`, html: m0.html ? (/<\/div>\s*$/.test(m0.html) ? m0.html.replace(/<\/div>\s*$/, `${footerHtml(co, lang)}</div>`) : m0.html + footerHtml(co, lang)) : undefined };
+  }
   const provider = opts.provider ?? (await activeProvider().catch(() => "log" as ProviderName));
   const r = await attempt(provider, m);
   const status = provider === "log" ? "logged" : r.ok ? "sent" : "failed";

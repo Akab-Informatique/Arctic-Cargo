@@ -37,6 +37,29 @@ export async function readJson<S extends z.ZodType>(c: Context, schema: S): Prom
   return schema.parse(raw);
 }
 
+/** Language of a public request: `lang` query param, else `lang`/`language` body field, else Accept-Language; French by default. */
+export async function requestLang(c: Context): Promise<"fr" | "en"> {
+  const norm = (v: unknown): "fr" | "en" | null => (typeof v === "string" && /^(fr|en)/i.test(v.trim()) ? (v.trim().toLowerCase().startsWith("en") ? "en" : "fr") : null);
+  const q = norm(c.req.query("lang"));
+  if (q) return q;
+  try {
+    const ct = (c.req.header("content-type") ?? "").toLowerCase();
+    if (ct.startsWith("application/json")) {
+      const b = JSON.parse(await c.req.text()) as Record<string, unknown>;
+      const f = norm(b?.lang) ?? norm(b?.language);
+      if (f) return f;
+    } else if (ct.startsWith("multipart/form-data") || ct.startsWith("application/x-www-form-urlencoded")) {
+      const b = await c.req.parseBody();
+      const f = norm(b.lang) ?? norm(b.language);
+      if (f) return f;
+    }
+  } catch { /* unreadable body: fall back to the header */ }
+  const al = (c.req.header("accept-language") ?? "").split(",").map((x) => x.trim().split(";")[0].toLowerCase());
+  return norm(al.find((x) => /^(fr|en)/.test(x))) ?? "fr";
+}
+
+export const invalidDataMessage = (lang: string) => (lang === "en" ? "Invalid data" : "Données invalides");
+
 export function readQuery<S extends z.ZodType>(c: Context, schema: S): z.output<S> {
   return schema.parse(c.req.query());
 }

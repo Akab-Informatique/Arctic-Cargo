@@ -7,6 +7,8 @@ const env = (k: string) => (process.env[k] ?? "").trim();
 
 export type Mail = {
   to: string[]; subject: string; text: string; html?: string; replyTo?: string; context?: string;
+  /** Customer-facing mail: deliverEmail appends the company footer (Coordonnées de l'entreprise) when true. */
+  footer?: boolean; lang?: string;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
 };
 export type ProviderName = "mailjet" | "smtp" | "log";

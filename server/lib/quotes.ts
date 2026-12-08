@@ -1,4 +1,5 @@
 // The single quote engine: version + geo + delivery + rental price -> breakdown, persisted as a numbered quote.
+import { DEFAULT_COMPANY, companyDetailLines, loadCompany, type CompanyInfo } from "./company.ts";
 import crypto from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import PDFDocument from "pdfkit";
@@ -226,7 +227,7 @@ export function quoteEmailHtml(v: QuoteView): string {
 <tr><td style="padding:5px 10px">${t("Solde", "Balance")}</td><td style="padding:5px 10px;text-align:right">${moneyText(v.b.balance, v.lang)}</td></tr></table>
 ${v.validUntil ? `<p>${t("Valide jusqu'au", "Valid until")} ${esc(dateText(v.validUntil, v.lang))}</p>` : ""}
 <p style="font-size:12px;color:#555;border-top:1px solid #C0DFF3;padding-top:10px">${esc(v.disclaimer)}</p>
-<p>Arctic Cargo &mdash; 514 416-4500</p></div>`;
+<p>Arctic Cargo</p></div>`;
 }
 
 export function quoteEmailText(v: QuoteView): string {
@@ -236,7 +237,7 @@ export function quoteEmailText(v: QuoteView): string {
     `${t("Votre soumission", "Your quote")} ${v.number}`, v.modelName ?? "", `${dateText(v.startAt, v.lang)} -> ${dateText(v.endAt, v.lang)}`, "",
     ...v.b.lines.map((l) => `${label(l, v.lang)} : ${moneyText(l.amount, v.lang)}`), "",
     `Total : ${moneyText(v.b.total, v.lang)}`, `${t("Dépôt", "Deposit")} : ${moneyText(v.b.deposit, v.lang)}`, `${t("Solde", "Balance")} : ${moneyText(v.b.balance, v.lang)}`,
-    ...(v.validUntil ? ["", `${t("Valide jusqu'au", "Valid until")} ${dateText(v.validUntil, v.lang)}`] : []), "", v.disclaimer, "", "Arctic Cargo - 514 416-4500",
+    ...(v.validUntil ? ["", `${t("Valide jusqu'au", "Valid until")} ${dateText(v.validUntil, v.lang)}`] : []), "", v.disclaimer, "", "Arctic Cargo",
   ].join("\n");
 }
 
@@ -246,6 +247,8 @@ export type QuotePdfData = {
   /** Delivery address, or just a postal code for public quotes. */
   address: string | null; client?: { name: string; contact?: string; email?: string; phone?: string } | null;
   b: PriceBreakdown; disclaimer: string; balanceDueAt?: Date | null; depositPct?: number; heading?: string;
+  /** Lessor identity (Coordonnées de l'entreprise); defaults to name + phone only. */
+  company?: CompanyInfo;
 };
 
 /** The single quote PDF generator (pdfkit). */
@@ -253,13 +256,16 @@ export function renderQuotePdf(d: QuotePdfData): Promise<Buffer> {
   const lang = d.lang;
   const en = lang === "en";
   const t = (fr: string, e: string) => (en ? e : fr);
+  const co = d.company ?? DEFAULT_COMPANY;
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "LETTER", margin: 50, info: { Title: `${d.heading ?? t("Soumission", "Quote")} ${d.number}`, Author: "Arctic Cargo" } });
+    const doc = new PDFDocument({ size: "LETTER", margin: 50, info: { Title: `${d.heading ?? t("Soumission", "Quote")} ${d.number}`, Author: co.name } });
     const chunks: Buffer[] = [];
     doc.on("data", (c: Buffer) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
-    doc.fillColor("#0D1C2C").fontSize(22).text("Arctic Cargo");
+    doc.fillColor("#0D1C2C").fontSize(22).text(co.name);
+    const coLines = companyDetailLines(co, lang);
+    if (coLines.length) doc.font("Helvetica").fontSize(9).fillColor("#555").text(coLines.join(String.fromCharCode(10)));
     doc.fontSize(10).fillColor("#555").text(`${d.heading ?? t("Soumission", "Quote")} ${d.number}  |  ${dateText(d.createdAt, lang)}`);
     if (d.validUntil) doc.text(`${t("Valide jusqu'au", "Valid until")} ${dateText(d.validUntil, lang)}`);
     doc.moveDown().fillColor("#333").fontSize(11);
@@ -285,14 +291,15 @@ export function renderQuotePdf(d: QuotePdfData): Promise<Buffer> {
     row(d.depositPct ? t(`Dépôt non remboursable (${d.depositPct} %)`, `Non-refundable deposit (${d.depositPct}%)`) : t("Dépôt non remboursable", "Non-refundable deposit"), moneyText(d.b.deposit, lang));
     row(d.balanceDueAt ? t(`Solde, payable avant le ${dateText(d.balanceDueAt, lang)}`, `Balance, due before ${dateText(d.balanceDueAt, lang)}`) : t("Solde", "Balance"), moneyText(d.b.balance, lang));
     doc.moveDown().font("Helvetica").fontSize(9).fillColor("#555").text(d.disclaimer, 50, doc.y, { width: 512 });
-    doc.moveDown().text("Arctic Cargo - 514 416-4500");
+    doc.moveDown().text([co.name, co.phone].filter(Boolean).join(" - "));
     doc.end();
   });
 }
 
-export function quotePdf(q: QuoteRow, lang: string, cfg: PricingConfig): Promise<Buffer> {
+export async function quotePdf(q: QuoteRow, lang: string, cfg: PricingConfig): Promise<Buffer> {
   const v = view(q, lang, cfg);
   return renderQuotePdf({
+    company: await loadCompany(),
     number: q.number, lang, createdAt: q.createdAt, validUntil: v.validUntil, modelName: v.modelName, startAt: v.startAt, endAt: v.endAt,
     address: v.postalCode, b: v.b, disclaimer: v.disclaimer,
   });
@@ -304,7 +311,7 @@ export async function emailQuote(q: QuoteRow, to: string, lang: string, cfg: Pri
   const pdf = await quotePdf(q, lang, cfg);
   return deliverEmail({
     to: [to], subject: `${lang === "en" ? "Your Arctic Cargo quote" : "Votre soumission Arctic Cargo"} ${q.number}`,
-    text: quoteEmailText(v), html: quoteEmailHtml(v), context: `quote:${q.id}`,
+    text: quoteEmailText(v), html: quoteEmailHtml(v), context: `quote:${q.id}`, footer: true, lang,
     attachments: [{ filename: `${q.number}.pdf`, content: pdf, contentType: "application/pdf" }],
   });
 }

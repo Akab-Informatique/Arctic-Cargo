@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { COMPANY_KEYS } from "../lib/company.ts";
 import { and, desc, eq, gte, lte, sql, count } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/index.ts";
@@ -245,6 +246,11 @@ settingsRoutes.put("/", async (c) => {
   for (const k of NUM_KEYS) {
     if (k in body && !(/^\d+(\.\d+)?$/.test(body[k]) && Number(body[k]) <= 1_000_000)) throw bad(`${k} doit être un nombre positif`);
   }
+  for (const k of COMPANY_KEYS) {
+    if (k in body) body[k] = body[k].trim();
+  }
+  if (body.company_email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.company_email)) throw bad("company_email : adresse invalide");
+  if (body.company_name !== undefined && !body.company_name) throw bad("company_name ne peut pas être vide");
   if ("taxes_enabled" in body && !["true", "false"].includes(body.taxes_enabled)) throw bad("taxes_enabled doit être true ou false");
   if ("notify_new_rental_emails" in body && body.notify_new_rental_emails.trim() && parseRecipients(body.notify_new_rental_emails).length !== body.notify_new_rental_emails.split(/[,;\s]+/).filter(Boolean).length) {
     throw bad("notify_new_rental_emails contient une adresse invalide");

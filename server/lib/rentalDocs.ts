@@ -15,6 +15,7 @@ import { activeProvider } from "./mailProviders.ts";
 import { deliverEmail } from "./mailer.ts";
 import { publicEmailAllowed } from "./limits.ts";
 import type { PriceBreakdown } from "./pricing.ts";
+import { companyAddress, loadCompany, taxLines, type CompanyInfo } from "./company.ts";
 
 // ── Context ──────────────────────────────────────────────────────────────────
 export async function rentalDocContext(rentalId: string) {
@@ -42,13 +43,14 @@ function breakdownOf(c: Ctx): PriceBreakdown {
 // ── Quote PDF ────────────────────────────────────────────────────────────────
 export async function rentalQuotePdf(rentalId: string): Promise<{ pdf: Buffer; filename: string }> {
   const c = await rentalDocContext(rentalId);
+  const company = await loadCompany();
   const cfg = (await publishedConfig()).config;
   const b = breakdownOf(c);
   const data: QuotePdfData = {
     number: quoteNumber(rentalId), lang: c.lang, createdAt: new Date(), validUntil: null, modelName: [c.modelName, c.unit].filter(Boolean).join(" - ") || null,
     startAt: c.rental.startAt, endAt: c.rental.endAt, address: c.rental.deliveryAddress || null,
     client: c.customer ? { name: c.customer.company, contact: c.customer.contactName, email: c.customer.email, phone: c.customer.phone } : null,
-    b, disclaimer: disclaimerFor(cfg, c.lang), balanceDueAt: new Date(c.fin.balanceDueAt), depositPct: b.rules?.depositPct ?? cfg.rates.depositPct,
+    company, b, disclaimer: disclaimerFor(cfg, c.lang), balanceDueAt: new Date(c.fin.balanceDueAt), depositPct: b.rules?.depositPct ?? cfg.rates.depositPct,
   };
   return { pdf: await renderQuotePdf(data), filename: `${data.number}.pdf` };
 }
@@ -94,8 +96,23 @@ export type ContractSnapshot = {
   total: number;
 };
 
+/** Rows of the "Locateur" block: only the filled-in fields (no blank labels). */
+export function lessorRows(co: CompanyInfo, lang: string): [string, string][] {
+  const en = lang === "en";
+  const rows: [string, string][] = [[en ? "Lessor" : "Locateur", co.name]];
+  const addr = companyAddress(co);
+  if (addr) rows.push([en ? "Lessor address" : "Adresse du locateur", addr]);
+  if (co.phone) rows.push([en ? "Lessor phone" : "Téléphone du locateur", co.phone]);
+  if (co.email) rows.push([en ? "Lessor email" : "Courriel du locateur", co.email]);
+  if (co.website) rows.push([en ? "Website" : "Site Web", co.website]);
+  if (co.neq) rows.push(["NEQ", co.neq]);
+  for (const l of taxLines(co, lang, "tax")) { const [k, v] = l.split(" : "); rows.push([k, v]); }
+  return rows;
+}
+
 export async function contractSnapshotData(rentalId: string): Promise<ContractSnapshot> {
   const c = await rentalDocContext(rentalId);
+  const co = await loadCompany();
   const { lang } = c;
   const t = (fr: string, e: string) => (lang === "en" ? e : fr);
   const b = breakdownOf(c);
@@ -105,7 +122,7 @@ export async function contractSnapshotData(rentalId: string): Promise<ContractSn
   const rows = (...r: [string, string][]) => r.map(([k, v]) => ({ k, v }));
   const sections: ContractSnapshot["sections"] = [
     { title: t("Parties", "Parties"), rows: rows(
-      [t("Locateur", "Lessor"), "ARCTIC CARGO - 514-416-4500"], [t("Locataire", "Lessee"), c.customer?.company ?? ""], [t("Contact", "Contact"), c.customer?.contactName ?? ""],
+      ...lessorRows(co, lang), [t("Locataire", "Lessee"), c.customer?.company ?? ""], [t("Contact", "Contact"), c.customer?.contactName ?? ""],
       [t("Téléphone", "Phone"), c.customer?.phone ?? ""], [t("Courriel", "Email"), c.customer?.email ?? ""], [t("Adresse du locataire", "Lessee address"), c.customer?.address ?? ""],
     ) },
     { title: t("Remorque et période", "Trailer and period"), rows: [
@@ -130,16 +147,16 @@ export async function contractSnapshotData(rentalId: string): Promise<ContractSn
 
 export async function rentalContractPdf(rentalId: string): Promise<{ pdf: Buffer; filename: string }> {
   const snap = await contractSnapshotData(rentalId);
-  return renderContractPdf(snap);
+  return renderContractPdf(snap, (await loadCompany()).name);
 }
 
-export async function renderContractPdf(snap: ContractSnapshot): Promise<{ pdf: Buffer; filename: string }> {
+export async function renderContractPdf(snap: ContractSnapshot, companyName = "Arctic Cargo"): Promise<{ pdf: Buffer; filename: string }> {
   const { lang } = snap;
   const t = (fr: string, e: string) => (lang === "en" ? e : fr);
   const blocks = snap.blocks;
   const pdf = await new Promise<Buffer>((resolve, reject) => {
     const M = 54, W = 504, BOTTOM = 62;
-    const doc = new PDFDocument({ size: "LETTER", margins: { top: M, left: M, right: M, bottom: BOTTOM }, bufferPages: true, info: { Title: `${snap.title} ${snap.number}`, Author: "Arctic Cargo" } });
+    const doc = new PDFDocument({ size: "LETTER", margins: { top: M, left: M, right: M, bottom: BOTTOM }, bufferPages: true, info: { Title: `${snap.title} ${snap.number}`, Author: companyName } });
     const chunks: Buffer[] = [];
     doc.on("data", (x: Buffer) => chunks.push(x));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -159,7 +176,7 @@ export async function renderContractPdf(snap: ContractSnapshot): Promise<{ pdf: 
       doc.moveDown(0.3);
     };
     const section = (s: string) => { ensure(60); doc.moveDown(0.5).font("Helvetica-Bold").fontSize(12).fillColor("#0D1C2C").text(s, M).moveDown(0.25); };
-    doc.fillColor("#0D1C2C").font("Helvetica-Bold").fontSize(22).text("Arctic Cargo");
+    doc.fillColor("#0D1C2C").font("Helvetica-Bold").fontSize(22).text(companyName);
     doc.font("Helvetica").fontSize(16).text(t("Détails de la location", "Rental details"));
     doc.fontSize(10).fillColor("#555").text(`${t("Contrat", "Agreement")} ${snap.number}`);
     for (const sec of snap.sections) {
@@ -194,7 +211,7 @@ export async function renderContractPdf(snap: ContractSnapshot): Promise<{ pdf: 
     };
     const sy = doc.y;
     sig(t("Le Locataire", "The Lessee"), M, sy);
-    sig(t("Le Locateur (Arctic Cargo)", "The Lessor (Arctic Cargo)"), M + 270, sy);
+    sig(t(`Le Locateur (${companyName})`, `The Lessor (${companyName})`), M + 270, sy);
 
     // Page numbers: drawn with the bottom margin lifted, otherwise writing in the footer area makes PDFKit append blank pages
     const range = doc.bufferedPageRange();
@@ -265,7 +282,7 @@ export async function sendDepositLink(rentalId: string, userId: string) {
   const note = c.lang === "en" ? "Attached: your quote and the rental agreement." : "En pièces jointes : votre soumission et le contrat de location.";
   const r = await deliverEmail({
     to: [st.email], subject: m.subject, text: `${m.text}\n\n${note}`,
-    html: m.html.replace(/<p>Arctic Cargo<\/p>/, `<p>${note}</p><p>Arctic Cargo</p>`), context: `rental_deposit:${rentalId}`,
+    html: m.html.replace(/<p>Arctic Cargo<\/p>/, `<p>${note}</p><p>Arctic Cargo</p>`), context: `rental_deposit:${rentalId}`, footer: true, lang: c.lang,
     attachments: [
       { filename: quote.filename, content: quote.pdf, contentType: "application/pdf" },
       { filename: contract.filename, content: contract.pdf, contentType: "application/pdf" },

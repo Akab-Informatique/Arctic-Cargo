@@ -3,7 +3,7 @@ import path from "node:path";
 import { Hono } from "hono";
 import { ZodError } from "zod";
 import { config } from "./config.ts";
-import { HttpError } from "./lib/http.ts";
+import { HttpError, invalidDataMessage, requestLang } from "./lib/http.ts";
 import type { Env } from "./lib/auth.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { auditRoutes, permissionsRoutes, rolesRoutes, settingsRoutes, usersRoutes } from "./routes/admin.ts";
@@ -74,12 +74,13 @@ export function createApp() {
   app.route("/", oauthRoutes);
   app.route("/", mcpRoutes);
 
-  app.onError((err, c) => {
+  app.onError(async (err, c) => {
     if (err instanceof HttpError) {
       return c.json({ ...err.extra, error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status);
     }
     if (err instanceof ZodError) {
-      return c.json({ error: "Données invalides", code: "validation", issues: err.issues }, 400);
+      const pub = /^\/api\/public(\/|$)/.test(new URL(c.req.url).pathname);
+      return c.json({ error: pub ? invalidDataMessage(await requestLang(c)) : "Données invalides", code: "validation", issues: err.issues }, 400);
     }
     console.error("[api]", err);
     return c.json({ error: "Erreur interne", code: "internal" }, 500);
