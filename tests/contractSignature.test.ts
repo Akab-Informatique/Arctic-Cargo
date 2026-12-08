@@ -203,4 +203,20 @@ describe("contract e-signature", () => {
     expect(a.detail).toMatchObject({ reason: "Le client ne répond plus" });
     expect((await pub("GET", `/${await tokenOf(r.id)}`)).body.status).toBe("cancelled");
   });
+
+  it("a signed contract cannot be altered (SQL trigger), its PDF hash is checked, and its rental cannot be deleted", async () => {
+    const r = await makeRental();
+    expect((await admin.post(`/rentals/${r.id}/contract/send`)).status).toBe(200);
+    expect((await fullSign(r.id)).sign.status).toBe(200);
+    const sig = await sigRow(r.id);
+    const S = t.schema.contractSignatures;
+    for (const patch of [{ signedPdf: Buffer.from("%PDF-forged") }, { signerName: "Someone Else" }, { status: "pending" as const }, { snapshotSha256: "0".repeat(64) }]) {
+      await expect(t.db.update(S).set(patch).where(eq(S.id, sig.id))).rejects.toThrow();
+    }
+    await expect(t.db.update(t.schema.contractSignatureEvents).set({ event: "x" }).where(eq(t.schema.contractSignatureEvents.signatureId, sig.id))).rejects.toThrow();
+    const del = await admin.del(`/rentals/${r.id}`);
+    expect(del.status).toBe(409);
+    expect(del.body.code).toBe("contract_signed");
+    expect((await t.app.request(`/api/rentals/${r.id}/contract/signed-pdf`, { headers: { cookie: admin.cookie, "sec-fetch-site": "same-origin" } })).status).toBe(200);
+  });
 });

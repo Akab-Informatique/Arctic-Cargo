@@ -26,5 +26,15 @@ export default defineConfig({
     outDir: "dist",
     sourcemap: false,
     chunkSizeWarningLimit: 900,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "vendor-react", test: /node_modules[\/](react|react-dom|react-router|react-router-dom|scheduler)[\/]/, priority: 20 },
+            { name: "vendor-query", test: /node_modules[\/]@tanstack[\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
   },
 });

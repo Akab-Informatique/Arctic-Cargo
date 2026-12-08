@@ -18,6 +18,11 @@ services:
     build: .
     restart: unless-stopped
     init: true
+    # Defence in depth: the app runs as the non-root "node" user, without capabilities or privilege escalation.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       db:
         condition: service_healthy
@@ -32,6 +37,8 @@ services:
     volumes:
       - arctic_data:/data
     ports:
+      # SECURITE : un port publie sur 0.0.0.0 est joignable depuis Internet (Docker contourne ufw), sans TLS ni proxy.
+      # Proxy sur le meme hote : APP_BIND=127.0.0.1. Proxy distant : filtrer le port 3000 vers l'IP du proxy (voir docs/securite.md).
       # APP_BIND=127.0.0.1 (dans .env) pour n'ecouter qu'en local quand le proxy inverse est sur le meme hote.
       - "${APP_BIND:-0.0.0.0}:${APP_PUBLISH:-3000}:3000"
 volumes:

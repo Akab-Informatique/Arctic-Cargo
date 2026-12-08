@@ -16,7 +16,9 @@ async function attempt(provider: ProviderName, m: Mail): Promise<SendResult> {
     return sendViaMailjet(mj.creds, m);
   }
   if (provider === "smtp") return sendViaSmtp(m);
-  if (process.env.NODE_ENV !== "test") console.log(`[mail] aucun fournisseur — courriel journalisé\nÀ : ${m.to.join(", ")}\nObjet : ${m.subject}\n${m.text}`);
+  // Never log the body in production: it carries verification codes and signing / payment links.
+  const body = process.env.NODE_ENV === "production" ? "" : `\n${m.text}`;
+  if (process.env.NODE_ENV !== "test") console.log(`[mail] aucun fournisseur — courriel journalisé\nÀ : ${m.to.join(", ")}\nObjet : ${m.subject}${body}`);
   return { ok: true };
 }
 

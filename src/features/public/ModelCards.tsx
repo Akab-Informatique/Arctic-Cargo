@@ -25,7 +25,7 @@ export function ModelCards({ models, value, onChange }: { models: PublicModel[];
         const selected = m.id === value;
         const animated = m.lengthFt != null && ANIMATED_SIZES.has(m.lengthFt);
         const photo = m.photoUrl ? (
-          <img src={m.photoUrl} alt={m.name} loading="lazy" className="h-full w-full object-cover" />
+          <img src={m.photoUrl} alt={m.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-navy/70">
             <Snowflake className="size-10" aria-hidden="true" />

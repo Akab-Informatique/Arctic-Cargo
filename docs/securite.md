@@ -14,7 +14,7 @@
 
 Réglages (page Paramètres) : `public_max_window_days` (défaut 120) est le délai maximal avant la date de début pour qu'une demande publique retienne une remorque. Au-delà, la demande devient une demande de rappel.
 
-Le conteneur n'est exposé que sur `127.0.0.1` (voir `docker-compose.yml`) : seul le proxy (cloudflared ou nginx sur le même hôte) y accède.
+Le port de l'application est publié sur `0.0.0.0` par défaut (`APP_BIND`). Avec un proxy sur le même hôte, mettre `APP_BIND=127.0.0.1`. Avec un proxy distant (cas d'arctic.akab.ca : openresty sur une autre machine), le port 3000 doit être filtré pour n'accepter que l'IP du proxy (voir « Durcissement du serveur »). Docker contourne `ufw` : les règles vont dans la chaîne `DOCKER-USER`.
 
 ## Cloudflare Turnstile (CAPTCHA)
 
@@ -39,7 +39,10 @@ Le jeton est exigé sur le premier devis (un cookie signé de 15 minutes évite 
 - Retenues : au plus 2 retenues ouvertes par courriel et par téléphone, au plus 50 % des remorques actives d'un modèle, fenêtre maximale configurable. Quand une limite est atteinte, le visiteur reçoit une demande de rappel (jamais « indisponible »).
 - Courriels publics : 3 par jour par destinataire et 200 par jour au total (journal `email_log`). Au-delà, le client n'est pas écrit, le personnel est toujours notifié.
 - OAuth/MCP : 200 clients enregistrés au plus (les clients sans jeton depuis 30 jours sont purgés), paramètre `resource` validé, hôte de redirection affiché sur la page de consentement.
-- 2FA obligatoire pour le rôle Administrateur (inscription forcée à la prochaine connexion).
+- 2FA obligatoire pour le rôle Administrateur (inscription forcée à la prochaine connexion). Le code TOTP est limité à 5 essais par session et 10 par utilisateur / 15 min.
+- Signature électronique : jeton de 256 bits (seul son hash est stocké), code à 6 chiffres limité à 5 essais, usage unique, PDF signé avec empreinte SHA-256 vérifiée à chaque téléchargement, et trigger SQL (migration 0020) qui interdit de modifier un contrat signé ou le journal d'événements. Une location avec un contrat signé ne peut pas être supprimée.
+- Test `tests/authCoverage.test.ts` : toute nouvelle route `/api` sans garde d'authentification fait échouer la suite.
+- En production, sans fournisseur de courriel, le corps des courriels (codes, liens) n'est plus écrit dans les journaux.
 
 ## Intégrer la réservation dans WordPress
 
@@ -55,3 +58,28 @@ Le jeton est exigé sur le premier devis (un cookie signé de 15 minutes évite 
 ```
 
 Version anglaise : `/book?embed=1`. Remplacer `app.arctic-cargo.com` par l'URL du portail (`APP_URL`). Toute autre origine est refusée par `frame-ancestors`.
+
+## Durcissement du serveur (VPS Docker)
+
+Constats (audit du 2026-12) : `ufw` inactif, port 3000 joignable depuis Internet (contourne le proxy et TLS), SSH par mot de passe activé, pas de fail2ban, `TRUST_PROXY` non défini. Le proxy (openresty, DNS `arctic.akab.ca`) est sur une autre machine : `TRUST_PROXY=1` (si le proxy ajoute `X-Forwarded-For`), **jamais** `cloudflare` tant que le proxy n'est pas Cloudflare.
+
+```bash
+# 1. Filtrer le port 3000 (chaîne DOCKER-USER, évaluée avant les règles Docker) : seul le proxy passe
+PROXY_IP=70.28.89.250
+sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 3000 --ctdir ORIGINAL ! -s $PROXY_IP -j DROP
+sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save
+
+# 2. ufw pour le reste (SSH d'abord pour ne pas se verrouiller)
+sudo ufw default deny incoming && sudo ufw default allow outgoing
+sudo ufw allow 22/tcp && sudo ufw enable
+
+# 3. SSH par clé seulement
+echo -e "PasswordAuthentication no
+PermitRootLogin no" | sudo tee /etc/ssh/sshd_config.d/00-hardening.conf
+sudo sshd -t && sudo systemctl reload ssh
+
+# 4. fail2ban
+sudo apt-get install -y fail2ban && sudo systemctl enable --now fail2ban
+```
+
+Ensuite, dans `.env` : `TRUST_PROXY=1`, puis `docker compose up -d`.

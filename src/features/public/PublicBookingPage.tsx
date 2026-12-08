@@ -220,7 +220,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
     : awaitingEnd
       ? t("pub.calendar.pickEnd", { start: formatDate(start) })
       : end && end !== start
-        ? t("pub.calendar.range", { start: formatDate(start), end: formatDate(end), count: diffDays(start, end) + 1 })
+        ? t("pub.calendar.range", { start: formatDate(start), end: formatDate(end), count: Math.max(1, diffDays(start, end)) })
         : t("pub.calendar.one", { start: formatDate(start) });
 
   useEffect(() => {

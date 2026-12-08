@@ -325,11 +325,21 @@ export async function buildSignedPdf(
   return Buffer.from(await merged.save());
 }
 
+/** Refuses to serve a PDF whose bytes no longer match the SHA-256 recorded when it was frozen / signed. */
+function assertIntact(pdf: Buffer, expected: string | null) {
+  if (!expected || sha256Buf(pdf) !== expected) {
+    console.error("[contrat] intégrité du PDF compromise");
+    throw new HttpError(500, "Intégrité du document compromise", "integrity");
+  }
+}
+
 export async function downloadFor(s: Sig, ctx: Ctx): Promise<{ pdf: Buffer; filename: string }> {
   const st = effectiveStatus(s);
   if (st === "expired" || st === "cancelled") throw new HttpError(410, "Ce lien n'est plus valide", st);
   const snap = s.snapshot as unknown as ContractSnapshot;
   await logEvent(s.id, "downloaded", ctx, { signed: st === "signed" });
+  if (st === "signed" && s.signedPdf) assertIntact(s.signedPdf, s.signedPdfSha256);
+  else assertIntact(s.snapshotPdf, s.snapshotSha256);
   if (st === "signed" && s.signedPdf) return { pdf: s.signedPdf, filename: `${s.lang === "en" ? "Signed-agreement" : "Contrat-signe"}-${snap.number}.pdf` };
   return { pdf: s.snapshotPdf, filename: `${s.lang === "en" ? "Agreement" : "Contrat"}-${snap.number}.pdf` };
 }
@@ -359,8 +369,9 @@ export async function contractOverview(rentalId: string) {
 }
 
 export async function signedPdfOf(rentalId: string) {
-  const [row] = await db().select({ pdf: S.signedPdf, snap: S.snapshot }).from(S).where(and(eq(S.rentalId, rentalId), eq(S.status, "signed"))).orderBy(desc(S.signedAt)).limit(1);
+  const [row] = await db().select({ pdf: S.signedPdf, snap: S.snapshot, sha: S.signedPdfSha256 }).from(S).where(and(eq(S.rentalId, rentalId), eq(S.status, "signed"))).orderBy(desc(S.signedAt)).limit(1);
   if (!row?.pdf) throw new HttpError(404, "Aucun contrat signé", "not_found");
+  assertIntact(row.pdf, row.sha);
   return { pdf: row.pdf, filename: `Contrat-signe-${(row.snap as unknown as ContractSnapshot).number}.pdf` };
 }
 

@@ -453,6 +453,10 @@ rentalsRoutes.delete("/:id", async (c) => {
   const id = param(c);
   const [cur] = await db().select().from(R).where(eq(R.id, id));
   if (!cur) throw notFound();
+  // A signed contract is legal evidence: deleting the rental would cascade-delete it. Cancel the rental instead.
+  const [signed] = await db().select({ id: schema.contractSignatures.id }).from(schema.contractSignatures)
+    .where(and(eq(schema.contractSignatures.rentalId, id), eq(schema.contractSignatures.status, "signed"))).limit(1);
+  if (signed) throw new HttpError(409, "Cette location a un contrat signé : annulez-la plutôt que de la supprimer", "contract_signed");
   await db().transaction(async (tx) => {
     await tx.delete(P).where(eq(P.rentalId, id));
     await tx.delete(R).where(eq(R.id, id));

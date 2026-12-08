@@ -16,6 +16,9 @@ startApiLogCleanup();
 startBalanceReminders();
 startHoldAlerts();
 void warnIfTurnstileMissing();
+if (config.production && config.trustProxy === "false") {
+  console.warn("[securite] TRUST_PROXY n'est pas défini : derrière un proxy inverse, tous les visiteurs partagent la même adresse IP (limites de débit communes). Définir TRUST_PROXY (ex. 1) et restreindre le port de l'application au proxy.");
+}
 
 const host = config.production ? "0.0.0.0" : "127.0.0.1";
 const server = serve({ fetch: createApp().fetch, port: config.port, hostname: host }, (info) => {

@@ -1,5 +1,6 @@
 // Stripe: webhook (public, signature-verified) + staff actions on rentals (permission: rentals, same as recording payments).
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { audit, requireAuth, requirePermission, type Env } from "../lib/auth.ts";
 import { HttpError, param, readJson } from "../lib/http.ts";
@@ -10,7 +11,7 @@ import { createPaymentLink, linksOfRental, loadStripeConfig, processWebhook, sen
 export const stripeRoutes = new Hono<Env>();
 
 /** Raw body is required for the signature: nothing reads or parses it before this handler. */
-stripeRoutes.post("/webhook", async (c) => {
+stripeRoutes.post("/webhook", bodyLimit({ maxSize: 1024 * 1024, onError: () => { throw new HttpError(413, "Requête trop volumineuse", "payload_too_large"); } }), async (c) => {
   const raw = Buffer.from(await c.req.arrayBuffer());
   const r = await processWebhook(raw, c.req.header("stripe-signature"));
   return c.json({ received: true, duplicate: r.duplicate });

@@ -68,6 +68,12 @@ authRoutes.post("/totp", async (c) => {
   const auth = await loadSession(c);
   if (!auth || auth.mfaVerified || !auth.user.totpEnabled) throw new HttpError(401, "Non authentifié", "unauthenticated");
   const key = `totp:${auth.sessionId}`;
+  // Cap per user too: a fresh password login (which clears the login limiter) must not give 5 new guesses every time.
+  const userKey = `totp-user:${auth.user.id}`;
+  if (!rateLimit(userKey, 10, 15 * 60_000)) {
+    await db().delete(schema.sessions).where(eq(schema.sessions.id, auth.sessionId));
+    throw new HttpError(429, "Trop de tentatives", "rate_limited");
+  }
   if (!rateLimit(key, 5, 10 * 60_000)) {
     await db().delete(schema.sessions).where(eq(schema.sessions.id, auth.sessionId));
     throw new HttpError(429, "Trop de tentatives", "rate_limited");
@@ -77,11 +83,13 @@ authRoutes.post("/totp", async (c) => {
   const last = lastTotpStep.get(auth.user.id) ?? -1;
   if (step === null || step <= last) {
     rateHit(key);
+    rateHit(userKey);
     await audit(c, "login_failed", "user", auth.user.id, { reason: "bad_totp" }, { userId: auth.user.id, email: auth.user.email });
     throw new HttpError(401, "Code invalide", "invalid_code");
   }
   lastTotpStep.set(auth.user.id, step);
   rateClear(key);
+  rateClear(userKey);
   await db().update(schema.sessions).set({ mfaVerified: true, expiresAt: new Date(Date.now() + SESSION_ABSOLUTE_MS), lastSeenAt: new Date() }).where(eq(schema.sessions.id, auth.sessionId));
   await db().update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, auth.user.id));
   await audit(c, "login", "user", auth.user.id, { mfa: true }, { userId: auth.user.id, email: auth.user.email });

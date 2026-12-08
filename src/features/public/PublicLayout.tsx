@@ -45,7 +45,7 @@ export default function PublicLayout({ embed, children, langPaths }: { embed: bo
       {!embed && (
         <header className="relative bg-navy text-white">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <img src="/logo.png" alt="Arctic Cargo" className="h-10 w-auto sm:h-12" />
+            <img src="/logo.png" alt="Arctic Cargo" width={156} height={111} decoding="async" className="h-10 w-auto sm:h-12" />
             <div className="flex items-center gap-2 sm:gap-4">
               <a
                 href={PHONE_HREF}

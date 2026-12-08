@@ -79,7 +79,7 @@ export const sessions = pgTable("sessions", {
   createdAt: createdAt(),
   lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
   expiresAt: ts("expires_at").notNull(),
-});
+}, (t) => [index("sessions_user_idx").on(t.userId), index("sessions_expires_idx").on(t.expiresAt)]);
 
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
@@ -97,7 +97,7 @@ export const auditLog = pgTable("audit_log", {
   entityId: text("entity_id").notNull().default(""),
   detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
   ip: text("ip").notNull().default(""),
-}, (t) => [index("audit_at_idx").on(t.at)]);
+}, (t) => [index("audit_at_idx").on(t.at), index("audit_entity_idx").on(t.entity, t.entityId)]);
 
 // ── Fleet ────────────────────────────────────────────────────────────────────
 export const trailerModels = pgTable("trailer_models", {
@@ -246,7 +246,12 @@ export const rentals = pgTable("rentals", {
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-});
+}, (t) => [
+  index("rentals_trailer_period_idx").on(t.trailerId, t.startAt, t.endAt),
+  index("rentals_start_idx").on(t.startAt),
+  index("rentals_customer_idx").on(t.customerId),
+  index("rentals_status_idx").on(t.status),
+]);
 
 /** In-portal e-signature of a rental contract. Only the SHA-256 of the link token is stored. */
 export const contractSignatures = pgTable("contract_signatures", {

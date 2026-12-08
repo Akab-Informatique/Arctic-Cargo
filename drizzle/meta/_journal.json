@@ -134,6 +134,20 @@
       "when": 1797700000000,
       "tag": "0018_model_20ft_description",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0019_perf_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797900000000,
+      "tag": "0020_contract_immutable",
+      "breakpoints": true
     }
   ]
 }

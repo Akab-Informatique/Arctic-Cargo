@@ -1,6 +1,7 @@
 // OAuth 2.1 endpoints + discovery metadata (root paths, outside /api).
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
 import type { Context } from "hono";
 import { z } from "zod";
 import { audit, clientIp, rateHit, rateLimit } from "../lib/auth.ts";
@@ -14,6 +15,10 @@ const open = cors({ origin: "*", allowHeaders: ["Authorization", "Content-Type",
 oauthRoutes.use("/.well-known/*", open);
 oauthRoutes.use("/oauth/register", open);
 oauthRoutes.use("/oauth/token", open);
+
+const small = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: "invalid_request", error_description: "Corps trop volumineux" }, 413) });
+oauthRoutes.use("/oauth/register", small);
+oauthRoutes.use("/oauth/token", small);
 
 const oauthError = (c: Context, status: 400 | 401 | 429, error: string, description: string) =>
   c.json({ error, error_description: description }, status, { "Cache-Control": "no-store", Pragma: "no-cache" });
