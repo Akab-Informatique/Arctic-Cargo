@@ -42,8 +42,13 @@ Liste des points en attente avant la mise en ligne. Mise à jour : 4 décembre 2
   - ~~l'exonération de 16 % : location seule ou total ?~~ Réglé (4 déc.) : 16 % sur la location de la remorque seulement, jamais sur la livraison, le nettoyage ni les options. Le texte du contrat (« prix total de location ») pourrait être précisé.
   - frais d'escalier (150 $) et de câbles (100 $) non remis : à ajouter à la tarification ?
   - version anglaise du contrat (le portail est bilingue).
-- [ ] Choisir la méthode de signature (intégrée avec code courriel/SMS, ou service externe comme Notarius/DocuSign).
-- [ ] **Rappel : aviser la cliente de faire vérifier par un avocat que la signature électronique est suffisante.**
+- [x] Méthode de signature choisie : signature intégrée au portail (code par courriel, PDF signé avec empreinte et journal de preuve) — en ligne le 7 déc. 2026.
+- [ ] **À jaser avec la cliente : faire vérifier par son avocat AVANT d'utiliser la signature avec de vrais clients.** Points à faire valider :
+  - le texte du contrat (incohérences ci-dessus) ;
+  - le processus de signature (LCCJTI art. 39-40, C.c.Q. 2827) : identité par code courriel seulement (SMS ou pièce d'identité à ajouter ?) ;
+  - la Charte de la langue française (loi 96) : contrat d'adhésion présenté d'abord en français, l'anglais seulement au choix du client après ;
+  - les clients particuliers : Loi sur la protection du consommateur (contrat à distance : informations, copie, résolution).
+- [ ] Mailjet requis pour la signature (lien et code envoyés par courriel).
 
 ## Données
 
