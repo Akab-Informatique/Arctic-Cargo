@@ -64,9 +64,9 @@ export function RentalOptionsEditor({ value, onChange, locked }: { value: Select
               <>
                 {label}
                 <span className="flex shrink-0 items-center gap-2" role="group" aria-label={o.name[lang]}>
-                  <button type="button" className="flex size-8 items-center justify-center rounded-md border disabled:opacity-40" aria-label={t("rentalOptions.less")} disabled={n <= 0} onClick={() => set(o.id, n - 1)}><Minus className="size-4" /></button>
+                  <button type="button" className="flex size-10 items-center justify-center rounded-md border sm:size-8 disabled:opacity-40" aria-label={t("rentalOptions.less")} disabled={n <= 0} onClick={() => set(o.id, n - 1)}><Minus className="size-4" /></button>
                   <span className="w-6 text-center text-sm tabular-nums">{n}</span>
-                  <button type="button" className="flex size-8 items-center justify-center rounded-md border disabled:opacity-40" aria-label={t("rentalOptions.more")} disabled={n >= o.maxQuantity} onClick={() => set(o.id, n + 1)}><Plus className="size-4" /></button>
+                  <button type="button" className="flex size-10 items-center justify-center rounded-md border sm:size-8 disabled:opacity-40" aria-label={t("rentalOptions.more")} disabled={n >= o.maxQuantity} onClick={() => set(o.id, n + 1)}><Plus className="size-4" /></button>
                 </span>
               </>
             )}

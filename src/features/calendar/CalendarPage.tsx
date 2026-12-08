@@ -26,7 +26,6 @@ import "@/features/booking/i18n";
 
 type View = "week" | "2weeks" | "month";
 const DAY_W: Record<View, number> = { week: 128, "2weeks": 76, month: 42 };
-const LABEL_W = 168;
 const LANE_H = 28;
 
 function barStyle(p: Period, status?: string, held?: boolean): { className: string; style?: React.CSSProperties } {
@@ -79,6 +78,7 @@ export default function CalendarPage() {
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
 
   const days = view === "week" ? 7 : view === "2weeks" ? 14 : daysInMonth(startKey);
+  const LABEL_W = typeof window !== "undefined" && window.innerWidth < 640 ? 112 : 168;
   const W = DAY_W[view];
   const keys = useMemo(() => Array.from({ length: days }, (_, i) => addDaysKey(startKey, i)), [startKey, days]);
   const rangeStart = dayStartIso(startKey);
@@ -199,14 +199,14 @@ export default function CalendarPage() {
           {(["week", "2weeks", "month"] as View[]).map((v) => (
             <button
               key={v} type="button" onClick={() => changeView(v)} aria-pressed={view === v}
-              className={cn("rounded-md px-3 py-1 text-sm", view === v ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground")}
+              className={cn("rounded-md px-3 py-2 text-sm sm:py-1", view === v ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground")}
             >
               {t(`cal.${v === "2weeks" ? "twoWeeks" : v}`)}
             </button>
           ))}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Input className="h-9 w-40" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("cal.searchTrailer")} aria-label={t("cal.searchTrailer")} />
+          <Input className="h-10 w-full sm:h-9 sm:w-40" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("cal.searchTrailer")} aria-label={t("cal.searchTrailer")} />
           <NativeSelect className="w-44" value={modelId} onChange={(e) => setModelId(e.target.value)} aria-label={t("cal.allModels")}>
             <option value="">{t("cal.allModels")}</option>
             {(models.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}

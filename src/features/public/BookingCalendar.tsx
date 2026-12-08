@@ -119,11 +119,12 @@ export default function BookingCalendar(p: Props) {
 
   return (
     <div>
+      <p className="mb-3 text-sm text-muted-foreground sm:hidden">{t("pub.calendar.hint")}</p>
       <div className="mb-4 flex items-center justify-between gap-2">
         <Button type="button" variant="outline" size="icon-lg" disabled={!canPrev} onClick={() => p.onMonthChange(addMonthsKey(p.monthStart, -1))} aria-label={t("pub.calendar.prev")}>
           <ChevronLeft />
         </Button>
-        <p className="text-xs text-muted-foreground sm:text-sm">{t("pub.calendar.hint")}</p>
+        <p className="hidden text-sm text-muted-foreground sm:block">{t("pub.calendar.hint")}</p>
         <Button type="button" variant="outline" size="icon-lg" disabled={!canNext} onClick={() => p.onMonthChange(addMonthsKey(p.monthStart, 1))} aria-label={t("pub.calendar.next")}>
           <ChevronRight />
         </Button>

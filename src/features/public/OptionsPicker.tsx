@@ -48,11 +48,11 @@ export default function OptionsPicker({ value, onChange }: { value: SelectedOpti
                 <>
                   {text}
                   <span className="flex shrink-0 items-center gap-2" role="group" aria-label={o.name[lang]}>
-                    <button type="button" className="flex size-9 items-center justify-center rounded-md border bg-white disabled:opacity-40" aria-label={t("pubq.options.less")} disabled={n <= 0} onClick={() => set(o.id, n - 1)}>
+                    <button type="button" className="flex size-10 items-center sm:size-9 justify-center rounded-md border bg-white disabled:opacity-40" aria-label={t("pubq.options.less")} disabled={n <= 0} onClick={() => set(o.id, n - 1)}>
                       <Minus className="size-4" aria-hidden="true" />
                     </button>
                     <span className="w-6 text-center text-sm tabular-nums" aria-live="polite">{n}</span>
-                    <button type="button" className="flex size-9 items-center justify-center rounded-md border bg-white disabled:opacity-40" aria-label={t("pubq.options.more")} disabled={n >= o.maxQuantity} onClick={() => set(o.id, n + 1)}>
+                    <button type="button" className="flex size-10 items-center sm:size-9 justify-center rounded-md border bg-white disabled:opacity-40" aria-label={t("pubq.options.more")} disabled={n >= o.maxQuantity} onClick={() => set(o.id, n + 1)}>
                       <Plus className="size-4" aria-hidden="true" />
                     </button>
                   </span>

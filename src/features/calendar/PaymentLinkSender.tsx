@@ -55,11 +55,11 @@ export function PaymentLinkSender({ rentalId, finance }: { rentalId: string; fin
       <Field label={t("stripe.send.email")} hint={t("stripe.send.emailHint")}>
         <Input id="pay-link-email" type="email" className="max-w-md" value={email} onChange={(e) => { setTouched(true); setEmail(e.target.value); }} />
       </Field>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={!configured || depositDue <= 0 || busy !== null} title={depositDue <= 0 ? t("stripe.send.depositPaid") : undefined} onClick={() => void send("deposit")}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Button variant="outline" className="h-auto min-h-9 w-full whitespace-normal py-2 text-left sm:w-auto" disabled={!configured || depositDue <= 0 || busy !== null} title={depositDue <= 0 ? t("stripe.send.depositPaid") : undefined} onClick={() => void send("deposit")}>
           <Link2 />{t("stripe.send.deposit", { amount: formatMoney(depositDue) })}
         </Button>
-        <Button variant="outline" disabled={!configured || balanceDue <= 0 || busy !== null} title={balanceDue <= 0 ? t("stripe.send.nothingDue") : undefined} onClick={() => void send("full")}>
+        <Button variant="outline" className="h-auto min-h-9 w-full whitespace-normal py-2 text-left sm:w-auto" disabled={!configured || balanceDue <= 0 || busy !== null} title={balanceDue <= 0 ? t("stripe.send.nothingDue") : undefined} onClick={() => void send("full")}>
           <Link2 />{t("stripe.send.full", { amount: formatMoney(balanceDue) })}
         </Button>
       </div>

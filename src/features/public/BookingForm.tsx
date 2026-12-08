@@ -241,7 +241,7 @@ export default function BookingForm(p: Props) {
               >
                 {i < step ? <Check className="size-3.5" /> : i + 1}
               </span>
-              <span className="truncate">{l}</span>
+              <span className="sr-only sm:not-sr-only sm:truncate">{l}</span>
             </div>
           </li>
         ))}

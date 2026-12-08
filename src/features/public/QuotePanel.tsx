@@ -240,21 +240,21 @@ function EmailQuote({ quote, lang, email, onEmail }: { quote: PublicQuote; lang:
       <label htmlFor="pq-email" className="block text-sm font-medium text-navy">
         {t("pubq.emailTitle")}
       </label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           id="pq-email"
           type="email"
           inputMode="email"
           autoComplete="email"
           placeholder={t("pubq.emailLabel")}
-          className="h-11 min-w-0 flex-1 bg-white text-base"
+          className="h-11 min-w-0 bg-white text-base sm:flex-1"
           value={email}
           onChange={(e) => {
             onEmail(e.target.value);
             setState("idle");
           }}
         />
-        <Button type="submit" variant="outline" className="h-11" disabled={state === "sending"}>
+        <Button type="submit" variant="outline" className="h-11 w-full sm:w-auto" disabled={state === "sending"}>
           {state === "sending" ? <Loader2 className="animate-spin" /> : <Mail />}
           {state === "sending" ? t("pubq.emailSending") : t("pubq.emailSend")}
         </Button>

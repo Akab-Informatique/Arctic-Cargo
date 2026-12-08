@@ -134,3 +134,8 @@
   .skeleton-shimmer { background: linear-gradient(90deg, var(--muted) 25%, color-mix(in oklab, var(--muted) 40%, white) 50%, var(--muted) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 }
 @keyframes shimmer { to { background-position: -200% 0; } }
+
+/* Mobile: native selects at 16px (no iOS zoom on focus) and a 40px tap height */
+@media (max-width: 767px) {
+  select { font-size: 16px; min-height: 2.5rem; }
+}

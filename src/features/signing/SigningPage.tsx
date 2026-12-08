@@ -156,7 +156,7 @@ function SignaturePad({ onChange, label, hint, clearLabel }: { onChange: (png: s
       />
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">{hint}</p>
-        <Button type="button" variant="outline" size="sm" onClick={clear} disabled={!hasInk}>{clearLabel}</Button>
+        <Button type="button" variant="outline" size="sm" className="min-h-10 sm:min-h-0" onClick={clear} disabled={!hasInk}>{clearLabel}</Button>
       </div>
     </div>
   );
