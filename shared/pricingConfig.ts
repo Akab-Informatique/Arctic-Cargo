@@ -24,6 +24,8 @@ export type Rates = {
   tvqPct: number;
   rounding: RoundingRule;
   quoteValidDays: number;
+  /** INTERNAL: card-fee markup (%) included in every computed price, never shown to customers. Missing on older versions = 3. */
+  cardFeePct?: number;
 };
 
 export type ModelOverride = Partial<Pick<Rates, "weeklyMin" | "extraDay" | "month" | "extraMonth" | "cleaning">>;
@@ -119,7 +121,7 @@ export const DEFAULT_DEPOTS: Depot[] = [
 export const DEFAULT_PRICING_CONFIG: PricingConfig = {
   rates: {
     weeklyMin: 700, extraDay: 100, month: 1700, extraMonth: 1500, cleaning: 60, insurancePct: 16, depositPct: 25,
-    balanceHoursBeforeStart: 48, taxesEnabled: true, tpsPct: 5, tvqPct: 9.975, rounding: "none", quoteValidDays: 7,
+    balanceHoursBeforeStart: 48, taxesEnabled: true, tpsPct: 5, tvqPct: 9.975, rounding: "none", quoteValidDays: 7, cardFeePct: 3,
   },
   modelOverrides: {},
   highSeason: { enabled: false, ranges: [] },

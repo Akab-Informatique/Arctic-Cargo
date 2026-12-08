@@ -3,8 +3,9 @@ import { ADMIN, PASSWORD, boot, publishBigZone } from "./helpers.ts";
 import { computeDelivery, distanceToBoundaryKm, matchZone, pointInGeometry } from "../server/lib/delivery.ts";
 import { DEFAULT_PRICING_CONFIG, type DeliveryConfig, type DeliveryZone, type PricingConfig } from "../shared/pricingConfig.ts";
 import { computePrice, roundCents, seasonPctForRange } from "../server/lib/pricing.ts";
-import { DEFAULT_RULES } from "../server/lib/pricing.ts";
+import { DEFAULT_RULES as DEFAULT_RULES_FEE } from "../server/lib/pricing.ts";
 import { normalizePostalCode } from "../server/lib/geo.ts";
+const DEFAULT_RULES = { ...DEFAULT_RULES_FEE, cardFeePct: 0 }; // old prices; markup tested in cardFee.test.ts
 
 const sq = (w: number, s: number, e: number, n: number) => ({ type: "Polygon" as const, coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] });
 const zone = (id: string, fee: number, priority: number, geometry: DeliveryZone["geometry"], active = true): DeliveryZone =>

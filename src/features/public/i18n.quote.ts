@@ -32,7 +32,7 @@ addTranslations("fr", "translation", {
     line: {
       base: "Location",
       extra_days: "Jours supplémentaires",
-      month: "Location mensuelle",
+      month: "Réservation",
       extra_months: "Mois supplémentaires",
       season: "Haute saison",
       cleaning: "Nettoyage",
@@ -98,7 +98,7 @@ addTranslations("en", "translation", {
     line: {
       base: "Rental",
       extra_days: "Extra days",
-      month: "Monthly rental",
+      month: "Booking",
       extra_months: "Extra months",
       season: "High season",
       cleaning: "Cleaning",

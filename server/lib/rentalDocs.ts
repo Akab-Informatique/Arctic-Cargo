@@ -138,63 +138,71 @@ export async function renderContractPdf(snap: ContractSnapshot): Promise<{ pdf: 
   const t = (fr: string, e: string) => (lang === "en" ? e : fr);
   const blocks = snap.blocks;
   const pdf = await new Promise<Buffer>((resolve, reject) => {
-    const doc = new PDFDocument({ size: "LETTER", margin: 50, bufferPages: true, info: { Title: `${snap.title} ${snap.number}`, Author: "Arctic Cargo" } });
+    const M = 54, W = 504, BOTTOM = 62;
+    const doc = new PDFDocument({ size: "LETTER", margins: { top: M, left: M, right: M, bottom: BOTTOM }, bufferPages: true, info: { Title: `${snap.title} ${snap.number}`, Author: "Arctic Cargo" } });
     const chunks: Buffer[] = [];
     doc.on("data", (x: Buffer) => chunks.push(x));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
+    const limit = () => doc.page.height - BOTTOM;
+    /** Starts a new page unless `h` points still fit on this one (keeps headings with their next paragraph, signature blocks together). */
+    const ensure = (h: number) => { if (doc.y + h > limit()) doc.addPage(); };
 
-    // Page 1: rental details
+    // Rental details first
     const kv = (k: string, v: string) => {
+      ensure(18);
       const y = doc.y;
-      doc.font("Helvetica-Bold").fontSize(10).fillColor("#333").text(k, 50, y, { width: 170 });
+      doc.font("Helvetica-Bold").fontSize(10).fillColor("#333").text(k, M, y, { width: 170 });
       const yAfterKey = doc.y;
-      doc.font("Helvetica").text(v || "-", 225, y, { width: 337 });
+      doc.font("Helvetica").text(v || "-", M + 175, y, { width: W - 175 });
       doc.y = Math.max(doc.y, yAfterKey);
-      doc.moveDown(0.4);
+      doc.moveDown(0.3);
     };
-    const section = (s: string) => { doc.moveDown(0.6).font("Helvetica-Bold").fontSize(12).fillColor("#0D1C2C").text(s, 50).moveDown(0.3); };
+    const section = (s: string) => { ensure(60); doc.moveDown(0.5).font("Helvetica-Bold").fontSize(12).fillColor("#0D1C2C").text(s, M).moveDown(0.25); };
     doc.fillColor("#0D1C2C").font("Helvetica-Bold").fontSize(22).text("Arctic Cargo");
     doc.font("Helvetica").fontSize(16).text(t("Détails de la location", "Rental details"));
     doc.fontSize(10).fillColor("#555").text(`${t("Contrat", "Agreement")} ${snap.number}`);
     for (const sec of snap.sections) {
       section(sec.title);
       for (const r of sec.rows) kv(r.k, r.v);
-      if (sec.note) doc.font("Helvetica").fontSize(10).fillColor("#333").text(sec.note, 50);
+      if (sec.note) doc.font("Helvetica").fontSize(10).fillColor("#333").text(sec.note, M, doc.y, { width: W });
     }
 
-    // Contract text, verbatim
-    doc.addPage();
+    // Contract text, verbatim, flowing continuously from the details
+    const hr = () => { ensure(16); const y = doc.y + 4; doc.moveTo(M, y).lineTo(M + W, y).strokeColor("#BBB").lineWidth(0.5).stroke(); doc.y = y + 8; };
+    doc.moveDown(1.2);
     for (const k of blocks) {
-      if (k.kind === "rule") { doc.addPage(); continue; }
-      if (k.kind === "h1") doc.moveDown(0.3).font("Helvetica-Bold").fontSize(13).fillColor("#0D1C2C").text(k.text, 50, doc.y, { width: 512 }).moveDown(0.4);
-      else if (k.kind === "h2") doc.moveDown(0.5).font("Helvetica-Bold").fontSize(10.5).fillColor("#0D1C2C").text(k.text, 50, doc.y, { width: 512 }).moveDown(0.2);
-      else if (k.kind === "li") doc.font("Helvetica").fontSize(9.5).fillColor("#222").text(`-  ${k.text}`, 62, doc.y, { width: 500 }).moveDown(0.25);
-      else if (k.kind === "quote") doc.font("Helvetica-Oblique").fontSize(9.5).fillColor("#222").text(k.text, 62, doc.y, { width: 500 }).moveDown(0.4);
-      else doc.font("Helvetica").fontSize(9.5).fillColor("#222").text(k.text, 50, doc.y, { width: 512, align: "justify" }).moveDown(0.4);
+      if (k.kind === "rule") { hr(); continue; }
+      if (k.kind === "h1") { ensure(70); doc.moveDown(0.3).font("Helvetica-Bold").fontSize(13).fillColor("#0D1C2C").text(k.text, M, doc.y, { width: W }).moveDown(0.35); }
+      else if (k.kind === "h2") { ensure(60); doc.moveDown(0.45).font("Helvetica-Bold").fontSize(10.5).fillColor("#0D1C2C").text(k.text, M, doc.y, { width: W }).moveDown(0.2); }
+      else if (k.kind === "li") doc.font("Helvetica").fontSize(10).fillColor("#222").text(`-  ${k.text}`, M + 12, doc.y, { width: W - 12 }).moveDown(0.2);
+      else if (k.kind === "quote") doc.font("Helvetica-Oblique").fontSize(10).fillColor("#222").text(k.text, M + 12, doc.y, { width: W - 12 }).moveDown(0.3);
+      else doc.font("Helvetica").fontSize(10).fillColor("#222").text(k.text, M, doc.y, { width: W, align: "justify" }).moveDown(0.3);
     }
 
-    // Signature block (filled in electronically through the signing page; the signed copy adds a signature page)
-    if (doc.y > 560) doc.addPage();
-    doc.moveDown(2).font("Helvetica-Bold").fontSize(11).fillColor("#0D1C2C").text("Signatures", 50);
-    doc.moveDown(1.5);
+    // Signature blocks, kept together on one page (filled in electronically through the signing page; the signed copy adds a signature page)
+    ensure(185);
+    doc.moveDown(1).font("Helvetica-Bold").fontSize(11).fillColor("#0D1C2C").text("Signatures", M, doc.y, { width: W });
+    doc.moveDown(0.8);
     const sig = (who: string, x: number, y: number) => {
       doc.font("Helvetica-Bold").fontSize(10).fillColor("#333").text(who, x, y, { width: 240, lineBreak: false });
       [t("Nom", "Name"), "Signature", "Date"].forEach((l, i) => {
-        const ly = y + 30 + i * 34;
+        const ly = y + 24 + i * 32;
         doc.moveTo(x, ly + 14).lineTo(x + 230, ly + 14).strokeColor("#333").lineWidth(0.6).stroke();
         doc.font("Helvetica").fontSize(8).fillColor("#555").text(l, x, ly + 16, { width: 230, lineBreak: false });
       });
     };
     const sy = doc.y;
-    sig(t("Le Locataire", "The Lessee"), 50, sy);
-    sig(t("Le Locateur (Arctic Cargo)", "The Lessor (Arctic Cargo)"), 320, sy);
+    sig(t("Le Locataire", "The Lessee"), M, sy);
+    sig(t("Le Locateur (Arctic Cargo)", "The Lessor (Arctic Cargo)"), M + 270, sy);
 
-    // Page numbers
+    // Page numbers: drawn with the bottom margin lifted, otherwise writing in the footer area makes PDFKit append blank pages
     const range = doc.bufferedPageRange();
     for (let i = 0; i < range.count; i++) {
       doc.switchToPage(range.start + i);
-      doc.font("Helvetica").fontSize(8).fillColor("#777").text(`${i + 1} / ${range.count}`, 50, 748, { width: 512, align: "center", lineBreak: false });
+      doc.page.margins.bottom = 0;
+      doc.font("Helvetica").fontSize(8).fillColor("#777").text(`Page ${i + 1} ${t("de", "of")} ${range.count}`, M, doc.page.height - 38, { width: W, align: "center", lineBreak: false });
+      doc.page.margins.bottom = BOTTOM;
     }
     doc.end();
   });

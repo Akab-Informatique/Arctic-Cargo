@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ADMIN, boot, publishBigZone } from "./helpers.ts";
-import { DEFAULT_RULES, computePrice, type ResolvedOption } from "../server/lib/pricing.ts";
+import { DEFAULT_RULES as DEFAULT_RULES_FEE, computePrice, type ResolvedOption } from "../server/lib/pricing.ts";
 import { DEFAULT_PRICING_CONFIG } from "../shared/pricingConfig.ts";
 import { resolveOptions } from "../server/lib/quotes.ts";
+const DEFAULT_RULES = { ...DEFAULT_RULES_FEE, cardFeePct: 0 }; // old prices; markup tested in cardFee.test.ts
 
 const start = new Date("2030-03-04T15:00:00Z");
 const end = (days: number) => new Date(start.getTime() + days * 86_400_000);

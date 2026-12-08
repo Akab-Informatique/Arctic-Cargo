@@ -2,8 +2,9 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { audit, requireAuth, requirePermission, type Env } from "../lib/auth.ts";
-import { param, readJson } from "../lib/http.ts";
+import { HttpError, param, readJson } from "../lib/http.ts";
 import { appUrl } from "../lib/booking.ts";
+import { activeProvider } from "../lib/mailProviders.ts";
 import { createPaymentLink, linksOfRental, loadStripeConfig, processWebhook, sendBalanceReminders, sessionJson } from "../lib/stripe.ts";
 
 export const stripeRoutes = new Hono<Env>();
@@ -39,4 +40,20 @@ stripeRoutes.post("/balance-reminders", requirePermission("rentals", "edit"), as
   const r = await sendBalanceReminders();
   await audit(c, "stripe_balance_reminders", "rental", "", { ...r });
   return c.json(r);
+});
+
+// Staff "Envoyer le lien de paiement": deposit or full remaining invoice, to an email chosen by staff. Payments are recorded by the webhook.
+const payLinkBody = z.object({ type: z.enum(["deposit", "full"]), email: z.string().trim().email().max(200), sendEmail: z.boolean().default(true) });
+stripeRoutes.post("/rentals/:id/payment-link", requirePermission("rentals", "edit"), async (c) => {
+  const id = param(c);
+  const b = await readJson(c, payLinkBody);
+  const cfg = await loadStripeConfig();
+  if (!cfg?.enabled) throw new HttpError(409, "Stripe n'est pas encore configuré — Paramètres > Intégrations", "stripe_not_configured");
+  const r = await createPaymentLink({
+    rentalId: id, kind: b.type === "deposit" ? "deposit" : "balance", full: b.type === "full", source: "staff", userId: c.get("auth").user.id,
+    toEmail: b.email, sendMail: b.sendEmail,
+  });
+  const mailConfigured = (await activeProvider().catch(() => "log" as const)) !== "log";
+  await audit(c, "payment_link_send", "rental", id, { type: b.type, to: b.email, amount: Number(r.session.amount), mail: r.email, sessionId: r.session.id });
+  return c.json({ session: sessionJson(r.session), url: r.session.url, amount: Number(r.session.amount), email: r.email, to: b.email, mailConfigured }, 201);
 });

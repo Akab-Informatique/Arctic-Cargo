@@ -79,9 +79,11 @@ const LABEL = {
 
 export function paymentLinkEmail(p: {
   lang: string; kind: StripeKind; amount: number; url: string; company: string; startAt: Date; endAt: Date; expiresAt: Date | null; reminder: boolean;
+  /** Payment of the whole remaining invoice (kind "balance"): labelled "Facture complète". */
+  full?: boolean;
 }): { subject: string; text: string; html: string } {
   const en = p.lang === "en";
-  const label = LABEL[en ? "en" : "fr"][p.kind];
+  const label = p.full ? (en ? "Full invoice" : "Facture complète") : LABEL[en ? "en" : "fr"][p.kind];
   const subject = en
     ? `${p.reminder ? "Reminder: " : ""}Payment link — ${label} (${money(p.amount, "en")})`
     : `${p.reminder ? "Rappel : " : ""}Lien de paiement — ${label} (${money(p.amount, "fr")})`;
@@ -121,6 +123,10 @@ ${p.kind === "deposit" ? `<p style="font-size:13px;color:#555">${esc(en ? "The 2
 // ── Checkout session creation ────────────────────────────────────────────────
 export type CreateLinkOpts = {
   rentalId: string; kind: StripeKind; amount?: number; source: "staff" | "accept" | "auto"; userId: string | null; reminder?: boolean; sendMail?: boolean;
+  /** Recipient chosen by staff (defaults to the customer email). */
+  toEmail?: string;
+  /** Whole remaining invoice (kind "balance"). */
+  full?: boolean;
 };
 
 export async function createPaymentLink(o: CreateLinkOpts): Promise<{ session: SessionRow; email: "sent" | "logged" | "failed" | "skipped" }> {
@@ -129,13 +135,13 @@ export async function createPaymentLink(o: CreateLinkOpts): Promise<{ session: S
   if (ctx.rental.status === "cancelled") throw new HttpError(409, "Location annulée", "rental_cancelled");
   const amount = linkAmount(o.kind, ctx.fin, o.amount);
   const lang = ctx.request?.language === "en" ? "en" : "fr";
-  const email = (ctx.customer?.email || ctx.request?.email || "").trim();
+  const email = (o.toEmail || ctx.customer?.email || ctx.request?.email || "").trim();
   const base = appUrl();
   const L = lang === "en" ? "en" : "fr";
   const path = (p: "merci" | "annule") => (L === "en" ? (p === "merci" ? "/payment/thanks" : "/payment/cancelled") : `/paiement/${p}`);
-  const metadata = { rental_id: o.rentalId, kind: o.kind, source: o.source };
+  const metadata = { rental_id: o.rentalId, kind: o.kind, payment_type: o.kind === "deposit" ? "deposit" : o.full || o.kind === "balance" ? "full" : "other", source: o.source };
   const expiresAtSec = Math.floor(Date.now() / 1000) + 23 * 3600; // Stripe maximum is 24 h
-  const name = `Arctic Cargo — ${LABEL[L][o.kind]}${ctx.unit ? ` (${ctx.unit})` : ""}`;
+  const name = `Arctic Cargo — ${o.full ? (L === "en" ? "Full invoice" : "Facture complète") : LABEL[L][o.kind]}${ctx.unit ? ` (${ctx.unit})` : ""}`;
 
   // A new link replaces the previous open one of the same kind (never two live links for the same amount).
   const S = schema.stripeCheckoutSessions;
@@ -169,11 +175,11 @@ export async function createPaymentLink(o: CreateLinkOpts): Promise<{ session: S
   if (email && o.sendMail !== false) {
     const m = paymentLinkEmail({
       lang, kind: o.kind, amount, url: created.url, company: ctx.customer?.contactName || ctx.customer?.company || "", startAt: ctx.rental.startAt, endAt: ctx.rental.endAt,
-      expiresAt: session.expiresAt, reminder: !!o.reminder,
+      expiresAt: session.expiresAt, reminder: !!o.reminder, full: o.full,
     });
     mail = (await deliverEmail({ to: [email], ...m, context: `stripe_link:${o.rentalId}` })).status;
   }
-  await auditStripe(o.userId ? "link_create" : "link_create_auto", "rental", o.rentalId, { sessionId: session.id, kind: o.kind, amount, source: o.source, email: mail }, o.userId);
+  await auditStripe(o.userId ? "link_create" : "link_create_auto", "rental", o.rentalId, { sessionId: session.id, kind: o.kind, amount, source: o.source, email: mail, to: email || null, full: !!o.full }, o.userId);
   return { session, email: mail };
 }
 

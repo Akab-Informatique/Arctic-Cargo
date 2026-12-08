@@ -268,7 +268,7 @@ export async function signContract(s: Sig, input: SignInput, ctx: Ctx) {
   return { signed: true, signatureId, signedAt };
 }
 
-async function buildSignedPdf(
+export async function buildSignedPdf(
   s: Sig, snap: ContractSnapshot, i: SignInput, png: Buffer | null,
   m: { signatureId: string; signedAt: Date; ctx: Ctx; events: (typeof E.$inferSelect)[] },
 ): Promise<Buffer> {

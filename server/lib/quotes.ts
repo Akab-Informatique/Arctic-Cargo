@@ -22,7 +22,7 @@ export function rulesForConfig(cfg: PricingConfig, modelId?: string | null): Pri
   return {
     weeklyMin: o.weeklyMin ?? r.weeklyMin, extraDay: o.extraDay ?? r.extraDay, month: o.month ?? r.month, extraMonth: o.extraMonth ?? r.extraMonth,
     cleaning: o.cleaning ?? r.cleaning, insurancePct: r.insurancePct, depositPct: r.depositPct, taxesEnabled: r.taxesEnabled,
-    tpsPct: r.tpsPct, tvqPct: r.tvqPct, balanceHoursBeforeStart: r.balanceHoursBeforeStart,
+    tpsPct: r.tpsPct, tvqPct: r.tvqPct, balanceHoursBeforeStart: r.balanceHoursBeforeStart, cardFeePct: r.cardFeePct ?? 3,
   };
 }
 
@@ -187,7 +187,7 @@ export function publicQuote(q: QuoteRow, modelNameStr: string | null, startDate:
 const LABELS: Record<string, { fr: string; en: string }> = {
   base: { fr: "Location (1 à 7 jours)", en: "Rental (1 to 7 days)" },
   extra_days: { fr: "Jours additionnels", en: "Extra days" },
-  month: { fr: "Location au mois", en: "Monthly rental" },
+  month: { fr: "Réservation", en: "Booking" },
   extra_months: { fr: "Mois additionnels", en: "Extra months" },
   season: { fr: "Ajustement haute saison / arrondi", en: "High season adjustment / rounding" },
   cleaning: { fr: "Nettoyage", en: "Cleaning" },

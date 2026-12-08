@@ -29,6 +29,7 @@ export const pricingConfigSchema = z.object({
     insurancePct: pctN, depositPct: z.number().min(0).max(100), balanceHoursBeforeStart: z.number().min(0).max(8760),
     taxesEnabled: z.boolean(), tpsPct: pctN, tvqPct: pctN, rounding: z.enum(ROUNDING_RULES as [string, ...string[]]),
     quoteValidDays: z.number().int().min(1).max(365),
+    cardFeePct: z.number().min(0).max(20).optional(),
   }),
   modelOverrides: z.record(z.string().max(64), z.object(Object.fromEntries(MODEL_OVERRIDE_KEYS.map((k) => [k, money.optional()])))).default({}),
   highSeason: z.object({
@@ -95,7 +96,7 @@ async function legacyConfig(q: Q): Promise<PricingConfig> {
       insurancePct: num("price_insurance_pct", d.rates.insurancePct), depositPct: num("price_deposit_pct", d.rates.depositPct),
       balanceHoursBeforeStart: num("balance_hours_before_start", d.rates.balanceHoursBeforeStart),
       taxesEnabled: !["false", "0", "no", "non"].includes((settings.taxes_enabled ?? "true").trim().toLowerCase()),
-      tpsPct: num("tax_tps_pct", d.rates.tpsPct), tvqPct: num("tax_tvq_pct", d.rates.tvqPct),
+      tpsPct: num("tax_tps_pct", d.rates.tpsPct), tvqPct: num("tax_tvq_pct", d.rates.tvqPct), cardFeePct: num("price_card_fee_pct", d.rates.cardFeePct ?? 3),
     },
     modelOverrides,
     delivery: {

@@ -42,3 +42,14 @@ Vérifiez ensuite : paiement « Stripe » dans la location, entrée d'audit `pay
 - [ ] Courriels fonctionnels (Mailjet ou SMTP) et destinataires de notification définis dans les réglages.
 - [ ] Taxes TPS/TVQ et tarification publiées (le montant du lien vient du total calculé de la location).
 - [ ] Les remboursements restent manuels dans Stripe.
+
+## Envoyer un lien de paiement (dépôt ou facture complète)
+
+Dans la fiche d'une location (panneau Paiements, bloc « Envoyer un lien de paiement »), le personnel (permission `rentals.edit`) confirme le courriel de destination (prérempli avec celui du client, modifiable) puis choisit :
+
+- **Dépôt** : montant du dépôt encore dû (désactivé si déjà payé).
+- **Facture complète** : solde restant = total moins les paiements déjà reçus (désactivé si 0 $).
+
+Le lien Stripe Checkout (métadonnées `rental_id`, `kind`, `payment_type` = `deposit` ou `full`; URLs de retour basées sur `APP_URL`) est envoyé par courriel (Mailjet) et affiché avec un bouton « Copier le lien » (utile si Mailjet n'est pas configuré). Le paiement est enregistré par le webhook existant. Sans clés Stripe, les boutons sont désactivés avec le message « Stripe n'est pas encore configuré — Paramètres > Intégrations ». Journal d'audit : `payment_link_send`.
+
+**À faire côté Stripe** (rien de plus que pour les liens existants) : dans Développeurs > Webhooks, point d'accès `https://<APP_URL>/api/stripe/webhook` avec les événements `checkout.session.completed`, `checkout.session.expired` et `payment_intent.succeeded`; copier le secret `whsec_…` dans Paramètres > Intégrations avec la clé secrète.

@@ -18,6 +18,8 @@ export async function boot() {
   const { createApp } = await import("../server/app.ts");
   await initDb({ memory: true });
   await runSeed();
+  // Legacy price expectations in most tests: markup off here (the markup has its own tests, see cardFee.test.ts).
+  if (!process.env.TEST_CARD_FEE) await (await import("../server/db/index.ts")).db().insert((await import("../server/db/index.ts")).schema.settings).values({ key: "price_card_fee_pct", value: "0" }).onConflictDoNothing();
   const app = createApp();
   const dbm = await import("../server/db/index.ts");
   const { hashPassword } = await import("../server/lib/crypto.ts");

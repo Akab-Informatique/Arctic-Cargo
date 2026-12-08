@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { ADMIN, boot } from "./helpers.ts";
-import { DEFAULT_RULES, applyOverrides, computePrice, emptyBreakdown } from "../server/lib/pricing.ts";
+import { DEFAULT_RULES as DEFAULT_RULES_FEE, applyOverrides, computePrice, emptyBreakdown } from "../server/lib/pricing.ts";
+const DEFAULT_RULES = { ...DEFAULT_RULES_FEE, cardFeePct: 0 }; // old prices; markup tested in cardFee.test.ts
 
 const start = new Date("2031-03-01T10:00:00Z");
 const bd = (rules = DEFAULT_RULES) => computePrice({ startAt: start, endAt: new Date(start.getTime() + 7 * 86400_000), rules, deliveryFee: 150, hasInsuranceProof: false });

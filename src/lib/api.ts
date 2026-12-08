@@ -109,6 +109,8 @@ export const api = {
     links: (rentalId: string) => get<StripeLink[]>(`/stripe/rentals/${rentalId}/links`),
     createLink: (rentalId: string, b: { kind: StripeLinkKind; amount?: number; sendEmail?: boolean }) =>
       post<{ session: StripeLink; email: "sent" | "logged" | "failed" | "skipped" }>(`/stripe/rentals/${rentalId}/links`, b),
+    sendPaymentLink: (rentalId: string, b: { type: "deposit" | "full"; email: string }) =>
+      post<{ session: StripeLink; url: string; amount: number; email: "sent" | "logged" | "failed" | "skipped"; to: string; mailConfigured: boolean }>(`/stripe/rentals/${rentalId}/payment-link`, b),
     balanceReminders: () => post<{ checked: number; sent: number; skipped: number; errors: number }>("/stripe/balance-reminders"),
   },
   health: () => get<{ ok: boolean }>("/health"),

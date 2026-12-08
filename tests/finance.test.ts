@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ADMIN, boot } from "./helpers.ts";
-import { DEFAULT_RULES, computePrice, paymentSummary } from "../server/lib/pricing.ts";
+import { DEFAULT_RULES as DEFAULT_RULES_FEE, computePrice, paymentSummary } from "../server/lib/pricing.ts";
+const DEFAULT_RULES = { ...DEFAULT_RULES_FEE, cardFeePct: 0 }; // old prices; markup tested in cardFee.test.ts
 
 const R = DEFAULT_RULES;
 const start = new Date("2031-03-01T10:00:00Z");

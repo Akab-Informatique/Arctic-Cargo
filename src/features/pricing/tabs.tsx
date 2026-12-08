@@ -36,6 +36,9 @@ export function RatesTab({ cfg, set, canEdit }: Props) {
       <fieldset disabled={!canEdit} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {(["weeklyMin", "extraDay", "month", "extraMonth", "cleaning", "insurancePct", "depositPct", "balanceHoursBeforeStart"] as const).map((k) => num(k))}
+          <Field label={t("pricing.rates.cardFeePct")} htmlFor="r-cardFeePct" hint={t("pricing.rates.cardFeeHelp")}>
+            <NumInput id="r-cardFeePct" value={r.cardFeePct ?? 3} disabled={!canEdit} onChange={(n) => up({ cardFeePct: n })} />
+          </Field>
           <Field label={t("pricing.rates.rounding")} htmlFor="r-rounding" hint={t("pricing.rates.roundingHelp")}>
             <SimpleSelect
               id="r-rounding" value={r.rounding} disabled={!canEdit} onChange={(v) => up({ rounding: v as RoundingRule })}

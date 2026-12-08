@@ -20,18 +20,20 @@ export type PricingRules = {
   tpsPct: number;
   tvqPct: number;
   balanceHoursBeforeStart: number; // full payment due this many hours before start
+  /** INTERNAL card-fee markup (%), baked into every computed amount before taxes. Never shown to customers; stripped from breakdown.rules. */
+  cardFeePct?: number;
 };
 
 export const DEFAULT_RULES: PricingRules = {
   weeklyMin: 700, extraDay: 100, month: 1700, extraMonth: 1500, cleaning: 60,
-  insurancePct: 16, depositPct: 25, taxesEnabled: true, tpsPct: 5, tvqPct: 9.975, balanceHoursBeforeStart: 48,
+  insurancePct: 16, depositPct: 25, taxesEnabled: true, tpsPct: 5, tvqPct: 9.975, balanceHoursBeforeStart: 48, cardFeePct: 3,
 };
 
 /** Settings keys (strings in the `settings` table) for each rule. */
 export const RULE_SETTING_KEYS: Record<keyof PricingRules, string> = {
   weeklyMin: "price_weekly_min", extraDay: "price_extra_day", month: "price_month", extraMonth: "price_extra_month",
   cleaning: "price_cleaning", insurancePct: "price_insurance_pct", depositPct: "price_deposit_pct",
-  taxesEnabled: "taxes_enabled", tpsPct: "tax_tps_pct", tvqPct: "tax_tvq_pct", balanceHoursBeforeStart: "balance_hours_before_start",
+  taxesEnabled: "taxes_enabled", tpsPct: "tax_tps_pct", tvqPct: "tax_tvq_pct", balanceHoursBeforeStart: "balance_hours_before_start", cardFeePct: "price_card_fee_pct",
 };
 /** Rules a trailer model may override. */
 export const MODEL_OVERRIDABLE = ["weeklyMin", "extraDay", "month", "extraMonth", "cleaning"] as const;
@@ -175,7 +177,12 @@ export function rentalBaseCents(days: number, r: PricingRules): { total: number;
 export function computePrice(input: PriceInput): PriceBreakdown {
   const r = input.rules;
   const days = billableDays(input.startAt, input.endAt);
-  const base = rentalBaseCents(days, r);
+  const fee = r.cardFeePct ?? 0;
+  const mk = (c: number) => (fee ? Math.round((c * (100 + fee)) / 100) : c); // card-fee markup, rounded to the cent
+  const rawBase = rentalBaseCents(days, r);
+  // Markup applied per line (amounts and unit amounts), so every displayed line adds up to the total.
+  const baseLines: PriceLine[] = rawBase.lines.map((l) => ({ ...l, unitAmount: dollars(mk(cents(l.unitAmount))), amount: dollars(mk(cents(l.amount))) }));
+  const base = { total: baseLines.reduce((s, l) => s + cents(l.amount), 0), lines: baseLines };
   const lines: PriceLine[] = [...base.lines];
   const rounding = input.rounding ?? "none";
   const seasonPct = input.seasonPct ?? 0;
@@ -189,7 +196,7 @@ export function computePrice(input: PriceInput): PriceBreakdown {
   }
   let subtotal = rental;
 
-  const clean = cents(r.cleaning);
+  const clean = mk(cents(r.cleaning));
   if (clean > 0) { lines.push({ kind: "cleaning", quantity: 1, unitAmount: dollars(clean), amount: dollars(clean) }); subtotal += clean; }
 
   const waived = !!input.hasInsuranceProof;
@@ -198,13 +205,13 @@ export function computePrice(input: PriceInput): PriceBreakdown {
     lines.push({ kind: "insurance", quantity: 1, unitAmount: dollars(ins), amount: dollars(ins), note: `${r.insurancePct}%` });
     subtotal += ins;
   }
-  const del = roundCents(cents(input.deliveryFee ?? 0), rounding);
+  const del = roundCents(mk(cents(input.deliveryFee ?? 0)), rounding);
   if (del > 0) { lines.push({ kind: "delivery", quantity: 1, unitAmount: dollars(del), amount: dollars(del) }); subtotal += del; }
 
   // Options: after delivery, before taxes. The insurance % was computed on the rental only.
   let optionsCents = 0, optionsTaxable = 0;
   for (const o of input.options ?? []) {
-    const unit = cents(o.unitPrice);
+    const unit = mk(cents(o.unitPrice));
     const qty = o.billing === "per_day" ? o.quantity * days : o.quantity;
     const amount = unit * qty;
     lines.push({ kind: "option", quantity: qty, unitAmount: dollars(unit), amount: dollars(amount), optionId: o.id, name: o.name, taxable: o.taxable, note: o.billing === "per_day" ? `${o.quantity} x ${days}` : undefined });
@@ -228,7 +235,7 @@ export function computePrice(input: PriceInput): PriceBreakdown {
     subtotal: dollars(subtotal), tps: dollars(tps), tvq: dollars(tvq), total: dollars(total),
     deposit: dollars(deposit), balance: dollars(total - deposit),
     balanceDueAt: new Date(input.startAt.getTime() - r.balanceHoursBeforeStart * 3600_000).toISOString(),
-    rules: r,
+    rules: (({ cardFeePct: _fee, ...rest }) => rest)(r) as PricingRules, // the markup never leaves the engine
   };
 }
 

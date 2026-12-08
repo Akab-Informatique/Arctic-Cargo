@@ -1,0 +1,1 @@
+UPDATE "trailer_models" SET "description" = 'Remorque réfrigérée à deux essieux, 7 pi x 20 pi, hauteur intérieure de 8 pi. Mode réfrigéré ou congelé, de -18 °C à 4 °C. Escalier inclus.', "updated_at" = now() WHERE "length_ft" = 20 AND "width_ft" = 7 AND "description" = 'Grand format. Escalier inclus.';

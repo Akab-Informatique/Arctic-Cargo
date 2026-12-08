@@ -196,3 +196,51 @@ describe("balance reminders", () => {
     expect((await dispatcher.post("/stripe/balance-reminders")).status).toBe(200);
   });
 });
+
+describe("staff payment link (deposit / full invoice, chosen email)", () => {
+  it("deposit link goes to the typed email with amount in cents and metadata; webhook records it", async () => {
+    const rid = await makeRental(40);
+    const fin = (await admin.get(`/rentals/${rid}/payments`)).body.finance;
+    const r = await dispatcher.post(`/stripe/rentals/${rid}/payment-link`, { type: "deposit", email: "compta@autre.example" });
+    expect(r.status).toBe(201);
+    const p = lastParams();
+    expect(p.line_items![0].price_data!.unit_amount).toBe(Math.round(fin.depositDue * 100));
+    expect(p.customer_email).toBe("compta@autre.example");
+    expect(p.metadata).toMatchObject({ rental_id: rid, kind: "deposit", payment_type: "deposit" });
+    expect(p.success_url).toContain(APP);
+    expect(r.body.url).toMatch(/^https:\/\/checkout\.stripe\.test/);
+    expect(r.body.to).toBe("compta@autre.example");
+    const sid = r.body.session.stripeSessionId;
+    const w = await webhook(completed("evt_pl_dep", sid, "pi_pl_dep", rid, "deposit", Math.round(fin.depositDue * 100)));
+    expect(w.body.received).toBe(true);
+    expect((await payments(rid)).map((x) => x.kind)).toEqual(["deposit"]);
+    const audits = (await t.db.select().from(t.schema.auditLog)).filter((a) => a.action === "payment_link_send" && a.entityId === rid);
+    expect(audits).toHaveLength(1);
+  });
+
+  it("full invoice link = remaining balance; webhook brings the balance to 0", async () => {
+    const rid = await makeRental(41);
+    await admin.post(`/rentals/${rid}/payments`, { kind: "deposit", amount: 100, method: "cash" });
+    const fin = (await admin.get(`/rentals/${rid}/payments`)).body.finance;
+    expect(fin.balanceDue).toBeCloseTo(1049.75, 2);
+    const r = await dispatcher.post(`/stripe/rentals/${rid}/payment-link`, { type: "full", email: "jeanne@acme.example" });
+    expect(r.status).toBe(201);
+    const p = lastParams();
+    expect(p.line_items![0].price_data!.unit_amount).toBe(104975);
+    expect(p.metadata).toMatchObject({ rental_id: rid, kind: "balance", payment_type: "full" });
+    await webhook(completed("evt_pl_full", r.body.session.stripeSessionId, "pi_pl_full", rid, "balance", 104975));
+    const after = (await admin.get(`/rentals/${rid}/payments`)).body.finance;
+    expect(after.balanceDue).toBe(0);
+  });
+
+  it("validates the email, needs rentals.edit and says when Stripe is not configured", async () => {
+    const rid = await makeRental(42);
+    expect((await dispatcher.post(`/stripe/rentals/${rid}/payment-link`, { type: "deposit", email: "nope" })).status).toBe(400);
+    expect((await reader.post(`/stripe/rentals/${rid}/payment-link`, { type: "deposit", email: "a@b.co" })).status).toBe(403);
+    await admin.put("/integrations/stripe", { enabled: false });
+    const r = await dispatcher.post(`/stripe/rentals/${rid}/payment-link`, { type: "deposit", email: "a@b.co" });
+    expect(r.status).toBe(409);
+    expect(r.body.error?.code ?? r.body.code).toBe("stripe_not_configured");
+    await admin.put("/integrations/stripe", { enabled: true });
+  });
+});
