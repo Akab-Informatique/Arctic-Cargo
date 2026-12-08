@@ -15,10 +15,13 @@ import { cn } from "@/lib/utils";
 import { PaymentStatusBadge, PriceBreakdown } from "./PriceBreakdown";
 import { RentalPaymentsSection } from "./RentalPayments";
 import { RentalDocActions } from "./RentalDocActions";
+import { RentalContract, isHeld } from "./RentalContract";
+import { Badge } from "@/components/ui/badge";
 import { RentalInsuranceProof } from "./RentalInsuranceProof";
 import { ConfirmDialog, ErrorBox, RentalStatusBadge, useConflictGuard } from "./shared";
 import { NEXT_STATUSES, mapsUrl, useInvalidateSchedule } from "./lib";
 import "./i18n";
+import "./i18n.contract";
 
 const FLOW: RentalStatus[] = ["tentative", "confirmed", "delivered", "picked_up", "closed"];
 
@@ -99,6 +102,7 @@ export default function RentalDetail() {
         <Button variant="ghost" size="icon-sm" asChild aria-label={t("rental.detail.back")}><Link to="/calendar"><ArrowLeft /></Link></Button>
         <h1 className="text-2xl">{t("pages.rentalsDetail")} · {r.trailerUnitNumber}</h1>
         <RentalStatusBadge status={r.status} />
+        {isHeld(r) ? <Badge variant="outline" className="border-[#8B5CF6]/60 bg-[#8B5CF6]/10 text-[#3b1d8f]">{t("held.badge")}</Badge> : null}
         {r.paymentStatus ? <PaymentStatusBadge status={r.paymentStatus} /> : null}
         <div className="ml-auto flex flex-wrap gap-2">
           {canEdit ? <Button asChild variant="outline" size="sm"><Link to={`/rentals/${id}/edit`}><Pencil />{t("common.edit")}</Link></Button> : null}
@@ -171,6 +175,7 @@ export default function RentalDetail() {
       {r.priceNotes ? <Card title={t("rental.detail.priceNotes")}><p className="whitespace-pre-wrap text-sm">{r.priceNotes}</p></Card> : null}
       {r.notes ? <Card title={t("rental.detail.notes")}><p className="whitespace-pre-wrap text-sm">{r.notes}</p></Card> : null}
 
+      <RentalContract rental={r} />
       <RentalDocActions rentalId={r.id} />
 
       <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} busy={deleting} title={t("rental.detail.deleteTitle")} description={t("cal.panel.deleteBody")} confirmLabel={t("common.delete")} onConfirm={() => void remove()} />

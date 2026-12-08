@@ -19,6 +19,7 @@ import {
   addDaysKey, addMonthsKey, atTimeIso, dayPos, dayStartIso, daysInMonth, fmtKey, nowKey, startOfMonthKey, startOfWeekKey,
 } from "./lib";
 import "./i18n";
+import "./i18n.contract";
 import { HoldPanel } from "@/features/booking/HoldPanel";
 import { countdown, useNow } from "@/features/booking/countdown";
 import "@/features/booking/i18n";
@@ -28,12 +29,13 @@ const DAY_W: Record<View, number> = { week: 128, "2weeks": 76, month: 42 };
 const LABEL_W = 168;
 const LANE_H = 28;
 
-function barStyle(p: Period, status?: string): { className: string; style?: React.CSSProperties } {
+function barStyle(p: Period, status?: string, held?: boolean): { className: string; style?: React.CSSProperties } {
   if (p.kind === "maintenance") return { className: "bg-[#F2B33D] text-[#0D1C2C] border-[#c98f1d]" };
   if (p.kind === "hold") return { className: "border-dashed border-2 text-[#3b1d8f] border-[#8B5CF6]", style: { backgroundImage: "repeating-linear-gradient(45deg,#ddd0fd 0 6px,#efe8fe 6px 12px)" } };
   if (p.kind === "block") return { className: "bg-[#9AA5B1] text-white border-[#7b8794]" };
   switch (status) {
     case "tentative":
+      if (held) return { className: "text-[#3b1d8f] border-[#8B5CF6] border-dashed border-2", style: { backgroundImage: "repeating-linear-gradient(135deg,#ddd0fd 0 5px,#f6f2ff 5px 10px)" } };
       return {
         className: "text-[#0D1C2C] border-[#67B1E2]",
         style: { backgroundImage: "repeating-linear-gradient(45deg,#67B1E2 0 6px,#b5d9f1 6px 12px)" },
@@ -327,10 +329,13 @@ export default function CalendarPage() {
                           const left = s * W;
                           const width = Math.max(8, (e - s) * W);
                           const top = 6 + lane * LANE_H;
-                          const bs = barStyle(p, status);
+                          const held = p.kind === "rental" && status === "tentative" && !!(p.rental?.heldAt ?? rental?.heldAt);
+                          const bs = barStyle(p, status, held);
                           const hold = p.kind === "hold" ? countdown(t, p.expiresAt ?? p.bookingRequest?.expiresAt, now) : null;
                           const baseLabel = p.kind === "rental" ? (rental?.customerCompany ?? p.rental?.customerCompany ?? p.title ?? "") : p.kind === "hold" ? (p.bookingRequest?.company ?? p.title ?? t("cal.kind.hold")) : (p.title || t(`cal.kind.${p.kind}`));
                           const label = hold ? `${baseLabel} · ${hold.text}` : baseLabel;
+                          const tip = held ? `${label}
+${t("held.pending")}` : label;
                           const buf = p.rental?.turnaroundHours ?? rental?.turnaroundHours ?? bufferHours;
                           const overdue = (p.rental?.paymentStatus ?? rental?.paymentStatus) === "overdue";
                           const tailEnd = Math.min(days, dayPos(p.endAt, startKey) + buf / 24);
@@ -352,12 +357,13 @@ export default function CalendarPage() {
                                 onPointerDown={(ev) => ev.stopPropagation()}
                                 onPointerUp={(ev) => ev.stopPropagation()}
                                 onClick={(ev) => { ev.stopPropagation(); setSelected(p.id); }}
-                                title={`${p.trailerUnitNumber} · ${label}\n${formatDateTime(p.startAt)} → ${formatDateTime(p.endAt)}`}
+                                title={`${p.trailerUnitNumber} · ${tip}\n${formatDateTime(p.startAt)} → ${formatDateTime(p.endAt)}`}
                                 className={cn("absolute flex items-center overflow-hidden rounded border px-1.5 text-left text-xs font-medium shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer", bs.className)}
                                 style={{ left, width, top, height: LANE_H - 6, ...bs.style }}
                               >
                                 {overdue ? <span className="mr-1 size-2 shrink-0 rounded-full bg-destructive ring-1 ring-white" title={t("pay.overdueBadge")} aria-label={t("pay.overdueBadge")} /> : null}
                                 <span className={cn("truncate", hold?.urgent && "text-[#b42318]")}>{label}</span>
+                                {held ? <span className="ml-1 hidden shrink-0 truncate text-[10px] font-normal opacity-80 sm:inline">· {t("held.pending")}</span> : null}
                               </button>
                               {rental ? <Markers rental={rental} startKey={startKey} days={days} W={W} top={top} /> : null}
                             </div>
@@ -418,6 +424,7 @@ function Legend() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground print:hidden">
       {item("border-[#67B1E2]", t("cal.legend.tentative"), { backgroundImage: "repeating-linear-gradient(45deg,#67B1E2 0 3px,#b5d9f1 3px 6px)" })}
+      {item("border-dashed border-[#8B5CF6]", t("held.pending"), { backgroundImage: "repeating-linear-gradient(135deg,#ddd0fd 0 3px,#f6f2ff 3px 6px)" })}
       {item("bg-[#3b8fc7] border-[#2a6f9e]", t("cal.legend.confirmed"))}
       {item("bg-[#F2B33D] border-[#c98f1d]", t("cal.legend.maintenance"))}
       {item("bg-[#9AA5B1] border-[#7b8794]", t("cal.legend.block"))}

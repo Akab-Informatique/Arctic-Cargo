@@ -120,6 +120,13 @@
       "when": 1797500000000,
       "tag": "0016_stair_included_cord_extra",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0017_contract_signature",
+      "breakpoints": true
     }
   ]
 }

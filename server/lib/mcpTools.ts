@@ -196,10 +196,12 @@ async function rentalsTool(a: { debut: string; fin: string; statut?: string }): 
   const fin = await financeFor(rows.map((x) => x.r));
   const items = rows.map((x) => ({
     id: x.r.id, customer: x.company, contact: x.contact, phone: x.phone, unit: x.unit, model: x.model, start: fmtDateTime(x.r.startAt), end: fmtDateTime(x.r.endAt),
-    status: STATUS_FR[x.r.status], paymentStatus: PAY_FR[fin.get(x.r.id)?.paymentStatus ?? ""] ?? fin.get(x.r.id)?.paymentStatus ?? null, total: effectiveTotal(x.r),
+    status: STATUS_FR[x.r.status],
+    contract: { held: x.r.status === "tentative" && !!x.r.heldAt, sentAt: x.r.contractSentAt ? fmtDateTime(x.r.contractSentAt) : null, signedAt: x.r.contractSignedAt ? fmtDateTime(x.r.contractSignedAt) : null, depositPaidAt: x.r.depositPaidAt ? fmtDateTime(x.r.depositPaidAt) : null },
+    paymentStatus: PAY_FR[fin.get(x.r.id)?.paymentStatus ?? ""] ?? fin.get(x.r.id)?.paymentStatus ?? null, total: effectiveTotal(x.r),
   }));
   const L = [`${items.length} location(s) du ${a.debut} au ${a.fin}${a.statut ? ` (statut : ${STATUS_FR[a.statut] ?? a.statut})` : ""}.`];
-  for (const i of items) L.push(`- ${i.customer} — ${i.unit} (${i.model ?? "?"}) — ${i.start} → ${i.end} — ${i.status}; paiement : ${i.paymentStatus ?? "n/d"}; total ${money(i.total)}`);
+  for (const i of items) L.push(`- ${i.customer} — ${i.unit} (${i.model ?? "?"}) — ${i.start} → ${i.end} — ${i.status}${i.contract.held ? " (retenue)" : ""}; contrat : ${i.contract.signedAt ? "signé" : i.contract.sentAt ? "envoyé, non signé" : "non envoyé"}; dépôt : ${i.contract.depositPaidAt ? "payé" : "non payé"}; paiement : ${i.paymentStatus ?? "n/d"}; total ${money(i.total)}`);
   return { text: L.join("\n"), data: { rentals: items } };
 }
 

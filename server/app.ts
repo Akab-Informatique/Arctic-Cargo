@@ -19,6 +19,7 @@ import { oauthRoutes } from "./routes/oauth.ts";
 import { claudeRoutes } from "./routes/claude.ts";
 import { backupRoutes } from "./routes/backup.ts";
 import { stripeRoutes } from "./routes/stripe.ts";
+import { rentalContractRoutes, signRoutes } from "./routes/contracts.ts";
 import { mcpRoutes } from "./routes/mcp.ts";
 import { apiKeyAuth } from "./lib/apiKeys.ts";
 import { csrfProtection, securityHeaders } from "./lib/security.ts";
@@ -52,7 +53,9 @@ export function createApp() {
   api.route("/maintenance-due", maintenanceDueRoutes);
   api.route("/customers", customersRoutes);
   api.route("/periods", periodsRoutes);
+  api.route("/rentals", rentalContractRoutes);
   api.route("/rentals", rentalsRoutes);
+  api.route("/sign", signRoutes);
   api.route("/availability", availabilityRoutes);
   api.route("/agenda", agendaRoutes);
   api.route("/pricing", pricingRoutes);

@@ -254,6 +254,7 @@ settingsRoutes.put("/", async (c) => {
   }
   if ("booking_hold_hours" in body && !(/^\d+$/.test(body.booking_hold_hours) && Number(body.booking_hold_hours) >= 1 && Number(body.booking_hold_hours) <= 720)) throw bad("booking_hold_hours doit être un entier entre 1 et 720");
   if ("public_max_window_days" in body && !(/^\d+$/.test(body.public_max_window_days) && Number(body.public_max_window_days) >= 1 && Number(body.public_max_window_days) <= 3650)) throw bad("public_max_window_days doit être un entier entre 1 et 3650");
+  if ("hold_alert_hours" in body && !(/^\d+$/.test(body.hold_alert_hours) && Number(body.hold_alert_hours) >= 1 && Number(body.hold_alert_hours) <= 720)) throw bad("hold_alert_hours doit être un entier entre 1 et 720");
   for (const k of ["public_show_prices", "public_show_few_left"]) {
     if (k in body && !["true", "false"].includes(body[k])) throw bad(`${k} doit être true ou false`);
   }

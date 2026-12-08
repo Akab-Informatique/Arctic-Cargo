@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export class HttpError extends Error {
   constructor(
-    public status: 400 | 401 | 403 | 404 | 409 | 413 | 423 | 429 | 500,
+    public status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 423 | 429 | 500 | 502,
     message: string,
     public code?: string,
     public extra?: Record<string, unknown>,

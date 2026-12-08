@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { formatDate, formatDateTime, todayKey } from "@/lib/format";
 import { TRAILER_STATUSES, type Dashboard } from "@/lib/types";
 import { useCan } from "@/lib/auth";
+import "@/features/calendar/i18n.contract";
 import { EmptyState, Panel, PageHeader, Pill, QueryBoundary, StatusBadge } from "./shared";
 
 function Stat({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
@@ -35,6 +36,26 @@ function DashboardContent({ d }: { d: Dashboard }) {
         <Stat label={t("inv.dash.maintenanceDue")} value={d.maintenanceDue.length} icon={<Wrench className="size-5" />} />
         <Stat label={t("inv.dash.docsExpiring")} value={d.documentsExpiring.length} icon={<FileWarning className="size-5" />} />
       </div>
+
+      {d.heldAlerts && d.heldAlerts.length > 0 ? (
+        <Panel title={t("heldDash.title")} actions={<Pill tone="warning">{d.heldAlerts.length}</Pill>}>
+          <ul className="divide-y">
+            {d.heldAlerts.map((h) => (
+              <li key={h.rentalId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <div className="min-w-0">
+                  <Link to={`/rentals/${h.rentalId}`} className="font-medium hover:underline">{h.unit}</Link>
+                  <span className="ml-2 text-muted-foreground">{h.company}</span>
+                  <span className="ml-2 text-xs text-muted-foreground">{formatDate(h.startAt)}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {h.contractUnsignedHours != null ? <Pill tone="warning">{t("heldDash.contractUnsigned", { h: h.contractUnsignedHours })}</Pill> : null}
+                  {h.depositUnpaidHours != null ? <Pill tone="warning">{t("heldDash.depositUnpaid", { h: h.depositUnpaidHours })}</Pill> : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
 
       <Panel title={t("inv.dash.fleet")} actions={<span className="text-xs text-muted-foreground">{t("inv.dash.total", { count: total })}</span>}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

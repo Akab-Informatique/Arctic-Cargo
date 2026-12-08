@@ -30,6 +30,7 @@ const ClaudeConsentPage = lazy(() => import("@/features/claude/ClaudeConsentPage
 const PublicBookingPage = lazy(() => import("@/features/public/PublicBookingPage"));
 const ConditionsPage = lazy(() => import("@/features/public/ConditionsPage"));
 const PaymentResultPage = lazy(() => import("@/features/public/PaymentResultPage"));
+const SigningPage = lazy(() => import("@/features/signing/SigningPage"));
 const publicFallback = <div className="flex min-h-screen items-center justify-center text-muted-foreground" role="status">…</div>;
 
 function AppRoutes() {
@@ -43,6 +44,8 @@ function AppRoutes() {
     { path: "/paiement/annule", element: <Suspense fallback={publicFallback}><PaymentResultPage result="cancelled" lang="fr" /></Suspense> },
     { path: "/payment/thanks", element: <Suspense fallback={publicFallback}><PaymentResultPage result="thanks" lang="en" /></Suspense> },
     { path: "/payment/cancelled", element: <Suspense fallback={publicFallback}><PaymentResultPage result="cancelled" lang="en" /></Suspense> },
+    { path: "/signer/:token", element: <Suspense fallback={publicFallback}><SigningPage lang="fr" /></Suspense> },
+    { path: "/sign/:token", element: <Suspense fallback={publicFallback}><SigningPage lang="en" /></Suspense> },
     {
       element: <RequireAuth />,
       children: [

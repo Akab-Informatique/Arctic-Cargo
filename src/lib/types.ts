@@ -388,7 +388,7 @@ export interface Period {
   title: string | null;
   notes: string | null;
   rentalId: string | null;
-  rental?: { id: string; customerCompany: string; status: RentalStatus; turnaroundHours?: number | null; paymentStatus?: PaymentStatus } | null;
+  rental?: { id: string; customerCompany: string; status: RentalStatus; turnaroundHours?: number | null; paymentStatus?: PaymentStatus; heldAt?: ISODateTime | null; contractSentAt?: ISODateTime | null; contractSignedAt?: ISODateTime | null; depositPaidAt?: ISODateTime | null } | null;
   /** Holds only (kind "hold"). */
   expiresAt?: ISODateTime | null;
   bookingRequest?: { id: string; company: string; contactName: string; status: BookingRequestStatus; expiresAt: ISODateTime | null } | null;
@@ -444,6 +444,10 @@ export interface Rental extends Omit<RentalInput, "force">, Partial<RentalFinanc
   id: string;
   depositLinkSentAt?: ISODateTime | null;
   depositLinkSentTo?: string | null;
+  heldAt?: ISODateTime | null;
+  contractSentAt?: ISODateTime | null;
+  contractSignedAt?: ISODateTime | null;
+  depositPaidAt?: ISODateTime | null;
   customerCompany?: string;
   trailerUnitNumber?: string;
   insuranceFileId?: string | null;
@@ -510,6 +514,30 @@ export interface Dashboard {
   upcoming: AgendaEvent[];
   maintenanceDue: (MaintenanceDue & { trailerUnitNumber: string; overdue: boolean })[];
   documentsExpiring: (TrailerDocument & { trailerUnitNumber: string })[];
+  heldAlerts?: HeldAlert[];
+}
+export interface HeldAlert {
+  rentalId: string; company: string; unit: string; startAt: ISODateTime;
+  contractUnsignedHours: number | null; depositUnpaidHours: number | null;
+}
+
+// ---------- e-signature contract / hold ----------
+export type ContractSendBlock = "zero_total" | "cancelled" | "not_provisional" | "no_email";
+export type ContractEventType = "sent" | "resent" | "opened" | "code_sent" | "code_verified" | "code_failed" | "signed" | "downloaded" | "cancelled";
+export interface ContractRequest {
+  id: string; status: "pending" | "signed" | "cancelled" | "expired"; lang: "fr" | "en"; recipientEmail: string;
+  expiresAt: ISODateTime; createdAt: ISODateTime; snapshotSha256: string;
+  signatureId: string | null; signedAt: ISODateTime | null; signerName: string | null; signerCompany: string | null; signerTitle: string | null;
+  signatureKind: "drawn" | "typed" | null; signedPdfSha256: string | null; signIp: string | null;
+}
+export interface RentalContractInfo {
+  heldAt: ISODateTime | null; contractSentAt: ISODateTime | null; contractSignedAt: ISODateTime | null; depositPaidAt: ISODateTime | null; holdExtendedAt: ISODateTime | null;
+  confirmed: boolean; status: RentalStatus;
+  latest: ContractRequest | null;
+  events: { id: string; at: ISODateTime; event: ContractEventType; ip: string | null; userAgent: string | null }[];
+  alert: { contractUnsignedHours: number | null; depositUnpaidHours: number | null } | null;
+  alertHours: number;
+  send: { canSend: boolean; reason: ContractSendBlock | null; email: string; language: "fr" | "en"; total: number };
 }
 
 // ---------- booking requests (public customer requests) ----------

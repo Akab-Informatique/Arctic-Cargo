@@ -196,7 +196,7 @@ describe("permissions", () => {
     const failures: string[] = [];
     const seen = new Set<string>();
     for (const r of app.routes) {
-      if (r.method === "ALL" || !r.path.startsWith("/api/") || r.path.startsWith("/api/auth") || r.path.startsWith("/api/public/") || r.path === "/api/health" || r.path === "/api/stripe/webhook" /* public, signature-verified */) continue;
+      if (r.method === "ALL" || !r.path.startsWith("/api/") || r.path.startsWith("/api/auth") || r.path.startsWith("/api/public/") || r.path.startsWith("/api/sign/") /* public, token-protected */ || r.path === "/api/health" || r.path === "/api/stripe/webhook" /* public, signature-verified */) continue;
       const url = r.path.replace(/:\w+/g, "00000000-0000-4000-8000-000000000000");
       const key = `${r.method} ${url}`;
       if (seen.has(key)) continue;

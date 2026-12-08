@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { and, asc, eq, gt, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../db/index.ts";
-import { audit, requireAuth, requireModule, requirePermission, type Env } from "../lib/auth.ts";
+import { audit, clientIp, hasPermission, requireAuth, requireModule, requirePermission, type Env } from "../lib/auth.ts";
 import { HttpError, addDays, bad, isoDate, notFound, param, readJson, readQuery, today, uuidSchema } from "../lib/http.ts";
 import { addDaysKey, auditForced, checkConflicts, findConflicts, periodBlocks, torontoDateKey, torontoDayStart, turnaroundHours, usableTrailer, withTrailerLock, type Conflict } from "../lib/scheduling.ts";
 import { dueRows, documentsWithFiles } from "./fleet.ts";
@@ -11,6 +11,7 @@ import { loadQuote } from "../lib/quotes.ts";
 import { buildQuote, customerProofValid, effectiveTotal, financeFor, rulesForModel, type Finance } from "../lib/finance.ts";
 import { applyOverrides, cleanOverrides, emptyBreakdown, overrideDrift, priceOverridesSchema, type PriceBreakdown, type PriceOverrides } from "../lib/pricing.ts";
 import { notifyNewRental } from "../lib/mailer.ts";
+import { cancelPendingSignatures, heldRentalAlerts, syncDepositPaid } from "../lib/contracts.ts";
 import { fileMeta, removeFileRow, saveUpload } from "../lib/files.ts";
 import type { Q } from "../lib/scheduling.ts";
 
@@ -350,6 +351,7 @@ rentalsRoutes.post("/:id/status", async (c) => {
       await tx.update(T).set({ status: "available", updatedAt: new Date() }).where(and(eq(T.id, cur.trailerId), eq(T.status, "rented")));
     }
   });
+  if (b.status === "cancelled") await cancelPendingSignatures(id, { ip: clientIp(c), ua: (c.req.header("user-agent") ?? "").slice(0, 300) }, "rental_cancelled");
   await audit(c, "status", "rental", id, { from: cur.status, to: b.status });
   if (forced.length) await auditForced(c, "rental", id, forced);
   return c.json(await loadRental(id));
@@ -386,6 +388,7 @@ rentalsRoutes.post("/:id/payments", async (c) => {
     reference: b.reference, notes: b.notes, recordedBy: c.get("auth").user.id,
   }).returning();
   await audit(c, "payment_add", "rental", id, { paymentId: row.id, kind: b.kind, amount: b.amount, method: b.method });
+  await syncDepositPaid(id);
   return c.json(await paymentsPayload(id), 201);
 });
 
@@ -395,6 +398,7 @@ rentalsRoutes.delete("/:id/payments/:paymentId", async (c) => {
   const [row] = await db().delete(PAY).where(and(eq(PAY.id, paymentId), eq(PAY.rentalId, id))).returning();
   if (!row) throw notFound();
   await audit(c, "payment_delete", "rental", id, { paymentId, kind: row.kind, amount: Number(row.amount) });
+  await syncDepositPaid(id);
   return c.json(await paymentsPayload(id));
 });
 
@@ -594,6 +598,7 @@ dashboardRoutes.get("/", requirePermission("dashboard", "view"), async (c) => {
   return c.json({
     trailersByStatus, rentalsToday: await countIn(dayStart, dayEnd), rentalsThisWeek: await countIn(weekStart, weekEnd),
     upcoming, maintenanceDue: due, documentsExpiring: docs,
+    heldAlerts: hasPermission(c.get("auth"), "rentals.view") ? await heldRentalAlerts() : [],
   });
 });
 

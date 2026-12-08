@@ -5,7 +5,7 @@ import { Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PHONE_DISPLAY, PHONE_HREF } from "./lib";
 
-export default function PublicLayout({ embed, children }: { embed: boolean; children: ReactNode }) {
+export default function PublicLayout({ embed, children, langPaths }: { embed: boolean; children: ReactNode; langPaths?: { fr: string; en: string } }) {
   const { t, i18n } = useTranslation();
   const { search } = useLocation();
   const lang = i18n.language === "en" ? "en" : "fr";
@@ -56,8 +56,8 @@ export default function PublicLayout({ embed, children }: { embed: boolean; chil
                 <span className="hidden sm:inline">{PHONE_DISPLAY}</span>
               </a>
               <nav aria-label={t("pub.langLabel")} className="flex gap-1">
-                {langLink("fr", "/reserver")}
-                {langLink("en", "/book")}
+                {langLink("fr", langPaths?.fr ?? "/reserver")}
+                {langLink("en", langPaths?.en ?? "/book")}
               </nav>
             </div>
           </div>

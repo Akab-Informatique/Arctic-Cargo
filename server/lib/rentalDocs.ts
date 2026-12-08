@@ -31,7 +31,7 @@ export async function rentalDocContext(rentalId: string) {
 }
 type Ctx = Awaited<ReturnType<typeof rentalDocContext>>;
 
-const quoteNumber = (id: string) => `LOC-${id.slice(0, 8).toUpperCase()}`;
+export const quoteNumber = (id: string) => `LOC-${id.slice(0, 8).toUpperCase()}`;
 
 /** Breakdown printed on the documents: the stored pricing (overrides already applied), with a manual total override reflected in total/deposit/balance. */
 function breakdownOf(c: Ctx): PriceBreakdown {
@@ -84,14 +84,61 @@ export function contractBlocks(lang: string, src?: string): ContractBlock[] {
   return out;
 }
 
-export async function rentalContractPdf(rentalId: string): Promise<{ pdf: Buffer; filename: string }> {
+/** Everything the contract shows, as plain data: this is what an e-signature request freezes (and what the signing page renders). */
+export type ContractSnapshot = {
+  v: 1; lang: "fr" | "en"; number: string; title: string; createdAt: string;
+  sections: { title: string; rows: { k: string; v: string }[]; note?: string }[];
+  blocks: ContractBlock[];
+  insurance: { kind: "own_proof" | "waiver"; pct: number; amount: string | null };
+  customer: { company: string; contactName: string; email: string };
+  total: number;
+};
+
+export async function contractSnapshotData(rentalId: string): Promise<ContractSnapshot> {
   const c = await rentalDocContext(rentalId);
   const { lang } = c;
   const t = (fr: string, e: string) => (lang === "en" ? e : fr);
   const b = breakdownOf(c);
-  const blocks = contractBlocks(lang);
+  const ins = b.lines.find((l) => l.kind === "insurance");
+  const pct = b.rules?.insurancePct ?? 16;
+  const own = c.rental.hasInsuranceProof;
+  const rows = (...r: [string, string][]) => r.map(([k, v]) => ({ k, v }));
+  const sections: ContractSnapshot["sections"] = [
+    { title: t("Parties", "Parties"), rows: rows(
+      [t("Locateur", "Lessor"), "ARCTIC CARGO - 514-416-4500"], [t("Locataire", "Lessee"), c.customer?.company ?? ""], [t("Contact", "Contact"), c.customer?.contactName ?? ""],
+      [t("Téléphone", "Phone"), c.customer?.phone ?? ""], [t("Courriel", "Email"), c.customer?.email ?? ""], [t("Adresse du locataire", "Lessee address"), c.customer?.address ?? ""],
+    ) },
+    { title: t("Remorque et période", "Trailer and period"), rows: [
+      ...rows([t("Remorque", "Trailer"), [c.modelName, c.unit].filter(Boolean).join(" - ")], [t("Début", "Start"), dateText(c.rental.startAt, lang)], [t("Fin", "End"), dateText(c.rental.endAt, lang)], [t("Adresse de livraison", "Delivery address"), c.rental.deliveryAddress]),
+      ...(c.rental.pickupAddress ? rows([t("Adresse de récupération", "Pickup address"), c.rental.pickupAddress]) : []),
+    ] },
+    { title: t("Prix", "Price"), rows: [
+      ...b.lines.map((l) => ({ k: label(l, lang) + (l.note ? ` (${l.note})` : ""), v: moneyText(l.amount, lang) })),
+      ...rows(["Total", moneyText(b.total, lang)], [t("Dépôt (non remboursable)", "Deposit (non-refundable)"), moneyText(b.deposit, lang)],
+        [t("Solde, payable avant le", "Balance, due before"), `${moneyText(b.balance, lang)} - ${dateText(new Date(c.fin.balanceDueAt), lang)}`]),
+    ] },
+    { title: t("Exonération et assurance", "Waiver and insurance"), rows: [], note: own
+      ? t("Le locataire a fourni sa propre preuve d'assurance.", "The lessee has provided their own proof of insurance.")
+      : t(`Exonération en cas de pertes ou de dommages de ${pct} % : ${ins ? moneyText(ins.amount, lang) : "-"}.`, `Loss and damage waiver of ${pct}%: ${ins ? moneyText(ins.amount, lang) : "-"}.`) },
+  ];
+  return {
+    v: 1, lang, number: quoteNumber(rentalId), title: t("Contrat de location", "Rental agreement"), createdAt: new Date().toISOString(), sections, blocks: contractBlocks(lang),
+    insurance: { kind: own ? "own_proof" : "waiver", pct, amount: own || !ins ? null : moneyText(ins.amount, lang) },
+    customer: { company: c.customer?.company ?? "", contactName: c.customer?.contactName ?? "", email: c.customer?.email ?? "" }, total: b.total,
+  };
+}
+
+export async function rentalContractPdf(rentalId: string): Promise<{ pdf: Buffer; filename: string }> {
+  const snap = await contractSnapshotData(rentalId);
+  return renderContractPdf(snap);
+}
+
+export async function renderContractPdf(snap: ContractSnapshot): Promise<{ pdf: Buffer; filename: string }> {
+  const { lang } = snap;
+  const t = (fr: string, e: string) => (lang === "en" ? e : fr);
+  const blocks = snap.blocks;
   const pdf = await new Promise<Buffer>((resolve, reject) => {
-    const doc = new PDFDocument({ size: "LETTER", margin: 50, bufferPages: true, info: { Title: `${t("Contrat de location", "Rental agreement")} ${quoteNumber(rentalId)}`, Author: "Arctic Cargo" } });
+    const doc = new PDFDocument({ size: "LETTER", margin: 50, bufferPages: true, info: { Title: `${snap.title} ${snap.number}`, Author: "Arctic Cargo" } });
     const chunks: Buffer[] = [];
     doc.on("data", (x: Buffer) => chunks.push(x));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -109,33 +156,11 @@ export async function rentalContractPdf(rentalId: string): Promise<{ pdf: Buffer
     const section = (s: string) => { doc.moveDown(0.6).font("Helvetica-Bold").fontSize(12).fillColor("#0D1C2C").text(s, 50).moveDown(0.3); };
     doc.fillColor("#0D1C2C").font("Helvetica-Bold").fontSize(22).text("Arctic Cargo");
     doc.font("Helvetica").fontSize(16).text(t("Détails de la location", "Rental details"));
-    doc.fontSize(10).fillColor("#555").text(`${t("Contrat", "Agreement")} ${quoteNumber(rentalId)}`);
-    section(t("Parties", "Parties"));
-    kv(t("Locateur", "Lessor"), "ARCTIC CARGO - 514-416-4500");
-    kv(t("Locataire", "Lessee"), c.customer?.company ?? "");
-    kv(t("Contact", "Contact"), c.customer?.contactName ?? "");
-    kv(t("Téléphone", "Phone"), c.customer?.phone ?? "");
-    kv(t("Courriel", "Email"), c.customer?.email ?? "");
-    kv(t("Adresse du locataire", "Lessee address"), c.customer?.address ?? "");
-    section(t("Remorque et période", "Trailer and period"));
-    kv(t("Remorque", "Trailer"), [c.modelName, c.unit].filter(Boolean).join(" - "));
-    kv(t("Début", "Start"), dateText(c.rental.startAt, lang));
-    kv(t("Fin", "End"), dateText(c.rental.endAt, lang));
-    kv(t("Adresse de livraison", "Delivery address"), c.rental.deliveryAddress);
-    if (c.rental.pickupAddress) kv(t("Adresse de récupération", "Pickup address"), c.rental.pickupAddress);
-    section(t("Prix", "Price"));
-    for (const l of b.lines) kv(label(l, lang) + (l.note ? ` (${l.note})` : ""), moneyText(l.amount, lang));
-    kv("Total", moneyText(b.total, lang));
-    kv(t("Dépôt (non remboursable)", "Deposit (non-refundable)"), moneyText(b.deposit, lang));
-    kv(t("Solde, payable avant le", "Balance, due before"), `${moneyText(b.balance, lang)} - ${dateText(new Date(c.fin.balanceDueAt), lang)}`);
-    section(t("Exonération et assurance", "Waiver and insurance"));
-    if (c.rental.hasInsuranceProof) doc.font("Helvetica").fontSize(10).fillColor("#333").text(t("Le locataire a fourni sa propre preuve d'assurance.", "The lessee has provided their own proof of insurance."), 50);
-    else {
-      const ins = b.lines.find((l) => l.kind === "insurance");
-      const pct = b.rules?.insurancePct ?? 16;
-      doc.font("Helvetica").fontSize(10).fillColor("#333").text(
-        t(`Exonération en cas de pertes ou de dommages de ${pct} % : ${ins ? moneyText(ins.amount, lang) : "-"}.`, `Loss and damage waiver of ${pct}%: ${ins ? moneyText(ins.amount, lang) : "-"}.`), 50,
-      );
+    doc.fontSize(10).fillColor("#555").text(`${t("Contrat", "Agreement")} ${snap.number}`);
+    for (const sec of snap.sections) {
+      section(sec.title);
+      for (const r of sec.rows) kv(r.k, r.v);
+      if (sec.note) doc.font("Helvetica").fontSize(10).fillColor("#333").text(sec.note, 50);
     }
 
     // Contract text, verbatim
@@ -149,7 +174,7 @@ export async function rentalContractPdf(rentalId: string): Promise<{ pdf: Buffer
       else doc.font("Helvetica").fontSize(9.5).fillColor("#222").text(k.text, 50, doc.y, { width: 512, align: "justify" }).moveDown(0.4);
     }
 
-    // Blank signature block (e-signature is not built yet)
+    // Signature block (filled in electronically through the signing page; the signed copy adds a signature page)
     if (doc.y > 560) doc.addPage();
     doc.moveDown(2).font("Helvetica-Bold").fontSize(11).fillColor("#0D1C2C").text("Signatures", 50);
     doc.moveDown(1.5);
@@ -173,7 +198,7 @@ export async function rentalContractPdf(rentalId: string): Promise<{ pdf: Buffer
     }
     doc.end();
   });
-  return { pdf, filename: `${t("Contrat", "Contract")}-${quoteNumber(rentalId)}.pdf` };
+  return { pdf, filename: `${t("Contrat", "Contract")}-${snap.number}.pdf` };
 }
 
 // ── Deposit link: status + send ──────────────────────────────────────────────

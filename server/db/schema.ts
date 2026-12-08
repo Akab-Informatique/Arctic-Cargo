@@ -1,7 +1,13 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uuid, uniqueIndex, numeric,
+  boolean, customType, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uuid, uniqueIndex, numeric,
 } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => "bytea",
+  toDriver: (v) => v,
+  fromDriver: (v) => Buffer.from(v),
+});
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -229,10 +235,63 @@ export const rentals = pgTable("rentals", {
   depositLinkSentTo: text("deposit_link_sent_to"),
   /** Hours of cleaning/transit buffer after this rental; null = global setting. */
   turnaroundHours: integer("turnaround_hours"),
+  /** "Retenue": set when the contract is sent or the rental is created from a request. The trailer stays blocked; never released automatically. */
+  heldAt: ts("held_at"),
+  contractSentAt: ts("contract_sent_at"),
+  contractSignedAt: ts("contract_signed_at"),
+  depositPaidAt: ts("deposit_paid_at"),
+  /** Last "Prolonger": restarts the alert clock. */
+  holdExtendedAt: ts("hold_extended_at"),
+  holdAlertSentAt: ts("hold_alert_sent_at"),
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/** In-portal e-signature of a rental contract. Only the SHA-256 of the link token is stored. */
+export const contractSignatures = pgTable("contract_signatures", {
+  id: id(),
+  rentalId: uuid("rental_id").notNull().references(() => rentals.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  status: text("status", { enum: ["pending", "signed", "cancelled"] }).notNull().default("pending"),
+  lang: text("lang").notNull().default("fr"),
+  recipientEmail: text("recipient_email").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+  /** Frozen contract: displayable content + the generated PDF and its hash. */
+  snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
+  snapshotPdf: bytea("snapshot_pdf").notNull(),
+  snapshotSha256: text("snapshot_sha256").notNull(),
+  codeHash: text("code_hash"),
+  codeExpiresAt: ts("code_expires_at"),
+  codeAttempts: integer("code_attempts").notNull().default(0),
+  codeSends: integer("code_sends").notNull().default(0),
+  codeSentAt: ts("code_sent_at"),
+  proofHash: text("proof_hash"),
+  verifiedAt: ts("verified_at"),
+  signatureId: text("signature_id"),
+  signedAt: ts("signed_at"),
+  signerName: text("signer_name"),
+  signerCompany: text("signer_company"),
+  signerTitle: text("signer_title"),
+  signatureKind: text("signature_kind", { enum: ["drawn", "typed"] }),
+  signaturePng: bytea("signature_png"),
+  signIp: text("sign_ip"),
+  signUserAgent: text("sign_user_agent"),
+  signedPdf: bytea("signed_pdf"),
+  signedPdfSha256: text("signed_pdf_sha256"),
+}, (t) => [uniqueIndex("contract_signatures_token_uq").on(t.tokenHash), index("contract_signatures_rental_idx").on(t.rentalId)]);
+
+export const contractSignatureEvents = pgTable("contract_signature_events", {
+  id: id(),
+  signatureId: uuid("signature_id").notNull().references(() => contractSignatures.id, { onDelete: "cascade" }),
+  at: ts("at").notNull().defaultNow(),
+  event: text("event").notNull(),
+  ip: text("ip").notNull().default(""),
+  userAgent: text("user_agent").notNull().default(""),
+  detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+}, (t) => [index("contract_signature_events_sig_idx").on(t.signatureId, t.at)]);
 
 /** CENTRAL availability table used by the calendar: rentals, maintenance and blocks. */
 export const trailerPeriods = pgTable("trailer_periods", {

@@ -160,9 +160,10 @@ describe("webhook", () => {
     expect(audits[0].detail).toMatchObject({ source: "stripe" });
   });
 
-  it("deposit covered confirms the tentative rental", async () => {
+  it("deposit covered records depositPaidAt; confirmation also needs the signed contract (see contractSignature tests)", async () => {
     const [r] = await t.db.select().from(t.schema.rentals).where(eq(t.schema.rentals.id, rentalId));
-    expect(r.status).toBe("confirmed");
+    expect(r.depositPaidAt).toBeTruthy();
+    expect(r.status).toBe("tentative");
   });
 
   it("ignores unpaid sessions and marks expired sessions", async () => {

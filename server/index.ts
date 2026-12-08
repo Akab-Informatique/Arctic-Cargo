@@ -5,6 +5,7 @@ import { runSeed } from "./db/seed.ts";
 import { createApp } from "./app.ts";
 import { startHoldCleanup } from "./lib/booking.ts";
 import { startBalanceReminders } from "./lib/stripe.ts";
+import { startHoldAlerts } from "./lib/contracts.ts";
 import { startApiLogCleanup } from "./lib/apiKeys.ts";
 import { warnIfTurnstileMissing } from "./lib/turnstile.ts";
 
@@ -13,6 +14,7 @@ await runSeed();
 startHoldCleanup();
 startApiLogCleanup();
 startBalanceReminders();
+startHoldAlerts();
 void warnIfTurnstileMissing();
 
 const host = config.production ? "0.0.0.0" : "127.0.0.1";

@@ -4,11 +4,11 @@ import { and, desc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import Stripe from "stripe";
 import { db, schema } from "../db/index.ts";
 import { bad, HttpError } from "./http.ts";
-import { appUrl, markRequestAccepted } from "./booking.ts";
+import { appUrl } from "./booking.ts";
 import { financeFor, readAllSettings } from "./finance.ts";
 import { parseRecipients, deliverEmail, sendEmail } from "./mailer.ts";
 import { decryptSecret } from "./secrets.ts";
-import { findConflicts, withTrailerLock } from "./scheduling.ts";
+import { syncDepositPaid } from "./contracts.ts";
 
 export type StripeKind = "deposit" | "balance" | "other";
 type SessionRow = typeof schema.stripeCheckoutSessions.$inferSelect;
@@ -291,22 +291,11 @@ async function finalizePayment(p: Paid): Promise<boolean> {
   const [rental] = await db().select().from(schema.rentals).where(eq(schema.rentals.id, p.rentalId));
   if (!rental) return false;
   await auditStripe("payment_add", "rental", p.rentalId, { kind: p.kind, amount, method: "stripe", reference: p.paymentIntent });
-  const fin = (await financeFor([rental])).get(p.rentalId);
-  if (fin && (fin.paymentStatus === "deposit_paid" || fin.paymentStatus === "paid")) {
-    try {
-      const [req] = await db().select().from(schema.bookingRequests).where(and(eq(schema.bookingRequests.rentalId, p.rentalId), inArray(schema.bookingRequests.status, ["new", "expired"])));
-      if (req) await markRequestAccepted(req.id, null);
-      if (rental.status === "tentative") {
-        await withTrailerLock([rental.trailerId], async (tx) => {
-          const conflicts = await findConflicts(tx, { trailerId: rental.trailerId, startAt: rental.startAt, endAt: rental.endAt, kind: "rental", excludeRentalId: rental.id });
-          if (conflicts.length) return;
-          await tx.update(schema.rentals).set({ status: "confirmed", updatedAt: new Date() }).where(and(eq(schema.rentals.id, rental.id), eq(schema.rentals.status, "tentative")));
-          await tx.insert(schema.auditLog).values({ userEmail: "stripe", action: "status", entity: "rental", entityId: rental.id, detail: { source: "stripe", from: "tentative", to: "confirmed" } });
-        });
-      }
-    } catch (e) {
-      console.error("[stripe] confirmation de la location impossible :", e instanceof Error ? e.message : e);
-    }
+  // Deposit covered -> `depositPaidAt`; the rental is confirmed once the contract is also signed (either order).
+  try {
+    await syncDepositPaid(p.rentalId, p.paidAt);
+  } catch (e) {
+    console.error("[stripe] confirmation de la location impossible :", e instanceof Error ? e.message : e);
   }
   await notifyStaffPayment(rental, p.kind, amount, p.paymentIntent);
   return true;
