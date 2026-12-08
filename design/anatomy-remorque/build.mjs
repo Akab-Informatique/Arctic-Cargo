@@ -401,20 +401,20 @@ box("roof.rear", [250 + DX, FAR, ZR], [L, HW, ZT], { tone: "hi" }, { r: 0.5, ext
 box("gutter.front", [10, HW, ZR + 2], [70, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
 box("gutter.rear", [250 + DX, HW, ZR + 2], [L, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
 // rear wall: solid insulated panel around ONE narrow personnel door (opening y -10..70 = 32 in, z 52..242 = 76 in)
-const DOOR_Y0 = -10;
-const DOOR_Y1 = 70;
+const DOOR_Y0 = -40;
+const DOOR_Y1 = 40;
 const DOOR_Z0 = 52;
 const DOOR_Z1 = 242;
 const rearShard = (pts) => `<path class="rm-shard" d="${path3(pts.map(([y, z]) => [L, y, z]), true)}"/>`;
-box("rear.post.near", [L - 12, DOOR_Y1, ZF], [L, HW - 8, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 110, 160, 210, 260].map((z) => at([L, 93.5, z])), { size: 0.4 }) });
+box("rear.post.near", [L - 12, DOOR_Y1, ZF], [L, HW - 8, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 110, 160, 210, 260].map((z) => at([L, 93.5, z])), { size: 0.4 }) + Ln(seg3([[L, 68, ZF + 1], [L, 68, ZR - 1]]), { tone: "faint" }) });
 box("rear.post.far", [L - 12, FAR, ZF], [L, DOOR_Y0, ZR], { tone: "mid" }, {
   r: 0.4,
   extra:
-    Ln(seg3([[L, -55, ZF + 1], [L, -55, ZR - 1]]), { tone: "faint" }) +
+    Ln(seg3([[L, -68, ZF + 1], [L, -68, ZR - 1]]), { tone: "faint" }) +
     Dots([60, 110, 160, 210, 260].map((z) => at([L, -93.5, z])), { size: 0.4 }) +
-    rearShard([[-96, 270], [-70, 270], [-84, 236]]) + rearShard([[-60, 120], [-30, 134], [-24, 96], [-50, 90]]) + rearShard([[-92, 196], [-66, 208], [-78, 160]]),
+    rearShard([[-96, 270], [-76, 270], [-88, 240]]) + rearShard([[-64, 120], [-46, 134], [-42, 96], [-58, 90]]) + rearShard([[-94, 196], [-78, 208], [-86, 160]]),
 });
-box("rear.header", [L - 12, DOOR_Y0, DOOR_Z1], [L, DOOR_Y1, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([-4, 20, 44, 66].map((y) => at([L, y, ZR - 4])), { size: 0.4 }) });
+box("rear.header", [L - 12, DOOR_Y0, DOOR_Z1], [L, DOOR_Y1, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([-34, -12, 12, 34].map((y) => at([L, y, ZR - 4])), { size: 0.4 }) });
 box("rear.sill", [L - 12, DOOR_Y0, ZF], [L, DOOR_Y1, DOOR_Z0], { tone: "mid" }, { r: 0.4, extra: Ln(seg3([[L, DOOR_Y0, 48], [L, DOOR_Y1, 48]]), { tone: "faint" }) });
 // rear bumper, licence plate, tail lights, running lamps
 box("rear.bumper", [296 + DX, -96, 24], [307 + DX, 96, 34], { tone: "lo" }, { r: 0.8, steps: 3 });
@@ -659,8 +659,8 @@ box("conduit.roof", [0, CO.y1 + 4, ZT], [14, HW, ZT + 4], { tone: "mid" }, { r: 
   disc("bld.outlet.b", G.frameAlong([WX1 + 5, 56, GZ + 51], [1, 0, 0]), 0, 1, 3.4, { tone: "lo" }, { steps: 20 });
   cable("cord.bld", [[WX1 + 6, 56, GZ + 51], [-135, 56, GZ + 51], [-135, 64, GZ + 2.4], [-135, 114, GZ + 2.4], [10, 114, GZ + 2.4], [7.4, 107, GZ + 2.4], [7.4, 107, 36]], 1.3, { tone: "mid", bend: 8, shells: [true, false], maxLength: 22, limp: true });
 }
-box("stair.upper", [308 + DX, 4, GZ], [334 + DX, 56, 36], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[12, 21, 30, 39, 48].map((y) => [[309 + DX, y, 36], [333 + DX, y, 36]])), { tone: "faint" }) });
-box("stair.lower", [334 + DX, 4, GZ], [362 + DX, 56, 11], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[12, 21, 30, 39, 48].map((y) => [[335 + DX, y, 11], [361 + DX, y, 11]])), { tone: "faint" }) });
+box("stair.upper", [308 + DX, -26, GZ], [334 + DX, 26, 36], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[-18, -9, 0, 9, 18].map((y) => [[309 + DX, y, 36], [333 + DX, y, 36]])), { tone: "faint" }) });
+box("stair.lower", [334 + DX, -26, GZ], [362 + DX, 26, 11], { tone: "lo", className: "rm-rubber" }, { r: 1.2, steps: 3, bevel: 0.5, extra: Ln(seg3(...[-18, -9, 0, 9, 18].map((y) => [[335 + DX, y, 11], [361 + DX, y, 11]])), { tone: "faint" }) });
 // ---------------------------------------------------------------- thermostat with its set-point dial, on the far wall
 const TS = { x: 168, w: 34, z0: 133, z1: 164 };
 const TX = TS.x - TS.w;
@@ -743,7 +743,7 @@ const groups = R.items.map((item, index) => `<g class="it" data-name="${item.nam
 
 const doors = makeDoors(k, P, L);
 // dimension callout on the door: a thin dimension line along the free edge, ticks at both ends, a leader to the label
-const DIM_Y = -26;
+const DIM_Y = -54;
 const DIM_X = L + 0.4;
 const dimTick = (y, z) => seg3([[DIM_X, y - 3.2, z], [DIM_X, y + 3.2, z]]);
 const dimPath =

@@ -3,7 +3,7 @@
 // for the closed pose, from this one module.
 export function makeDoors(k, P, HX0 = 300) {
   const HX = HX0; // hinge pin x: the outer face of the jamb
-  const HY = 70; // hinge pin y: door right of centre seen from behind, hinges on the right (as on the real trailer)
+  const HY = 40; // hinge pin y: door right of centre seen from behind, hinges on the right (as on the real trailer)
   const Z0 = 52;
   const Z1 = 242; // 76 in tall at 2.5 px per in
   const A0 = 3; // leaf starts this far from the pin (knuckle barrel)
