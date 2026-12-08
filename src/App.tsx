@@ -28,6 +28,7 @@ function RequireAuth() {
 
 const ClaudeConsentPage = lazy(() => import("@/features/claude/ClaudeConsentPage"));
 const PublicBookingPage = lazy(() => import("@/features/public/PublicBookingPage"));
+const ConditionsPage = lazy(() => import("@/features/public/ConditionsPage"));
 const PaymentResultPage = lazy(() => import("@/features/public/PaymentResultPage"));
 const publicFallback = <div className="flex min-h-screen items-center justify-center text-muted-foreground" role="status">…</div>;
 
@@ -36,6 +37,8 @@ function AppRoutes() {
     { path: "/login", element: <LoginPage /> },
     { path: "/reserver", element: <Suspense fallback={publicFallback}><PublicBookingPage lang="fr" /></Suspense> },
     { path: "/book", element: <Suspense fallback={publicFallback}><PublicBookingPage lang="en" /></Suspense> },
+    { path: "/conditions", element: <Suspense fallback={publicFallback}><ConditionsPage lang="fr" /></Suspense> },
+    { path: "/terms", element: <Suspense fallback={publicFallback}><ConditionsPage lang="en" /></Suspense> },
     { path: "/paiement/merci", element: <Suspense fallback={publicFallback}><PaymentResultPage result="thanks" lang="fr" /></Suspense> },
     { path: "/paiement/annule", element: <Suspense fallback={publicFallback}><PaymentResultPage result="cancelled" lang="fr" /></Suspense> },
     { path: "/payment/thanks", element: <Suspense fallback={publicFallback}><PaymentResultPage result="thanks" lang="en" /></Suspense> },

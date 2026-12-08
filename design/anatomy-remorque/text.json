@@ -18,7 +18,7 @@
         "Cordon, conduit, lignes frigorifiques : du groupe à l'évaporateur"
       ]
     ],
-    "caption": "Remorque Arctic Cargo {size}, paroi latérale coupée : hauteur intérieure de 8 pi, essieux tandem, boîte blanche à motif de glace. {weight}Consigne de -18 à 4 °C (le contrôleur affiche aussi les °F, de 39,2 à -0,4) : mode congelé, 24 h de prérefroidissement ; mode réfrigéré, 2 h. Alimentation par la génératrice ou par la prise extérieure d'un bâtiment (câble fourni de 20 pi / 220 V ou de 25 pi / 110 V, entrée NEMA L14-30R ou 14-50R, rallonge orange du client). Une seule porte d'accès à l'arrière, pour une personne (≈ 32 po × 76 po) : on ne charge pas de palette par la porte. Plaque de protection ; marchepied amovible en option. La température affichée vient d'un modèle de refroidissement simple : le même calcul pilote l'affichage, les ventilateurs et l'air froid.",
+    "caption": "Remorque Arctic Cargo {size}, paroi latérale coupée : hauteur intérieure de 8 pi, essieux tandem, boîte blanche à motif de glace. {weight}Consigne de -18 à 4 °C (le contrôleur affiche aussi les °F, de 39,2 à -0,4) : mode congelé, 24 h de prérefroidissement ; mode réfrigéré, 2 h. Alimentation par la génératrice ou par la prise extérieure d'un bâtiment (câble fourni de 20 pi / 220 V ou de 25 pi / 110 V, entrée NEMA L14-30R ou 14-50R, une rallonge incluse). Une seule porte d'accès à l'arrière, pour une personne (≈ 32 po × 76 po) : on ne charge pas de palette par la porte. Plaque de protection ; escalier inclus. La température affichée vient d'un modèle de refroidissement simple : le même calcul pilote l'affichage, les ventilateurs et l'air froid.",
     "power": "Marche",
     "doors": "Porte",
     "off": "groupe arrêté",
@@ -60,7 +60,7 @@
         "Cord, conduit, refrigerant lines: from the generator to the evaporator"
       ]
     ],
-    "caption": "Arctic Cargo trailer {size}, side wall cut away: 8 ft interior height, tandem axles, white box with an ice-shard wrap. {weight}Set point from -18 to 4 °C (the controller also shows °F, 39.2 down to -0.4): frozen mode needs 24 h of pre-cooling, refrigerated mode 2 h. Power comes from the generator or from a building's outdoor outlet (supplied 20 ft 220 V or 25 ft 110 V cable, NEMA L14-30R or 14-50R inlet, the customer's orange extension cord). A single rear access door for one person (≈ 32 in × 76 in): pallets are not loaded through the door. Kick plate; removable step stair optional. The temperature shown comes from a simple cooling model: the same calculation drives the readout, the fans and the cold air.",
+    "caption": "Arctic Cargo trailer {size}, side wall cut away: 8 ft interior height, tandem axles, white box with an ice-shard wrap. {weight}Set point from -18 to 4 °C (the controller also shows °F, 39.2 down to -0.4): frozen mode needs 24 h of pre-cooling, refrigerated mode 2 h. Power comes from the generator or from a building's outdoor outlet (supplied 20 ft 220 V or 25 ft 110 V cable, NEMA L14-30R or 14-50R inlet, one extension cord included). A single rear access door for one person (≈ 32 in × 76 in): pallets are not loaded through the door. Kick plate; stair included. The temperature shown comes from a simple cooling model: the same calculation drives the readout, the fans and the cold air.",
     "power": "Run",
     "doors": "Door",
     "off": "generator off",

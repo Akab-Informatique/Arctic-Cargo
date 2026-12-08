@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, Paperclip, X } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatDate } from "@/lib/format";
@@ -11,6 +12,7 @@ import { Turnstile, usePublicConfig, type TurnstileHandle } from "./Turnstile";
 import { PublicApiError, publicApi, type BookingResponse, type PublicModel, type PublicQuoteResponse } from "./api";
 import { fileProblem } from "./lib";
 import "./i18n.quote";
+import ConditionsContent from "./ConditionsContent";
 import AddressFields, { EMPTY_ADDRESS, type AddressValue } from "./AddressFields";
 import OptionsPicker, { cleanOptions, usePublicOptions } from "./OptionsPicker";
 import { POSTAL_RE, money2, type QuoteInputs } from "./QuotePanel";
@@ -68,7 +70,6 @@ export default function BookingForm(p: Props) {
   const catalog = usePublicOptions();
   const chosenOptions = cleanOptions(p.inputs.options).map((o) => { const c = catalog.find((x) => x.id === o.id); return `${c ? c.name[lang] : o.id}${o.quantity > 1 ? ` × ${o.quantity}` : ""}`; });
   const [v, setV] = useState({
-    email: "",
     deliveryTime: "10:00", notes: "", website: "",
   });
   // Billing follows the delivery address until the customer unticks "same as delivery".
@@ -79,6 +80,7 @@ export default function BookingForm(p: Props) {
   const composed = (a: AddressValue) => [a.street.trim(), a.city.trim(), [a.province, a.postalCode.trim().toUpperCase()].filter(Boolean).join(" "), a.country].filter(Boolean).join(", ");
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [formError, setFormError] = useState<{ code: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -106,8 +108,8 @@ export default function BookingForm(p: Props) {
       if (!val.trim()) r[k] = "required";
     };
     if (s === 0) {
-      req("email", v.email);
-      if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) r.email = "email";
+      req("email", p.inputs.email);
+      if (p.inputs.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.inputs.email.trim())) r.email = "email";
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.deliveryTime)) r.deliveryTime = v.deliveryTime ? "time" : "required";
       if (!billingSame) {
         req("billingStreet", billing.street);
@@ -156,7 +158,7 @@ export default function BookingForm(p: Props) {
     fd.set("company", p.inputs.company.trim());
     fd.set("firstName", p.inputs.firstName.trim());
     fd.set("lastName", p.inputs.lastName.trim());
-    fd.set("email", v.email.trim());
+    fd.set("email", p.inputs.email.trim());
     fd.set("phone", p.inputs.phone.trim());
     fd.set("deliveryStreet", p.inputs.street.trim());
     fd.set("deliveryCity", p.inputs.city.trim());
@@ -283,7 +285,7 @@ export default function BookingForm(p: Props) {
             <p className="mt-2 text-xs text-muted-foreground">{t("pub.form.pickupNote")}</p>
           </div>
           <Field id="f-email" label={t("pub.form.email")} error={errors.email && e_("email")}>
-            <Input {...aria("email")} className={input} type="email" inputMode="email" value={v.email} onChange={set("email")} autoComplete="email" />
+            <Input {...aria("email")} className={input} type="email" inputMode="email" value={p.inputs.email} onChange={(e) => p.onInputs({ ...p.inputs, email: e.target.value })} autoComplete="email" />
           </Field>
           <Field id="f-deliveryTime" label={t("pub.form.deliveryTime")} error={errors.deliveryTime && e_("deliveryTime")}>
             <Input {...aria("deliveryTime")} className={input} type="time" value={v.deliveryTime} onChange={set("deliveryTime")} />
@@ -386,7 +388,7 @@ export default function BookingForm(p: Props) {
             <dd>
               {`${p.inputs.firstName.trim()} ${p.inputs.lastName.trim()}`}{p.inputs.company.trim() ? ` · ${p.inputs.company.trim()}` : ""}
               <br />
-              {v.email} · {p.inputs.phone}
+              {p.inputs.email} · {p.inputs.phone}
             </dd>
             <dt className="font-medium text-navy">{t("pub.form.delivery")}</dt>
             <dd>
@@ -412,8 +414,27 @@ export default function BookingForm(p: Props) {
                 aria-describedby={errors.consent ? "f-consent-err" : undefined}
                 className="mt-0.5 size-5"
               />
-              {t("pub.form.consent")}
+              <span>
+                {t("pub.form.consent", { link: "\u0000", interpolation: { escapeValue: false } }).split("\u0000").flatMap((part, i, a) => [
+                  part,
+                  i < a.length - 1 ? (
+                    <button key={i} type="button" className="font-medium text-navy underline underline-offset-4" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setTermsOpen(true); }}>
+                      {t("pub.form.consentLink")}
+                    </button>
+                  ) : null,
+                ])}
+              </span>
             </label>
+            <Dialog open={termsOpen} onOpenChange={setTermsOpen}>
+              <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>{t("pub.form.conditionsTitle")}</DialogTitle>
+                  <DialogDescription className="sr-only">{t("pub.form.conditionsTitle")}</DialogDescription>
+                </DialogHeader>
+                <ConditionsContent lang={lang} />
+                <a href={lang === "en" ? "/terms" : "/conditions"} target="_blank" rel="noopener" className="text-sm font-medium text-navy underline underline-offset-4">{t("pub.form.conditionsNewTab")}</a>
+              </DialogContent>
+            </Dialog>
             {errors.consent && (
               <p id="f-consent-err" className="mt-1.5 text-sm font-medium text-red-700">
                 {e_("consent")}

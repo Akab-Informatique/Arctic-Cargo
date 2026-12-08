@@ -113,6 +113,13 @@
       "when": 1797400000000,
       "tag": "0015_options_not_included",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0016_stair_included_cord_extra",
+      "breakpoints": true
     }
   ]
 }

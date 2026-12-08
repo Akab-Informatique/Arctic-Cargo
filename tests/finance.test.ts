@@ -116,6 +116,22 @@ describe("api", () => {
     expect(ok.body.total).toBe(500);
   });
 
+  it("accepts null override fields on create and update", async () => {
+    const nulls = { zoneId: null, quoteId: null, turnaroundHours: null, priceOverrides: null, totalOverride: null, totalOverrideReason: null, deliveryAt: null, pickupAt: null };
+    const r = await admin.post("/rentals", { customerId, trailerId: trailerA, startAt: at("2034-03-01T10:00:00"), endAt: at("2034-03-03T10:00:00"), ...nulls });
+    expect(r.status).toBe(201);
+    expect(r.body.totalOverride).toBeNull();
+    const u = await admin.patch(`/rentals/${r.body.id}`, { ...nulls, notes: "x" });
+    expect(u.status).toBe(200);
+    const e = await admin.post("/rentals", { customerId, trailerId: trailerA, startAt: at("2034-04-01T10:00:00"), endAt: at("2034-04-03T10:00:00"), totalOverride: null, totalOverrideReason: "" });
+    expect(e.status).toBe(201);
+    const set = await admin.patch(`/rentals/${r.body.id}`, { totalOverride: 400, totalOverrideReason: "Entente" });
+    expect(set.body.total).toBe(400);
+    const clear = await admin.patch(`/rentals/${r.body.id}`, { totalOverride: null, totalOverrideReason: null });
+    expect(clear.status).toBe(200);
+    expect(clear.body.totalOverride).toBeNull();
+  });
+
   it("uses the per-rental turnaround in conflict detection", async () => {
     const tr = (await admin.post("/trailers", { unitNumber: "F-2" })).body.id;
     const a = await admin.post("/rentals", { customerId, trailerId: tr, startAt: at("2032-01-01T10:00:00"), endAt: at("2032-01-02T10:00:00"), turnaroundHours: 2 });

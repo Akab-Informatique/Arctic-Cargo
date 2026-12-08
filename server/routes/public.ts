@@ -21,6 +21,7 @@ import { configFor, versionRow } from "../lib/pricingVersions.ts";
 import { addDaysKey, torontoDateKey, torontoDayStart } from "../lib/scheduling.ts";
 import { blocking, loadAvailabilityData } from "./schedule.ts";
 import { cleanName, removeFileRow, saveUpload, sniff } from "../lib/files.ts";
+import { contractBlocks } from "../lib/rentalDocs.ts";
 import { holdCapReached, publicEmailAllowed } from "../lib/limits.ts";
 import { loadTurnstile, requireTurnstile } from "../lib/turnstile.ts";
 import { holdHours, insertWithHold, requestWindow, sendCustomerEmail, sendStaffEmail } from "../lib/booking.ts";
@@ -108,6 +109,19 @@ publicRoutes.get("/options", async (c) => {
   const { config: cfg } = await configFor("published");
   return c.json(optionsOf(cfg).filter((o) => o.active).sort((a, b) => a.sortOrder - b.sortOrder)
     .map((o) => ({ id: o.id, name: o.name, description: o.description, price: o.price, billing: o.billing, maxQuantity: o.maxQuantity })));
+});
+
+/** Rental conditions: the client's contract text, verbatim, read-only. Cached in memory (the files only change with a deploy). */
+const conditionsCache = new Map<string, ReturnType<typeof contractBlocks>>();
+publicRoutes.get("/conditions", (c) => {
+  const lang = c.req.query("lang") === "en" ? "en" : "fr";
+  let blocks = conditionsCache.get(lang);
+  if (!blocks) {
+    blocks = contractBlocks(lang);
+    conditionsCache.set(lang, blocks);
+  }
+  c.header("Cache-Control", "public, max-age=3600");
+  return c.json({ lang, blocks });
 });
 
 publicRoutes.get("/models", async (c) => {

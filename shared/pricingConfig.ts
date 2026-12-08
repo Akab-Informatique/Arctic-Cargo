@@ -84,20 +84,11 @@ export type SelectedOption = { id: string; quantity: number };
 
 export const DEFAULT_OPTIONS: PricingOption[] = [
   {
-    id: "extra-stair",
-    name: { fr: "Escalier", en: "Stair" },
-    description: {
-      fr: "Escalier d'accès à la remorque. Non inclus par défaut : ajoutez-le si vous en avez besoin.",
-      en: "Access stair for the trailer. Not included by default: add it if you need it.",
-    },
-    price: 150, billing: "flat", maxQuantity: 2, taxable: true, active: true, sortOrder: 10,
-  },
-  {
     id: "extra-cable",
-    name: { fr: "Rallonge électrique", en: "Extension cord" },
+    name: { fr: "Rallonge supplémentaire (20 pi)", en: "Extra extension cord (20 ft)" },
     description: {
-      fr: "Rallonge pour brancher la remorque au bâtiment (20 pi 220 V ou 25 pi 110 V). Non incluse par défaut : ajoutez-la si vous en avez besoin.",
-      en: "Extension cord to plug the trailer into the building (20 ft 220 V or 25 ft 110 V). Not included by default: add it if you need it.",
+      fr: "Une rallonge est incluse avec la remorque. Ajoutez une rallonge de 20 pi si la prise est plus loin.",
+      en: "One extension cord is included with the trailer. Add a 20 ft extension cord if the outlet is farther away.",
     },
     price: 100, billing: "flat", maxQuantity: 2, taxable: true, active: true, sortOrder: 20,
   },

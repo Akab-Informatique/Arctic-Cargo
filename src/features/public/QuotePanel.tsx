@@ -22,6 +22,8 @@ export interface QuoteInputs {
   lastName: string;
   phone: string;
   company: string;
+  /** Customer email, typed once: shared by the emailed quote box and the booking form. */
+  email: string;
   postalCode: string;
   street: string;
   city: string;
@@ -31,7 +33,7 @@ export interface QuoteInputs {
   options: SelectedOption[];
 }
 
-export const EMPTY_INPUTS: QuoteInputs = { firstName: "", lastName: "", phone: "", company: "", ...EMPTY_ADDRESS, ownInsurance: false, options: [] };
+export const EMPTY_INPUTS: QuoteInputs = { firstName: "", lastName: "", phone: "", company: "", email: "", ...EMPTY_ADDRESS, ownInsurance: false, options: [] };
 
 /** North American numbers accepted in any format: at least 10 digits. */
 export const phoneOk = (s: string) => s.replace(/\D/g, "").length >= 10;
@@ -142,14 +144,14 @@ export default function QuotePanel({ inputs, onInputs, loading, error, result, c
             </div>
           </div>
         ) : result?.outcome === "priced" ? (
-          <QuoteBreakdown quote={result.quote} disclaimer={result.disclaimer} lang={lang} />
+          <QuoteBreakdown quote={result.quote} disclaimer={result.disclaimer} lang={lang} email={inputs.email} onEmail={(email) => onInputs({ ...inputs, email })} />
         ) : null}
       </div>
     </div>
   );
 }
 
-function QuoteBreakdown({ quote: q, disclaimer, lang }: { quote: PublicQuote; disclaimer: string; lang: "fr" | "en" }) {
+function QuoteBreakdown({ quote: q, disclaimer, lang, email, onEmail }: { quote: PublicQuote; disclaimer: string; lang: "fr" | "en"; email: string; onEmail: (v: string) => void }) {
   const { t } = useTranslation();
   const pre = q.lines.filter((l) => l.kind !== "tps" && l.kind !== "tvq");
   const taxes = q.lines.filter((l) => l.kind === "tps" || l.kind === "tvq");
@@ -204,14 +206,13 @@ function QuoteBreakdown({ quote: q, disclaimer, lang }: { quote: PublicQuote; di
         </ul>
         <p className="mt-3 border-t pt-3 text-xs leading-relaxed text-muted-foreground">{disclaimer}</p>
       </div>
-      <EmailQuote quote={q} lang={lang} />
+      <EmailQuote quote={q} lang={lang} email={email} onEmail={onEmail} />
     </div>
   );
 }
 
-function EmailQuote({ quote, lang }: { quote: PublicQuote; lang: "fr" | "en" }) {
+function EmailQuote({ quote, lang, email, onEmail }: { quote: PublicQuote; lang: "fr" | "en"; email: string; onEmail: (v: string) => void }) {
   const { t } = useTranslation();
-  const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "ok" | "invalid" | "rate" | "error" | "captcha">("idle");
   const cfg = usePublicConfig();
   const [tsToken, setTsToken] = useState<string | null>(null);
@@ -249,7 +250,7 @@ function EmailQuote({ quote, lang }: { quote: PublicQuote; lang: "fr" | "en" }) 
           className="h-11 min-w-0 flex-1 bg-white text-base"
           value={email}
           onChange={(e) => {
-            setEmail(e.target.value);
+            onEmail(e.target.value);
             setState("idle");
           }}
         />

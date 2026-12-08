@@ -109,7 +109,11 @@ addTranslations("fr", "translation", {
       pickupSameShort: "Même adresse que la livraison",
       policy:
         "Un dépôt non remboursable de 25 % est exigé à la réservation. Le paiement complet est exigé 48 h avant la date de début de la location. Votre demande n'est confirmée qu'après validation par Arctic Cargo.",
-      consent: "J'ai lu et j'accepte ces conditions.",
+      consent: "J'ai lu et j'accepte les {{link}}.",
+      consentLink: "conditions de location",
+      conditionsTitle: "Conditions de location",
+      conditionsError: "Impossible de charger les conditions pour le moment.",
+      conditionsNewTab: "Ouvrir dans un nouvel onglet",
       removeFile: "Retirer le fichier",
       errors: {
         required: "Ce champ est obligatoire.",
@@ -252,7 +256,11 @@ addTranslations("en", "translation", {
       pickupSameShort: "Same as delivery address",
       policy:
         "A non-refundable 25% deposit is required at booking. Full payment is due 48 hours before the rental start date. Your request is only confirmed once validated by Arctic Cargo.",
-      consent: "I have read and accept these terms.",
+      consent: "I have read and accept the {{link}}.",
+      consentLink: "rental terms",
+      conditionsTitle: "Rental terms",
+      conditionsError: "The terms could not be loaded right now.",
+      conditionsNewTab: "Open in a new tab",
       removeFile: "Remove file",
       errors: {
         required: "This field is required.",

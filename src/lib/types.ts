@@ -534,6 +534,11 @@ export interface BookingRequest {
   phone: string;
   billingAddress: string;
   deliveryAddress: string;
+  deliveryPostalCode?: string;
+  deliveryStreet?: string;
+  deliveryCity?: string;
+  deliveryProvince?: string;
+  deliveryCountry?: string;
   deliveryTime: string;
   pickupAddress: string;
   hasOwnInsurance: boolean;

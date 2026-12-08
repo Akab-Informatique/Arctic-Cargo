@@ -130,8 +130,8 @@ const rentalFields = z.object({
   quoteId: uuidSchema.nullable().optional(),
   hasInsuranceProof: z.boolean().optional(),
   options: z.array(z.object({ id: z.string().min(1).max(64), quantity: z.number().int().min(0).max(100) })).max(50).optional(),
-  totalOverride: z.number().min(0).max(10_000_000).nullable().optional(),
-  totalOverrideReason: z.string().max(500).optional(),
+  totalOverride: z.preprocess((v) => (v === "" ? null : v), z.number().min(0).max(10_000_000).nullable().optional()),
+  totalOverrideReason: z.string().max(500).nullish(),
   priceOverrides: priceOverridesSchema.nullable().optional(),
   turnaroundHours: z.number().int().min(0).max(720).nullable().optional(),
   force: z.boolean().optional(),
@@ -192,13 +192,13 @@ async function linkQuote(quoteId: string | null | undefined, rentalId: string) {
   if (quoteId) await db().update(schema.quotes).set({ rentalId }).where(eq(schema.quotes.id, quoteId));
 }
 
-function overrideColumns(b: { totalOverride?: number | null; totalOverrideReason?: string }) {
+function overrideColumns(b: { totalOverride?: number | null; totalOverrideReason?: string | null }) {
   const out: { totalOverride?: string | null; totalOverrideReason?: string } = {};
   if (b.totalOverride !== undefined) {
     out.totalOverride = b.totalOverride === null ? null : b.totalOverride.toFixed(2);
     out.totalOverrideReason = b.totalOverride === null ? "" : (b.totalOverrideReason ?? "").trim();
     if (b.totalOverride !== null && !out.totalOverrideReason) throw bad("Une raison est requise pour modifier le total manuellement", "override_reason");
-  } else if (b.totalOverrideReason !== undefined) {
+  } else if (b.totalOverrideReason != null) {
     out.totalOverrideReason = b.totalOverrideReason.trim();
   }
   return out;

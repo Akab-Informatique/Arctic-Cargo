@@ -157,7 +157,8 @@ export default function RentalForm() {
   const [start, setStart] = useState(() => toLocalInput(sp.get("start")));
   const [end, setEnd] = useState(() => toLocalInput(sp.get("end")));
   const [deliveryAddress, setDeliveryAddress] = useState(() => (editing ? "" : sp.get("deliveryAddress") ?? ""));
-  const [deliveryAt, setDeliveryAt] = useState(() => at10(toLocalInput(sp.get("start"))));
+  // From a request the start already carries the customer's delivery time; otherwise default to 10:00.
+  const [deliveryAt, setDeliveryAt] = useState(() => (!editing && sp.get("requestId") ? toLocalInput(sp.get("start")) : at10(toLocalInput(sp.get("start")))));
   const [deliveryAssignedTo, setDeliveryAssignedTo] = useState("");
   const [pickupAt, setPickupAt] = useState(() => at10(toLocalInput(sp.get("end"))));
   const [pickupAssignedTo, setPickupAssignedTo] = useState("");
@@ -182,6 +183,20 @@ export default function RentalForm() {
     if (!editing && !insTouched.current && customerFull.data) setPricing((x) => ({ ...x, hasInsurance: !!customerFull.data.insuranceValid }));
   }, [editing, customerFull.data]);
   const touched = useRef({ deliveryAt: false, pickupAt: false });
+  // Prefill delivery (postal code, address, insurance, options) from the booking request / its quote.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    const r = fromRequest.data;
+    if (!r || editing || prefilled.current) return;
+    prefilled.current = true;
+    const qi = (r.quote?.inputs ?? {}) as { postalCode?: string | null; address?: string; hasInsuranceProof?: boolean };
+    const postal = (r.deliveryPostalCode || qi.postalCode || "").trim();
+    const address = qi.address || r.deliveryAddress || "";
+    insTouched.current = true;
+    setPricing((x) => ({ ...x, postalCode: postal, deliveryNote: postal ? address : "", hasInsurance: qi.hasInsuranceProof ?? (r.hasOwnInsurance || !!r.insuranceFileId) }));
+    setDeliveryAddress((a) => a || r.deliveryAddress || "");
+    setOptions((o) => (o.length ? o : keepOptions(r.options ?? [])));
+  }, [fromRequest.data, editing]);
   // prefill the customer from ?customerId= (new rental only)
   const prefillCustomerId = editing ? null : sp.get("customerId");
   const prefillCustomer = useQuery({
@@ -264,11 +279,18 @@ export default function RentalForm() {
     if (overrideNum !== null && (!isFinite(overrideNum) || overrideNum < 0)) return setError(t("pay.amountInvalid"));
     if (overrideNum !== null && !pricing.overrideReason.trim()) return setError(t("price.overrideReasonRequired"));
     const tr = pricing.turnaround.trim();
+    // Empty values are omitted on create; on update null is kept only where it clears a stored value.
+    const zone = pricing.postalCode.trim() ? null : pricing.zoneId || null;
+    const turn = tr === "" ? null : Math.max(0, Math.min(720, Math.round(Number(tr))));
     const pricingBody = {
-      zoneId: pricing.postalCode.trim() ? null : pricing.zoneId || null, ...(pricing.quoteId ? { quoteId: pricing.quoteId } : {}), hasInsuranceProof: pricing.hasInsurance,
-      turnaroundHours: tr === "" ? null : Math.max(0, Math.min(720, Math.round(Number(tr)))),
+      ...(zone !== null || editing ? { zoneId: zone } : {}), ...(pricing.quoteId ? { quoteId: pricing.quoteId } : {}), hasInsuranceProof: pricing.hasInsurance,
+      ...(turn !== null || editing ? { turnaroundHours: turn } : {}),
       ...(can("rentals", "edit") && (editing ? JSON.stringify(pricing.overrides) !== loadedOv.current : Object.keys(pricing.overrides).length > 0) ? { priceOverrides: pricing.overrides } : {}),
-      ...(can("rentals", "edit") ? { totalOverride: overrideNum, totalOverrideReason: overrideNum === null ? null : pricing.overrideReason.trim() } : {}),
+      ...(can("rentals", "edit")
+        ? overrideNum !== null
+          ? { totalOverride: overrideNum, totalOverrideReason: pricing.overrideReason.trim() }
+          : editing ? { totalOverride: null } : {}
+        : {}),
     };
     const body = {
       ...pricingBody,

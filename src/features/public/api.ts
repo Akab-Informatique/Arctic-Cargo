@@ -138,7 +138,10 @@ export interface PublicConfig {
 
 const tsHeader = (token?: string | null): Record<string, string> => (token ? { "X-Turnstile-Token": token } : {});
 
+export interface ConditionBlock { kind: "h1" | "h2" | "p" | "li" | "quote" | "rule"; text: string }
+
 export const publicApi = {
+  conditions: (lang: "fr" | "en") => req<{ lang: string; blocks: ConditionBlock[] }>(`/conditions?lang=${lang}`),
   config: () => req<PublicConfig>("/config"),
   options: () => req<PublicOption[]>("/options"),
   models: () => req<PublicModel[]>("/models"),

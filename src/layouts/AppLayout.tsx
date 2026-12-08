@@ -13,6 +13,7 @@ import "@/features/pricing/i18n";
 import "@/features/claude/i18n.claude";
 import { setLocale, currentLocale } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -159,7 +160,7 @@ export default function AppLayout() {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main id="main" className="mx-auto w-full min-w-0 max-w-[88rem] flex-1 p-4 sm:p-6 lg:p-8"><Outlet /></main>
+        <main id="main" className="mx-auto w-full min-w-0 max-w-[88rem] flex-1 p-4 sm:p-6 lg:p-8"><RouteErrorBoundary><Outlet /></RouteErrorBoundary></main>
       </div>
     </div>
   );

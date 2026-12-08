@@ -316,7 +316,7 @@ export async function buildMcpServer(ctx: McpCtx): Promise<McpServer> {
       adresse: z.string().max(500).optional().describe("Adresse de livraison (peut remplacer le code postal si elle en contient un)"),
       preuve_assurance: z.boolean().optional().describe("Le client fournit sa preuve d'assurance (assurance non facturée)"),
       options: z.array(z.object({ id: z.string().max(64), quantite: z.number().int().min(1).max(100) })).max(50).optional()
-        .describe("Options payantes (id du catalogue, ex. extra-stair = escalier, extra-cable = rallonge électrique; non inclus par défaut) avec quantité; non soumises à l'assurance"),
+        .describe("Options payantes (id du catalogue, ex. extra-cable = rallonge supplémentaire de 20 pi; l'escalier et une rallonge sont déjà inclus) avec quantité; non soumises à l'assurance"),
     }, (a) => quoteTool(ctx, a), false);
   tool("demandes_reservation", "Demandes de réservation", "Demandes de réservation et de rappel reçues du site public, avec l'expiration de la retenue.", "booking_requests.view", {
     statut: z.enum(["new", "accepted", "declined", "cancelled", "expired"]).optional().describe("Statut (« new » = en attente, par défaut)"),

@@ -49,7 +49,7 @@ describe("resolveOptions", () => {
   const base = DEFAULT_PRICING_CONFIG.options!;
   const cfg = { ...DEFAULT_PRICING_CONFIG, options: [...base, { ...base[0], id: "off", active: false }] };
   it("uses catalog prices, rejects unknown, inactive and over-max", () => {
-    expect(resolveOptions(cfg, [{ id: "extra-stair", quantity: 2 }])[0]).toMatchObject({ unitPrice: 150, quantity: 2 });
+    expect(resolveOptions(cfg, [{ id: "extra-cable", quantity: 2 }])[0]).toMatchObject({ unitPrice: 100, quantity: 2 });
     expect(() => resolveOptions(cfg, [{ id: "nope", quantity: 1 }])).toThrow();
     expect(() => resolveOptions(cfg, [{ id: "off", quantity: 1 }])).toThrow();
     expect(() => resolveOptions(cfg, [{ id: "extra-stair", quantity: 3 }])).toThrow();
@@ -92,44 +92,45 @@ describe("options through the API", () => {
   it("seeded in the published version and public list", async () => {
     const r = await anon.get("/public/options");
     expect(r.status).toBe(200);
-    expect(r.body.map((o: { id: string }) => o.id)).toEqual(["extra-stair", "extra-cable"]);
+    expect(r.body.map((o: { id: string }) => o.id)).toEqual(["extra-cable"]);
     expect(r.body[0]).not.toHaveProperty("taxable");
   });
   it("public quote includes option lines; invalid option -> 400", async () => {
     const base = await anon.post("/public/quote", quoteBody());
-    const withOpt = await anon.post("/public/quote", quoteBody([{ id: "extra-stair", quantity: 1 }, { id: "extra-cable", quantity: 2 }]));
+    const withOpt = await anon.post("/public/quote", quoteBody([{ id: "extra-cable", quantity: 2 }]));
     expect(withOpt.status).toBe(200);
     const lines = withOpt.body.quote.lines.filter((l: { kind: string }) => l.kind === "option");
-    expect(lines.map((l: { amount: number }) => l.amount)).toEqual([150, 200]);
-    expect(withOpt.body.quote.total).toBeCloseTo(base.body.quote.total + 350 * 1.14975, 1);
+    expect(lines.map((l: { amount: number }) => l.amount)).toEqual([200]);
+    expect(withOpt.body.quote.total).toBeCloseTo(base.body.quote.total + 200 * 1.14975, 1);
     expect((await anon.post("/public/quote", quoteBody([{ id: "ghost", quantity: 1 }]))).status).toBe(400);
-    expect((await anon.post("/public/quote", quoteBody([{ id: "extra-stair", quantity: 3 }]))).status).toBe(400);
+    expect((await anon.post("/public/quote", quoteBody([{ id: "extra-cable", quantity: 3 }]))).status).toBe(400);
+    expect((await anon.post("/public/quote", quoteBody([{ id: "extra-stair", quantity: 1 }]))).status).toBe(400);
   });
   it("booking request stores options; accept exposes them; rental prices them and staff can edit", async () => {
     const f = new FormData();
     const fields: Record<string, string> = {
       modelId: model, startDate: addDays(60), endDate: addDays(62), company: "Acme", firstName: "J", lastName: "C", email: "opt@acme.example",
       phone: "514-555-7777", deliveryStreet: "2 rue L", deliveryCity: "Laval", deliveryPostalCode: "J7Y 2K1", deliveryProvince: "QC", deliveryCountry: "Canada",
-      deliveryTime: "10:00", hasOwnInsurance: "no", language: "fr", consent: "true", website: "", options: JSON.stringify([{ id: "extra-stair", quantity: 2 }]),
+      deliveryTime: "10:00", hasOwnInsurance: "no", language: "fr", consent: "true", website: "", options: JSON.stringify([{ id: "extra-cable", quantity: 2 }]),
     };
     for (const [k, v] of Object.entries(fields)) f.append(k, v);
     const res = await anon.post("/public/booking-requests", f);
     expect(res.status).toBe(201);
     const list = await admin.get("/booking-requests?status=new");
     const req = list.body.items.find((x: { email: string }) => x.email === "opt@acme.example");
-    expect(req.options).toEqual([{ id: "extra-stair", quantity: 2 }]);
+    expect(req.options).toEqual([{ id: "extra-cable", quantity: 2 }]);
     const acc = await admin.post(`/booking-requests/${req.id}/accept`);
-    expect(acc.body.request.options).toEqual([{ id: "extra-stair", quantity: 2 }]);
+    expect(acc.body.request.options).toEqual([{ id: "extra-cable", quantity: 2 }]);
     const rental = await admin.post("/rentals", {
       customerId: acc.body.customerId, trailerId: trailer, startAt: `${req.startDate}T15:00:00Z`, endAt: `${req.endDate}T15:00:00Z`, options: acc.body.request.options,
     });
     expect(rental.status).toBe(201);
-    expect(rental.body.options).toEqual([{ id: "extra-stair", quantity: 2 }]);
-    expect(rental.body.pricing.lines.find((l: { kind: string }) => l.kind === "option").amount).toBe(300);
+    expect(rental.body.options).toEqual([{ id: "extra-cable", quantity: 2 }]);
+    expect(rental.body.pricing.lines.find((l: { kind: string }) => l.kind === "option").amount).toBe(200);
     const before = rental.body.total;
     const upd = await admin.patch(`/rentals/${rental.body.id}`, { options: [] });
     expect(upd.status).toBe(200);
-    expect(upd.body.total).toBeCloseTo(before - 300 * 1.14975, 1);
+    expect(upd.body.total).toBeCloseTo(before - 200 * 1.14975, 1);
     expect((await admin.patch(`/rentals/${rental.body.id}`, { options: [{ id: "ghost", quantity: 1 }] })).status).toBe(400);
   });
 });
