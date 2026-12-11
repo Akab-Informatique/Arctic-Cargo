@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
-import { DELIVERY_MODES, MODEL_OVERRIDE_KEYS, ROUNDING_RULES } from "@shared/pricingConfig";
+import { DELIVERY_MODES, MODEL_OVERRIDE_KEYS, ROUNDING_RULES, withCardFee } from "@shared/pricingConfig";
 import type { DeliveryConfig, DeliveryMode, ModelOverride, PricingConfig, Rates, RoundingRule, SeasonRange } from "@shared/pricingConfig";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -26,8 +26,9 @@ export function RatesTab({ cfg, set, canEdit }: Props) {
   const { t } = useTranslation();
   const r = cfg.rates;
   const up = (patch: Partial<Rates>) => set({ ...cfg, rates: { ...r, ...patch } });
+  const MONEY = ["weeklyMin", "extraDay", "month", "extraMonth", "cleaning"];
   const num = (k: keyof Rates) => (
-    <Field key={k} label={t(`pricing.rates.${k}`)} htmlFor={`r-${k}`}>
+    <Field key={k} label={t(`pricing.rates.${k}`)} htmlFor={`r-${k}`} hint={MONEY.includes(k) ? t("pricing.rates.billedHint", { price: formatMoney(withCardFee(r[k] as number, r.cardFeePct)) }) : undefined}>
       <NumInput id={`r-${k}`} value={r[k] as number} disabled={!canEdit} onChange={(n) => up({ [k]: n } as Partial<Rates>)} />
     </Field>
   );
@@ -126,7 +127,7 @@ export function DeliveryTab({ cfg, set, canEdit, marker }: Props & { marker: { l
       </Panel>
       <Panel title={t("pricing.delivery.zonesTitle")}>
         <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-          <ZonesEditor delivery={d} onChange={(next) => set({ ...cfg, delivery: next })} canEdit={canEdit} marker={marker} />
+          <ZonesEditor cardFeePct={cfg.rates.cardFeePct} delivery={d} onChange={(next) => set({ ...cfg, delivery: next })} canEdit={canEdit} marker={marker} />
         </Suspense>
       </Panel>
     </div>

@@ -21,7 +21,7 @@ addTranslations("fr", "translation", {
     rates: {
       title: "Tarifs de location", weeklyMin: "Location minimale, 1 à 7 jours ($)", extraDay: "Jour supplémentaire après 7 jours ($)", month: "Premier mois, 30 jours ($)",
       extraMonth: "Mois supplémentaire ($)", cleaning: "Nettoyage ($)", insurancePct: "Assurance (% de la location)", depositPct: "Dépôt non remboursable (%)",
-      balanceHoursBeforeStart: "Solde dû (heures avant le début)", taxesEnabled: "Appliquer les taxes", tpsPct: "TPS (%)", tvqPct: "TVQ (%)", rounding: "Arrondi", cardFeePct: "Majoration frais de carte (%)", cardFeeHelp: "Interne : déjà incluse dans tous les prix calculés, jamais affichée aux clients. Ne s'applique pas aux prix saisis à la main.",
+      balanceHoursBeforeStart: "Solde dû (heures avant le début)", taxesEnabled: "Appliquer les taxes", tpsPct: "TPS (%)", tvqPct: "TVQ (%)", rounding: "Arrondi", cardFeePct: "Majoration frais de carte (%)", cardFeeHelp: "Incluse dans tous les prix calculés (location, nettoyage, livraison, options), jamais affichée comme ligne. Ne s'applique pas aux prix modifiés à la main.", billedHint: "Prix facturé au client : {{price}}",
       roundingHelp: "S'applique à la location et à la livraison, avant les taxes.",
       roundings: { none: "Aucun", dollar: "Au dollar", five: "Aux 5 $", ten: "Aux 10 $" },
     },
@@ -92,7 +92,7 @@ addTranslations("en", "translation", {
     rates: {
       title: "Rental rates", weeklyMin: "Minimum rental, 1 to 7 days ($)", extraDay: "Extra day after 7 days ($)", month: "First month, 30 days ($)",
       extraMonth: "Extra month ($)", cleaning: "Cleaning ($)", insurancePct: "Insurance (% of rental)", depositPct: "Non-refundable deposit (%)",
-      balanceHoursBeforeStart: "Balance due (hours before start)", taxesEnabled: "Apply taxes", tpsPct: "GST (%)", tvqPct: "QST (%)", rounding: "Rounding", cardFeePct: "Card fee markup (%)", cardFeeHelp: "Internal: already included in every computed price, never shown to customers. Does not apply to manually typed prices.",
+      balanceHoursBeforeStart: "Balance due (hours before start)", taxesEnabled: "Apply taxes", tpsPct: "GST (%)", tvqPct: "QST (%)", rounding: "Rounding", cardFeePct: "Card fee markup (%)", cardFeeHelp: "Included in every computed price (rental, cleaning, delivery, options), never shown as a line. Does not apply to manually edited prices.", billedHint: "Price billed to the customer: {{price}}",
       roundingHelp: "Applies to the rental and delivery amounts, before taxes.",
       roundings: { none: "None", dollar: "To the dollar", five: "To $5", ten: "To $10" },
     },

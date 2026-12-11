@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import "./i18n.options";
 
 /** Options of the published pricing version (staff-accessible). */
-export function useOptionsCatalog(): PricingOption[] {
+export function useOptionsCatalog(): (PricingOption & { finalPrice: number })[] {
   const q = useQuery({ queryKey: ["pricing", "options-catalog"], queryFn: api.pricing.optionsCatalog, staleTime: 60_000 });
   return q.data ?? [];
 }
@@ -46,7 +46,7 @@ export function RentalOptionsEditor({ value, onChange, locked }: { value: Select
       <legend className="mb-1 text-sm font-medium">{t("rentalOptions.title")}</legend>
       {rows.map((o) => {
         const n = qty(o.id);
-        const price = `${formatMoney(o.price)} ${o.billing === "per_day" ? t("rentalOptions.perDay") : t("rentalOptions.perRental")}`;
+        const price = `${formatMoney(o.finalPrice)} ${o.billing === "per_day" ? t("rentalOptions.perDay") : t("rentalOptions.perRental")}`;
         const label = (
           <span className="min-w-0 flex-1 text-sm">
             <span className="block font-medium">{o.name[lang]}{!o.active ? <span className="font-normal text-muted-foreground"> ({t("rentalOptions.inactive")})</span> : null}</span>

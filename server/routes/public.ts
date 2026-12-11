@@ -17,7 +17,7 @@ import { readAllSettings } from "../lib/finance.ts";
 import { normalizePostalCode } from "../lib/geo.ts";
 import { PROVINCES, composeAddress, countryField, provinceField } from "../lib/address.ts";
 import { computeQuote, emailQuote, publicQuote, saveCallbackLead, saveQuote } from "../lib/quotes.ts";
-import { optionsOf } from "../../shared/pricingConfig.ts";
+import { optionsOf, withCardFee } from "../../shared/pricingConfig.ts";
 import { configFor, versionRow } from "../lib/pricingVersions.ts";
 import { addDaysKey, torontoDateKey, torontoDayStart } from "../lib/scheduling.ts";
 import { blocking, loadAvailabilityData } from "./schedule.ts";
@@ -109,7 +109,7 @@ async function firstPhoto(modelId: string) {
 publicRoutes.get("/options", async (c) => {
   const { config: cfg } = await configFor("published");
   return c.json(optionsOf(cfg).filter((o) => o.active).sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((o) => ({ id: o.id, name: o.name, description: o.description, price: o.price, billing: o.billing, maxQuantity: o.maxQuantity })));
+    .map((o) => ({ id: o.id, name: o.name, description: o.description, price: withCardFee(o.price, cfg.rates.cardFeePct), billing: o.billing, maxQuantity: o.maxQuantity }))); // price = what is billed (markup included)
 });
 
 /** Rental conditions: the client's contract text, verbatim, read-only. Cached in memory (the files only change with a deploy). */

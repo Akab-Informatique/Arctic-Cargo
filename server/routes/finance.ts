@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db, schema } from "../db/index.ts";
 import { audit, hasPermission, requireAuth, requirePermission, type Env } from "../lib/auth.ts";
 import { HttpError, bad, isoDate, notFound, param, readJson, readQuery, uuidSchema } from "../lib/http.ts";
-import { optionsOf, type PricingConfig } from "../../shared/pricingConfig.ts";
+import { optionsOf, withCardFee, type PricingConfig } from "../../shared/pricingConfig.ts";
 import { normalizePostalCode } from "../lib/geo.ts";
 import {
   discardDraft, draftRow, listVersions, pricingConfigSchema, publishDraft, publishedConfig, publishedRow, saveDraft, versionJson, versionRow,
@@ -132,7 +132,7 @@ pricingRoutes.get("/options-catalog", requireAuth, async (c) => {
     throw new HttpError(403, "Permission refusée", "forbidden");
   }
   const { config: cfg } = await publishedConfig();
-  return c.json(optionsOf(cfg).sort((a, b) => a.sortOrder - b.sortOrder));
+  return c.json(optionsOf(cfg).sort((a, b) => a.sortOrder - b.sortOrder).map((o) => ({ ...o, finalPrice: withCardFee(o.price, cfg.rates.cardFeePct) })));
 });
 
 pricingRoutes.get("/quotes/:id", requireAuth, async (c) => {

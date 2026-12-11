@@ -4,7 +4,9 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "@geoman-io/leaflet-geoman-free";
 import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
+import { withCardFee } from "@shared/pricingConfig";
 import type { DeliveryConfig, DeliveryZone, ZoneGeometry } from "@shared/pricingConfig";
+import { formatMoney } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +18,7 @@ import { freehandToPolygon, geometryBounds, ringsToGeometry } from "./geoDraw";
 import "./i18n.zones";
 
 type Props = {
+  cardFeePct?: number;
   delivery: DeliveryConfig;
   onChange: (next: DeliveryConfig) => void;
   canEdit: boolean;
@@ -38,7 +41,7 @@ function geometryToLatLngs(g: ZoneGeometry) {
   return L.GeoJSON.coordsToLatLngs(g.coordinates as never, g.type === "Polygon" ? 1 : 2);
 }
 
-export default function ZonesEditor({ delivery, onChange, canEdit, marker }: Props) {
+export default function ZonesEditor({ delivery, onChange, canEdit, marker, cardFeePct }: Props) {
   const { t, i18n } = useTranslation();
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -203,7 +206,7 @@ export default function ZonesEditor({ delivery, onChange, canEdit, marker }: Pro
         pmIgnore: !edit,
       } as L.PolylineOptions) as ZoneLayer;
       poly._zoneId = z.id;
-      poly.bindTooltip(t("zones.tooltip", { name: z.name, fee: z.fee }), { sticky: true });
+      poly.bindTooltip(t("zones.tooltip", { name: z.name, fee: withCardFee(z.fee, cardFeePct) }), { sticky: true });
       poly.on("click", () => {
         if (!edit || !map.pm.globalDrawModeEnabled()) setSelectedId(z.id);
       });
@@ -219,7 +222,7 @@ export default function ZonesEditor({ delivery, onChange, canEdit, marker }: Pro
       const b = g.getBounds();
       if (b.isValid()) map.fitBounds(b, { padding: [30, 30], maxZoom: 10 });
     }
-  }, [delivery.zones, selectedId, t, canEdit]);
+  }, [delivery.zones, selectedId, t, canEdit, cardFeePct]);
 
   // Simulator marker
   useEffect(() => {
@@ -370,7 +373,7 @@ export default function ZonesEditor({ delivery, onChange, canEdit, marker }: Pro
               >
                 <span className="size-4 shrink-0 rounded border" style={{ background: z.color }} aria-hidden />
                 <span className="min-w-0 flex-1 truncate font-medium">{z.name}</span>
-                <span className="shrink-0 tabular-nums text-muted-foreground">{z.fee} $</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">{formatMoney(withCardFee(z.fee, cardFeePct))}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">P{z.priority}</span>
                 {!z.geometry && <Badge variant="outline">{t("zones.toDraw")}</Badge>}
                 <Badge variant={z.active ? "secondary" : "outline"}>{z.active ? t("zones.active") : t("zones.inactive")}</Badge>
@@ -394,6 +397,7 @@ export default function ZonesEditor({ delivery, onChange, canEdit, marker }: Pro
               <div className="grid gap-1.5">
                 <Label htmlFor="zone-fee">{t("zones.fee")}</Label>
                 <Input id="zone-fee" type="number" min={0} step="0.01" value={selected.fee} onChange={(e) => patchZone(selected.id, { fee: num(e.target.value) })} />
+                <p className="text-xs text-muted-foreground">{t("zones.billed", { price: formatMoney(withCardFee(selected.fee, cardFeePct)) })}</p>
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="zone-priority">{t("zones.priority")}</Label>

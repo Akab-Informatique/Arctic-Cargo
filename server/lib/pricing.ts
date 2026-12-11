@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withCardFee } from "../../shared/pricingConfig.ts";
 
 // Pricing engine: pure functions, all arithmetic in integer cents.
 //
@@ -178,7 +179,7 @@ export function computePrice(input: PriceInput): PriceBreakdown {
   const r = input.rules;
   const days = billableDays(input.startAt, input.endAt);
   const fee = r.cardFeePct ?? 0;
-  const mk = (c: number) => (fee ? Math.round((c * (100 + fee)) / 100) : c); // card-fee markup, rounded to the cent
+  const mk = (c: number) => Math.round(withCardFee(dollars(c), fee) * 100); // card-fee markup (same helper as every screen), rounded to the cent
   const rawBase = rentalBaseCents(days, r);
   // Markup applied per line (amounts and unit amounts), so every displayed line adds up to the total.
   const baseLines: PriceLine[] = rawBase.lines.map((l) => ({ ...l, unitAmount: dollars(mk(cents(l.unitAmount))), amount: dollars(mk(cents(l.amount))) }));

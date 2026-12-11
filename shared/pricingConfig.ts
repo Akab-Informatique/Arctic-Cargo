@@ -105,6 +105,14 @@ export const DEFAULT_OPTIONS: PricingOption[] = [
   },
 ];
 
+/** Default card-fee markup (%) when a stored version predates the setting. */
+export const DEFAULT_CARD_FEE_PCT = 3;
+/** Price the customer actually pays for an entered (base) amount: markup included, rounded to the cent. Single source for the engine and every screen. */
+export const withCardFee = (amount: number, feePct: number | undefined = DEFAULT_CARD_FEE_PCT): number => {
+  const c = Math.round(amount * 100);
+  return (feePct ? Math.round((c * (100 + feePct)) / 100) : c) / 100;
+};
+
 export type PricingConfig = {
   rates: Rates;
   modelOverrides: Record<string, ModelOverride>; // by trailer model id

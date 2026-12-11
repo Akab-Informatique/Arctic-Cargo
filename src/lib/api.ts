@@ -255,7 +255,7 @@ export const api = {
   },
   pricing: {
     quote: (b: QuoteInput) => post<Quote>("/pricing/quote", b),
-    optionsCatalog: () => get<PricingOption[]>("/pricing/options-catalog"),
+    optionsCatalog: () => get<(PricingOption & { finalPrice: number })[]>("/pricing/options-catalog"),
     config: () => get<{ published: PricingVersion; draft: PricingVersion | null }>("/pricing/config"),
     saveDraft: (data: PricingConfig, notes?: string) => put<PricingVersion>("/pricing/draft", { data, notes }),
     discardDraft: () => del("/pricing/draft"),

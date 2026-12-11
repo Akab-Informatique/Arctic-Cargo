@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { OPTION_BILLINGS, optionsOf } from "@shared/pricingConfig";
+import { OPTION_BILLINGS, optionsOf, withCardFee } from "@shared/pricingConfig";
 import type { OptionBilling, PricingConfig, PricingOption } from "@shared/pricingConfig";
+import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +62,7 @@ export function OptionsTab({ cfg, set, canEdit }: Props) {
                   <Field label={t("pricing.options.id")} htmlFor={`o-id-${i}`}>
                     <Input id={`o-id-${i}`} value={x.id} readOnly disabled className="font-mono text-xs" />
                   </Field>
-                  <Field label={t("pricing.options.price")} htmlFor={`o-p-${i}`}>
+                  <Field label={t("pricing.options.price")} htmlFor={`o-p-${i}`} hint={t("pricing.options.billed", { price: formatMoney(withCardFee(x.price, cfg.rates.cardFeePct)) })}>
                     <NumInput id={`o-p-${i}`} value={x.price} disabled={!canEdit} onChange={(n) => upd(i, { price: n })} />
                   </Field>
                   <Field label={t("pricing.options.billing")} htmlFor={`o-b-${i}`}>
