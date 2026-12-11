@@ -25,6 +25,7 @@ import { cleanName, removeFileRow, saveUpload, sniff } from "../lib/files.ts";
 import { contractBlocks } from "../lib/rentalDocs.ts";
 import { holdCapReached, publicEmailAllowed } from "../lib/limits.ts";
 import { loadTurnstile, requireTurnstile } from "../lib/turnstile.ts";
+import { sendLoginLink } from "../lib/customerAuth.ts";
 import { holdHours, insertWithHold, requestWindow, sendCustomerEmail, sendStaffEmail } from "../lib/booking.ts";
 
 export const publicRoutes = new Hono();
@@ -315,6 +316,9 @@ const bookingBody = z.object({
   notes: str(2000).default(""),
   language: z.enum(["fr", "en"]).default("fr"),
   consent: z.enum(["true", "on", "yes", "1"], { error: "Le consentement est requis" }),
+  /** Optional "Créer mon compte": a sign-in link is emailed (the account exists once the email is confirmed by clicking it). */
+  createAccount: z.enum(["true", "on", "yes", "1", "false", "no", "0", ""]).default("false").transform((v) => ["true", "on", "yes", "1"].includes(v)),
+  // Section 7 plugs the optional marketing-consent checkbox here (field `marketingConsent`, column booking_requests.marketing_consent).
 });
 
 publicRoutes.post("/booking-requests", async (c) => {
@@ -431,8 +435,14 @@ publicRoutes.post("/booking-requests", async (c) => {
     console.error("[booking] courriel impossible :", e);
   }
   const r = row!;
+  let accountLinkSent = false;
+  if (b.createAccount && rateLimit(`acct-link-email:${r.email}`, 3, 3600_000)) {
+    rateHit(`acct-link-email:${r.email}`);
+    accountLinkSent = await sendLoginLink(r.email, b.language, ip(c)).catch((e) => { console.error("[account] lien de connexion impossible :", e instanceof Error ? e.message : e); return false; });
+  }
   return c.json({
     ok: true,
+    accountLinkSent,
     outcome: r.type === "booking" ? "held" : "callback",
     priceHidden: requestOnly,
     holdHours: r.type === "booking" ? holdHours(settings) : null,

@@ -122,7 +122,7 @@ ${p.kind === "deposit" ? `<p style="font-size:13px;color:#555">${esc(en ? "The 2
 
 // ── Checkout session creation ────────────────────────────────────────────────
 export type CreateLinkOpts = {
-  rentalId: string; kind: StripeKind; amount?: number; source: "staff" | "accept" | "auto"; userId: string | null; reminder?: boolean; sendMail?: boolean;
+  rentalId: string; kind: StripeKind; amount?: number; source: "staff" | "accept" | "auto" | "customer"; userId: string | null; reminder?: boolean; sendMail?: boolean;
   /** Recipient chosen by staff (defaults to the customer email). */
   toEmail?: string;
   /** Whole remaining invoice (kind "balance"). */

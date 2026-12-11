@@ -19,6 +19,8 @@ import { ModelCards } from "./ModelCards";
 import { PlugNote } from "./PlugNote";
 import ResultCard from "./ResultCard";
 import BookingForm from "./BookingForm";
+import { accountApi, type AccountPrefill } from "@/features/account/api";
+import "@/features/account/i18n";
 import QuotePanel, { EMPTY_INPUTS, quoteReady, type QuoteInputs } from "./QuotePanel";
 
 function useDocMeta(title: string, description: string) {
@@ -67,6 +69,27 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
   const [done, setDone] = useState<BookingResponse | null>(null);
   const [formKey, setFormKey] = useState(0);
   const [qin, setQin] = useState<QuoteInputs>(EMPTY_INPUTS);
+  const [emailKnown, setEmailKnown] = useState(false);
+  // Signed-in customer: details prefilled (and "Recommander" re-opens a previous rental with new dates).
+  const meQ = useQuery({ queryKey: ["acct", "me"], queryFn: accountApi.me, retry: false, staleTime: 60_000, enabled: !embed });
+  const account = meQ.data ?? null;
+  const prefilled = useRef(false);
+  const reorderId = params.get("reorder");
+  const [reorderBanner, setReorderBanner] = useState(false);
+  const fromPrefill = (a: { email: string }, pf: AccountPrefill | null | undefined): Partial<QuoteInputs> => ({ ...(pf ?? {}), email: a.email });
+  useEffect(() => {
+    if (!account || prefilled.current) return;
+    prefilled.current = true;
+    setQin((q) => (q.firstName || q.lastName || q.street ? { ...q, email: q.email || account.email } : { ...q, ...fromPrefill(account, account.prefill) }));
+  }, [account]);
+  const reorderQ = useQuery({ queryKey: ["acct", "reorder", reorderId], queryFn: () => accountApi.reorder(reorderId!), enabled: !!account && !!reorderId, retry: false, staleTime: Infinity });
+  useEffect(() => {
+    const d = reorderQ.data;
+    if (!d || !account) return;
+    setQin((q) => ({ ...q, ...fromPrefill(account, d.prefill), options: d.options }));
+    setReorderBanner(true);
+    setParams((prev) => { const n = new URLSearchParams(prev); if (d.modelId) n.set("model", d.modelId); n.delete("reorder"); return n; }, { replace: true });
+  }, [reorderQ.data, account, setParams]);
   // Debounced copy of every typed field: the quote is only requested once the person stops typing.
   const [deb, setDeb] = useState<QuoteInputs>(EMPTY_INPUTS);
   useEffect(() => {
@@ -280,6 +303,11 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
             {done.request.email}
           </dd>
         </dl>
+        {done.accountLinkSent ? (
+          <p className="mx-auto mt-5 max-w-md rounded-lg bg-[#EEF6FC] p-4 text-sm text-navy" role="status">
+            {t("acct.book.linkSent", { email: done.request.email })}
+          </p>
+        ) : null}
         <p className="mt-5 text-sm text-muted-foreground">{t("pub.done.note")}</p>
         <Button
           type="button"
@@ -300,6 +328,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
     body = (
       <>
         <div className={stage === "form" ? "hidden" : "space-y-12"}>
+          {reorderBanner && <p role="status" className="rounded-lg border-l-4 border-navy bg-[#EEF6FC] p-4 text-sm font-medium text-navy">{t("acct.book.reorderBanner")}</p>}
           <section aria-labelledby="pub-models-h">
             <h2 id="pub-models-h" className="mb-4 text-xl font-semibold text-navy">
               {t("pub.stepModel")}
@@ -405,6 +434,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
               data={availQ.data && availQ.data.start === start && availQ.data.end === end ? availQ.data : undefined}
               onRetry={() => void availQ.refetch()}
               onBook={() => {
+                setEmailKnown(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(qin.email.trim()));
                 setStage("form");
                 setTimeout(toTop, 30);
               }}
@@ -425,6 +455,8 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
               end={end}
               days={days}
               onBack={backToCalendar}
+              account={account ? { email: account.email } : null}
+              emailKnown={emailKnown}
               onDone={(r) => {
                 setDone(r);
                 setStage("done");

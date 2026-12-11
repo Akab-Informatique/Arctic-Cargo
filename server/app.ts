@@ -20,6 +20,7 @@ import { claudeRoutes } from "./routes/claude.ts";
 import { backupRoutes } from "./routes/backup.ts";
 import { stripeRoutes } from "./routes/stripe.ts";
 import { rentalContractRoutes, signRoutes } from "./routes/contracts.ts";
+import { accountRoutes } from "./routes/account.ts";
 import { mcpRoutes } from "./routes/mcp.ts";
 import { apiKeyAuth } from "./lib/apiKeys.ts";
 import { csrfProtection, securityHeaders } from "./lib/security.ts";
@@ -67,6 +68,7 @@ export function createApp() {
   api.route("/api-log", apiLogRoutes);
   api.route("/integrations", integrationsRoutes);
   api.route("/stripe", stripeRoutes);
+  api.route("/account", accountRoutes);
   api.route("/claude", claudeRoutes);
   api.route("/admin/backup", backupRoutes);
   api.notFound((c) => c.json({ error: "Introuvable", code: "not_found" }, 404));

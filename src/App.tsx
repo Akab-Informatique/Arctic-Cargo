@@ -5,6 +5,8 @@ const PortalApp = lazy(() => import("@/PortalApp"));
 const PublicBookingPage = lazy(() => import("@/features/public/PublicBookingPage"));
 const ConditionsPage = lazy(() => import("@/features/public/ConditionsPage"));
 const PaymentResultPage = lazy(() => import("@/features/public/PaymentResultPage"));
+const CustomerAccountPage = lazy(() => import("@/features/account/CustomerAccountPages").then((m) => ({ default: m.CustomerAccountPage })));
+const CustomerSignInPage = lazy(() => import("@/features/account/CustomerAccountPages").then((m) => ({ default: m.CustomerSignInPage })));
 const SigningPage = lazy(() => import("@/features/signing/SigningPage"));
 const publicFallback = <div className="flex min-h-screen items-center justify-center text-muted-foreground" role="status">…</div>;
 
@@ -20,6 +22,10 @@ function AppRoutes() {
     { path: "/payment/cancelled", element: <Suspense fallback={publicFallback}><PaymentResultPage result="cancelled" lang="en" /></Suspense> },
     { path: "/signer/:token", element: <Suspense fallback={publicFallback}><SigningPage lang="fr" /></Suspense> },
     { path: "/sign/:token", element: <Suspense fallback={publicFallback}><SigningPage lang="en" /></Suspense> },
+    { path: "/compte", element: <Suspense fallback={publicFallback}><CustomerAccountPage lang="fr" /></Suspense> },
+    { path: "/compte/connexion", element: <Suspense fallback={publicFallback}><CustomerSignInPage lang="fr" /></Suspense> },
+    { path: "/my-account", element: <Suspense fallback={publicFallback}><CustomerAccountPage lang="en" /></Suspense> },
+    { path: "/my-account/signin", element: <Suspense fallback={publicFallback}><CustomerSignInPage lang="en" /></Suspense> },
     { path: "*", element: <Suspense fallback={publicFallback}><PortalApp /></Suspense> },
   ]);
 }

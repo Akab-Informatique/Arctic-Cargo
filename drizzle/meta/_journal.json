@@ -169,6 +169,13 @@
       "when": 1798200000000,
       "tag": "0023_options_padlock_cord_unlimited",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0024_customer_accounts",
+      "breakpoints": true
     }
   ]
 }

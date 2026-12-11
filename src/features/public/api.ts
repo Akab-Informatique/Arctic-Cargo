@@ -33,6 +33,7 @@ export interface BookingResponse {
   holdHours: number | null;
   reference: string;
   quote?: { number: string } | null;
+  accountLinkSent?: boolean;
   request: { modelName: string; startDate: string; endDate: string; days: number; company: string; contactName: string; email: string };
 }
 export interface QuoteLine {

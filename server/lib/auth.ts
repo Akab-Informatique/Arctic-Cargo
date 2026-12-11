@@ -105,7 +105,7 @@ export async function loadSession(c: Context): Promise<AuthCtx | null> {
   if (!row) return null;
   const now = Date.now();
   const { session, user, role } = row;
-  if (session.expiresAt.getTime() <= now || now - session.lastSeenAt.getTime() > SESSION_IDLE_MS || !user.active) {
+  if (session.expiresAt.getTime() <= now || now - session.lastSeenAt.getTime() > SESSION_IDLE_MS || !user.active || user.kind !== "staff") {
     await db().delete(schema.sessions).where(eq(schema.sessions.id, id));
     return null;
   }

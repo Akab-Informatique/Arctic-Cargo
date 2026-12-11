@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Phone } from "lucide-react";
+import { Phone, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PHONE_DISPLAY, PHONE_HREF } from "./lib";
 
@@ -47,6 +47,14 @@ export default function PublicLayout({ embed, children, langPaths }: { embed: bo
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <img src="/logo.png" alt="Arctic Cargo" width={156} height={111} decoding="async" className="h-10 w-auto sm:h-12" />
             <div className="flex items-center gap-2 sm:gap-4">
+              <Link
+                to={lang === "en" ? "/my-account" : "/compte"}
+                aria-label={t("pub.account")}
+                className="flex h-11 items-center gap-2 rounded-md px-2 text-sm font-medium outline-none hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-primary sm:px-3"
+              >
+                <UserRound className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{t("pub.account")}</span>
+              </Link>
               <a
                 href={PHONE_HREF}
                 aria-label={`${t("pub.phoneLabel")} ${PHONE_DISPLAY}`}

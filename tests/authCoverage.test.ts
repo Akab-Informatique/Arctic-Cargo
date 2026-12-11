@@ -9,6 +9,7 @@ afterAll(async () => { await t.closeDb(); });
 const PUBLIC = [
   /^GET \/api\/health$/, /^POST \/api\/auth\/(login|totp|logout)$/, /^GET \/api\/auth\/me$/,
   /^[A-Z]+ \/api\/public\//, /^[A-Z]+ \/api\/sign\//, /^POST \/api\/stripe\/webhook$/,
+  /^POST \/api\/account\/(login-link|verify|logout)$/,
 ];
 const UUID = "11111111-1111-4111-8111-111111111111";
 

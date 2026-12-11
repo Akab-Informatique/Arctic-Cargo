@@ -81,6 +81,45 @@ export const sessions = pgTable("sessions", {
   expiresAt: ts("expires_at").notNull(),
 }, (t) => [index("sessions_user_idx").on(t.userId), index("sessions_expires_idx").on(t.expiresAt)]);
 
+/**
+ * Customer accounts (client portal): a user type SEPARATE from staff `users` (own tables, own cookie, never accepted by staff routes).
+ * The account is created the first time its email is confirmed (magic link); it sees the data whose email matches that confirmed email.
+ */
+export const customerAccounts = pgTable("customer_accounts", {
+  id: id(),
+  email: text("email").notNull(), // stored lower-case
+  name: text("name").notNull().default(""),
+  language: text("language").notNull().default("fr"),
+  /** Hook for the marketing consent checkbox (section 7), not used yet. */
+  marketingConsent: boolean("marketing_consent").notNull().default(false),
+  marketingConsentAt: ts("marketing_consent_at"),
+  lastLoginAt: ts("last_login_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [uniqueIndex("customer_accounts_email_uq").on(t.email)]);
+
+export const customerSessions = pgTable("customer_sessions", {
+  id: text("id").primaryKey(), // sha256 of the cookie token
+  accountId: uuid("account_id").notNull().references(() => customerAccounts.id, { onDelete: "cascade" }),
+  ip: text("ip").notNull().default(""),
+  userAgent: text("user_agent").notNull().default(""),
+  createdAt: createdAt(),
+  lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+}, (t) => [index("customer_sessions_account_idx").on(t.accountId), index("customer_sessions_expires_idx").on(t.expiresAt)]);
+
+/** Magic-link tokens: only the SHA-256 is stored; single use; short expiry. */
+export const customerLoginTokens = pgTable("customer_login_tokens", {
+  id: id(),
+  tokenHash: text("token_hash").notNull(),
+  email: text("email").notNull(),
+  language: text("language").notNull().default("fr"),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+  ip: text("ip").notNull().default(""),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("customer_login_tokens_hash_uq").on(t.tokenHash), index("customer_login_tokens_email_idx").on(t.email, t.createdAt)]);
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
@@ -430,6 +469,8 @@ export const bookingRequests = pgTable("booking_requests", {
   ip: text("ip").notNull().default(""),
   userAgent: text("user_agent").notNull().default(""),
   holdExpiresAt: ts("hold_expires_at"),
+  /** Hook for the marketing consent checkbox (section 7), not used yet. */
+  marketingConsent: boolean("marketing_consent").notNull().default(false),
   createdAt: createdAt(),
   handledBy: uuid("handled_by").references(() => users.id),
   handledAt: ts("handled_at"),
@@ -530,7 +571,7 @@ export const stripeCheckoutSessions = pgTable("stripe_checkout_sessions", {
   bookingRequestId: uuid("booking_request_id"),
   stripeSessionId: text("stripe_session_id").notNull().unique(),
   kind: text("kind", { enum: ["deposit", "balance", "other"] }).notNull(),
-  source: text("source", { enum: ["staff", "accept", "auto"] }).notNull().default("staff"),
+  source: text("source", { enum: ["staff", "accept", "auto", "customer"] }).notNull().default("staff"),
   status: text("status", { enum: ["open", "completed", "expired"] }).notNull().default("open"),
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
   currency: text("currency").notNull().default("cad"),

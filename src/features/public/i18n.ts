@@ -4,6 +4,7 @@ addTranslations("fr", "translation", {
   pub: {
     skip: "Aller au contenu",
     phoneLabel: "Nous joindre par téléphone",
+    account: "Mon compte",
     langLabel: "Langue",
     footer: "© {{year}} Arctic Cargo. Chambres froides mobiles.",
     metaTitle: "Réserver une chambre froide mobile | Arctic Cargo",
@@ -154,6 +155,7 @@ addTranslations("en", "translation", {
   pub: {
     skip: "Skip to content",
     phoneLabel: "Call us",
+    account: "My account",
     langLabel: "Language",
     footer: "© {{year}} Arctic Cargo. Mobile cold rooms.",
     metaTitle: "Book a mobile cold room | Arctic Cargo",

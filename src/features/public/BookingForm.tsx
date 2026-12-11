@@ -12,6 +12,7 @@ import { Turnstile, usePublicConfig, type TurnstileHandle } from "./Turnstile";
 import { PublicApiError, publicApi, type BookingResponse, type PublicModel, type PublicQuoteResponse } from "./api";
 import { fileProblem } from "./lib";
 import "./i18n.quote";
+import "@/features/account/i18n";
 import ConditionsContent from "./ConditionsContent";
 import AddressFields, { EMPTY_ADDRESS, type AddressValue } from "./AddressFields";
 import OptionsPicker, { cleanOptions, usePublicOptions } from "./OptionsPicker";
@@ -39,7 +40,13 @@ interface Props {
   days: number;
   onBack: () => void;
   onDone: (r: BookingResponse) => void;
+  /** Signed-in customer (the "create my account" box is then useless). */
+  account?: { email: string } | null;
+  /** The email was already given in the price step (or by the account): the form never asks for it again. */
+  emailKnown?: boolean;
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function Field({ id, label, error, hint, children, optional }: { id: string; label: string; error?: string; hint?: string; optional?: boolean; children: React.ReactNode }) {
   return (
@@ -80,6 +87,9 @@ export default function BookingForm(p: Props) {
   const composed = (a: AddressValue) => [a.street.trim(), a.city.trim(), [a.province, a.postalCode.trim().toUpperCase()].filter(Boolean).join(" "), a.country].filter(Boolean).join(", ");
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
+  const [createAccount, setCreateAccount] = useState(false);
+  // The email typed in the price step (or known from the account) is never asked again: shown read-only, editable through "Modifier".
+  const emailGiven = p.emailKnown && EMAIL_RE.test(p.inputs.email.trim());
   const [termsOpen, setTermsOpen] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [formError, setFormError] = useState<{ code: string } | null>(null);
@@ -181,6 +191,7 @@ export default function BookingForm(p: Props) {
     fd.set("notes", v.notes.trim());
     fd.set("language", lang);
     fd.set("consent", "true");
+    fd.set("createAccount", createAccount && !p.account ? "true" : "false");
     fd.set("website", v.website);
     if (cfg.enabled && !tsToken) return setFormError({ code: "captcha_required" });
     setSubmitting(true);
@@ -274,7 +285,7 @@ export default function BookingForm(p: Props) {
                 <p className="font-semibold text-navy">
                   {`${p.inputs.firstName.trim()} ${p.inputs.lastName.trim()}`}{p.inputs.company.trim() ? ` · ${p.inputs.company.trim()}` : ""}
                 </p>
-                <p className="mt-0.5">{p.inputs.phone}</p>
+                <p className="mt-0.5">{p.inputs.phone}{emailGiven ? ` · ${p.inputs.email.trim()}` : ""}</p>
                 <p className="mt-0.5">{composed(deliveryAddr)}</p>
                 <p className="mt-0.5 text-muted-foreground">{p.inputs.ownInsurance ? t("pub.form.ownInsuranceYes") : t("pub.form.ownInsuranceNo")}</p>
               </div>
@@ -284,9 +295,11 @@ export default function BookingForm(p: Props) {
             </div>
             <p className="mt-2 text-xs text-muted-foreground">{t(p.model.kind === "box" ? "pub.form.pickupNoteBox" : "pub.form.pickupNote")}</p>
           </div>
-          <Field id="f-email" label={t("pub.form.email")} error={errors.email && e_("email")}>
-            <Input {...aria("email")} className={input} type="email" inputMode="email" value={p.inputs.email} onChange={(e) => p.onInputs({ ...p.inputs, email: e.target.value })} autoComplete="email" />
-          </Field>
+          {!emailGiven && (
+            <Field id="f-email" label={t("pub.form.email")} error={errors.email && e_("email")}>
+              <Input {...aria("email")} className={input} type="email" inputMode="email" value={p.inputs.email} onChange={(e) => p.onInputs({ ...p.inputs, email: e.target.value })} autoComplete="email" />
+            </Field>
+          )}
           <Field id="f-deliveryTime" label={t("pub.form.deliveryTime")} error={errors.deliveryTime && e_("deliveryTime")}>
             <Input {...aria("deliveryTime")} className={input} type="time" value={v.deliveryTime} onChange={set("deliveryTime")} />
           </Field>
@@ -404,6 +417,17 @@ export default function BookingForm(p: Props) {
             <dd>{t("pub.form.pickupSameShort")}</dd>
           </dl>
           <p className="rounded-lg border-l-4 border-navy bg-white p-4 text-sm leading-relaxed">{t("pub.form.policy")}</p>
+          {p.account ? (
+            <p className="text-sm text-muted-foreground">{t("acct.book.signedIn", { email: p.account.email })}</p>
+          ) : (
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-white p-4 text-sm">
+              <Checkbox id="f-createAccount" checked={createAccount} onCheckedChange={(c) => setCreateAccount(c === true)} className="mt-0.5 size-5" />
+              <span>
+                <span className="block font-medium text-navy">{t("acct.book.createTitle")}</span>
+                <span className="mt-0.5 block text-muted-foreground">{t("acct.book.createText")}</span>
+              </span>
+            </label>
+          )}
           <div>
             <label className="flex cursor-pointer items-start gap-3 text-sm font-medium">
               <Checkbox
