@@ -469,6 +469,10 @@ export const bookingRequests = pgTable("booking_requests", {
   ip: text("ip").notNull().default(""),
   userAgent: text("user_agent").notNull().default(""),
   holdExpiresAt: ts("hold_expires_at"),
+  /** How the visitor chose to pay the deposit; "transfer" = bank transfer (instructions emailed, staff record "Virement reçu"). */
+  paymentMethod: text("payment_method", { enum: ["card", "transfer"] }).notNull().default("card"),
+  /** Amounts announced for a transfer { deposit, total, balance, dueAt, balanceDueAt, feeRemoved }. */
+  transferInfo: jsonb("transfer_info").$type<Record<string, unknown> | null>(),
   /** Hook for the marketing consent checkbox (section 7), not used yet. */
   marketingConsent: boolean("marketing_consent").notNull().default(false),
   createdAt: createdAt(),

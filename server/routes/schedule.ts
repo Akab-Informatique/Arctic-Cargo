@@ -10,6 +10,7 @@ import { dueRows, documentsWithFiles } from "./fleet.ts";
 import { loadQuote } from "../lib/quotes.ts";
 import { buildQuote, customerProofValid, effectiveTotal, financeFor, rulesForModel, type Finance } from "../lib/finance.ts";
 import { applyOverrides, cleanOverrides, emptyBreakdown, overrideDrift, priceOverridesSchema, type PriceBreakdown, type PriceOverrides } from "../lib/pricing.ts";
+import { loadTransferSettings } from "../lib/transfer.ts";
 import { notifyNewRental } from "../lib/mailer.ts";
 import { cancelPendingSignatures, heldRentalAlerts, syncDepositPaid } from "../lib/contracts.ts";
 import { fileMeta, removeFileRow, saveUpload } from "../lib/files.ts";
@@ -164,7 +165,7 @@ async function loadRental(id: string) {
 }
 
 /** Pricing snapshot to store for a rental whose pricing inputs are `i`. */
-async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endAt: Date; zoneId?: string | null; quoteId?: string | null; hasInsuranceProof: boolean; options?: { id: string; quantity: number }[]; allowInactiveOptions?: string[]; priceOverrides?: PriceOverrides | null; prevPricing?: Record<string, unknown> | null }) {
+async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endAt: Date; zoneId?: string | null; quoteId?: string | null; hasInsuranceProof: boolean; options?: { id: string; quantity: number }[]; allowInactiveOptions?: string[]; priceOverrides?: PriceOverrides | null; prevPricing?: Record<string, unknown> | null; noCardFee?: boolean }) {
   let fixedDeliveryFee: number | null = null;
   if (i.quoteId) {
     const q = await loadQuote(i.quoteId, tx);
@@ -184,9 +185,23 @@ async function pricingColumns(tx: Q, i: { trailerId: string; startAt: Date; endA
   }
   const ov = cleanOverrides(i.priceOverrides);
   const pricing = applyOverrides(raw, ov);
+  if (i.noCardFee) (pricing as unknown as Record<string, unknown>).transferNoFee = true; // marker: priced without the card markup (bank transfer)
   const drift = overrideDrift(i.prevPricing as PriceBreakdown | null | undefined, raw);
   if (drift.length) pricing.overrideWarning = drift;
   return { pricing: pricing as unknown as Record<string, unknown>, priceOverrides: ov };
+}
+
+/**
+ * Bank transfer + setting "Retirer la majoration carte pour les virements" on: prices the rental again without the card markup, so the
+ * transfer amount equals the deposit due and "contract signed + deposit paid" confirms the rental as for a card. Manual prices are left alone.
+ */
+export async function applyTransferPricing(rentalId: string): Promise<boolean> {
+  if (!(await loadTransferSettings()).removeCardFee) return false;
+  const [r] = await db().select().from(R).where(eq(R.id, rentalId));
+  if (!r || r.totalOverride != null || cleanOverrides(r.priceOverrides) || (r.pricing as { transferNoFee?: boolean } | null)?.transferNoFee) return false;
+  const cols = await pricingColumns(db(), { trailerId: r.trailerId, startAt: r.startAt, endAt: r.endAt, zoneId: r.zoneId, quoteId: r.quoteId, hasInsuranceProof: r.hasInsuranceProof, options: r.options, allowInactiveOptions: r.options.map((o) => o.id), priceOverrides: null, noCardFee: true });
+  await db().update(R).set({ pricing: cols.pricing, updatedAt: new Date() }).where(eq(R.id, rentalId));
+  return true;
 }
 
 async function linkQuote(quoteId: string | null | undefined, rentalId: string) {
@@ -297,7 +312,7 @@ rentalsRoutes.patch("/:id", async (c) => {
     await tx.update(R).set({
       ...vals, pickupAddress: vals.deliveryAddress ?? cur.deliveryAddress, ...ovr, hasInsuranceProof: proof,
       ...(optionsChanged && !frozen ? { options: nextOptions } : {}),
-      ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, quoteId, hasInsuranceProof: proof, options: nextOptions, allowInactiveOptions: cur.options.map((o) => o.id), priceOverrides: nextOv, prevPricing: ovChanged ? null : cur.pricing }) : {}),
+      ...(repriced && !frozen ? await pricingColumns(tx, { ...next, zoneId, quoteId, hasInsuranceProof: proof, options: nextOptions, allowInactiveOptions: cur.options.map((o) => o.id), priceOverrides: nextOv, prevPricing: ovChanged ? null : cur.pricing, noCardFee: !!(cur.pricing as { transferNoFee?: boolean } | null)?.transferNoFee }) : {}),
       ...(!repriced && ovChanged ? { priceOverrides: nextOv, pricing: { ...applyOverrides(cur.pricing as unknown as PriceBreakdown, nextOv), overrideWarning: undefined } as unknown as Record<string, unknown> } : {}),
       updatedAt: new Date(),
     }).where(eq(R.id, id));
@@ -373,7 +388,11 @@ async function paymentsPayload(rentalId: string) {
   if (!x) throw notFound();
   const payments = await db().select().from(PAY).where(eq(PAY.rentalId, rentalId)).orderBy(asc(PAY.paidAt), asc(PAY.createdAt));
   const fin = await financeFor([x.r]);
-  return { payments: payments.map((p) => ({ ...p, amount: Number(p.amount) })), finance: fin.get(rentalId)! };
+  const [req] = await db().select({ m: schema.bookingRequests.paymentMethod, info: schema.bookingRequests.transferInfo }).from(schema.bookingRequests).where(eq(schema.bookingRequests.rentalId, rentalId)).limit(1);
+  const ts = await loadTransferSettings();
+  // `requested`: the customer announced a bank transfer; `expected`: deposit still due, as the transfer amount.
+  const transfer = { requested: req?.m === "transfer", bankConfigured: !!ts.bankDetails, removeCardFee: ts.removeCardFee, info: req?.m === "transfer" ? req.info : null };
+  return { payments: payments.map((p) => ({ ...p, amount: Number(p.amount) })), finance: fin.get(rentalId)!, transfer };
 }
 
 rentalsRoutes.get("/:id/payments", async (c) => c.json(await paymentsPayload(param(c))));
@@ -389,6 +408,29 @@ rentalsRoutes.post("/:id/payments", async (c) => {
   }).returning();
   await audit(c, "payment_add", "rental", id, { paymentId: row.id, kind: b.kind, amount: b.amount, method: b.method });
   await syncDepositPaid(id);
+  return c.json(await paymentsPayload(id), 201);
+});
+
+/** "Virement reçu": recorded like any payment (method transfer) so deposit / confirmation work as for Stripe; audited as transfer_received. */
+const transferBody = z.object({
+  amount: z.number().positive().max(10_000_000).transform((n) => Math.round(n * 100) / 100),
+  paidAt: isoDate.optional(),
+  note: z.string().trim().max(2000).default(""),
+  kind: z.enum(["deposit", "balance", "other"]).default("deposit"),
+  reference: z.string().trim().max(200).default(""),
+});
+rentalsRoutes.post("/:id/transfer-received", async (c) => {
+  const id = param(c);
+  const b = await readJson(c, transferBody);
+  const [cur] = await db().select({ id: R.id, status: R.status }).from(R).where(eq(R.id, id));
+  if (!cur) throw notFound();
+  if (cur.status === "cancelled") throw new HttpError(409, "Location annulée", "rental_cancelled");
+  const paidAt = b.paidAt ?? new Date();
+  const [row] = await db().insert(PAY).values({
+    rentalId: id, kind: b.kind, amount: b.amount.toFixed(2), method: "transfer", paidAt, reference: b.reference, notes: b.note || "Virement reçu", recordedBy: c.get("auth").user.id,
+  }).returning();
+  await audit(c, "transfer_received", "rental", id, { paymentId: row.id, kind: b.kind, amount: b.amount, paidAt: paidAt.toISOString(), note: b.note });
+  await syncDepositPaid(id, paidAt);
   return c.json(await paymentsPayload(id), 201);
 });
 

@@ -25,6 +25,7 @@ import { cleanName, removeFileRow, saveUpload, sniff } from "../lib/files.ts";
 import { contractBlocks } from "../lib/rentalDocs.ts";
 import { holdCapReached, publicEmailAllowed } from "../lib/limits.ts";
 import { loadTurnstile, requireTurnstile } from "../lib/turnstile.ts";
+import { loadTransferSettings, sendTransferInstructions, transferAmounts, type TransferInfo } from "../lib/transfer.ts";
 import { sendLoginLink } from "../lib/customerAuth.ts";
 import { holdHours, insertWithHold, requestWindow, sendCustomerEmail, sendStaffEmail } from "../lib/booking.ts";
 
@@ -317,6 +318,8 @@ const bookingBody = z.object({
   language: z.enum(["fr", "en"]).default("fr"),
   consent: z.enum(["true", "on", "yes", "1"], { error: "Le consentement est requis" }),
   /** Optional "Créer mon compte": a sign-in link is emailed (the account exists once the email is confirmed by clicking it). */
+  /** How the deposit will be paid: card (Stripe link sent after validation) or bank transfer. */
+  paymentMethod: z.enum(["card", "transfer"]).default("card"),
   createAccount: z.enum(["true", "on", "yes", "1", "false", "no", "0", ""]).default("false").transform((v) => ["true", "on", "yes", "1"].includes(v)),
   // Section 7 plugs the optional marketing-consent checkbox here (field `marketingConsent`, column booking_requests.marketing_consent).
 });
@@ -426,6 +429,20 @@ publicRoutes.post("/booking-requests", async (c) => {
     throw e;
   }
 
+  // Bank transfer: only for a held, priced booking. Amounts = card price, or the price without the card markup when that setting is on.
+  let transfer: (TransferInfo & { bankConfigured: boolean; bankDetails: string }) | null = null;
+  if (b.paymentMethod === "transfer" && row!.type === "booking" && qres.outcome === "priced") {
+    try {
+      const ts = await loadTransferSettings();
+      const info = await transferAmounts(qreq, qres.breakdown, ts, row!.holdExpiresAt);
+      await db().update(schema.bookingRequests).set({ paymentMethod: "transfer", transferInfo: info }).where(eq(schema.bookingRequests.id, row!.id));
+      row = { ...row!, paymentMethod: "transfer", transferInfo: info as unknown as Record<string, unknown> };
+      transfer = { ...info, bankConfigured: !!ts.bankDetails, bankDetails: ts.bankDetails };
+      await sendTransferInstructions(row, info, ts.bankDetails);
+    } catch (e) {
+      console.error("[booking] instructions de virement impossibles :", e);
+    }
+  }
   try {
     if (quoteRow) await db().update(schema.quotes).set({ bookingRequestId: row!.id }).where(eq(schema.quotes.id, quoteRow.id));
     await sendStaffEmail(row!, model.name, unit, est, file ? { filename: file.filename, content: file.content, contentType: file.contentType } : undefined,
@@ -443,6 +460,7 @@ publicRoutes.post("/booking-requests", async (c) => {
   return c.json({
     ok: true,
     accountLinkSent,
+    payment: { method: transfer ? "transfer" : "card", transfer },
     outcome: r.type === "booking" ? "held" : "callback",
     priceHidden: requestOnly,
     holdHours: r.type === "booking" ? holdHours(settings) : null,

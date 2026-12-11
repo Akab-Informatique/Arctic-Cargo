@@ -10,6 +10,7 @@ import { expireHolds, extendHold, holdHours, removeHold, sendDeclineEmail } from
 import { loadQuote, quoteJson } from "../lib/quotes.ts";
 import { createPaymentLink, loadStripeConfig } from "../lib/stripe.ts";
 import { fileMeta } from "../lib/files.ts";
+import { applyTransferPricing } from "./schedule.ts";
 import { markHeld } from "../lib/contracts.ts";
 
 const BR = schema.bookingRequests;
@@ -151,7 +152,10 @@ bookingRoutes.patch("/:id", async (c) => {
   await audit(c, "update", "booking_request", id, { ...b });
   if (b.rentalId && b.rentalId !== r.rentalId) await markHeld(b.rentalId);
   // Staff validated the request and created the rental: email the deposit payment link (Stripe), never failing the update.
-  if (b.rentalId && b.rentalId !== r.rentalId && r.type === "booking" && (await loadStripeConfig().catch(() => null))?.enabled) {
+  if (b.rentalId && b.rentalId !== r.rentalId && r.paymentMethod === "transfer") {
+    // Bank transfer chosen: no card link; the price follows the "remove card markup" setting.
+    await applyTransferPricing(b.rentalId).catch((e) => console.error("[virement] prix du virement non appliqué :", e instanceof Error ? e.message : e));
+  } else if (b.rentalId && b.rentalId !== r.rentalId && r.type === "booking" && (await loadStripeConfig().catch(() => null))?.enabled) {
     await createPaymentLink({ rentalId: b.rentalId, kind: "deposit", source: "accept", userId: c.get("auth").user.id })
       .catch((e) => console.error("[stripe] lien de dépôt non envoyé :", e instanceof Error ? e.message : e));
   }

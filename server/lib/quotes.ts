@@ -72,6 +72,8 @@ export type QuoteRequest = {
   street?: string | null; city?: string | null; province?: string | null; country?: string | null;
   hasInsuranceProof?: boolean; zoneId?: string | null; fixedDeliveryFee?: number | null;
   version?: "published" | "draft"; language?: string;
+  /** Bank-transfer price without the card markup (setting transfer_remove_card_fee). */
+  noCardFee?: boolean;
 };
 export type QuoteResult =
   | { outcome: "priced"; breakdown: PriceBreakdown; delivery: DeliveryOutcome | null; geo: GeoResult | null; versionId: string; versionStatus: "published" | "draft"; config: PricingConfig }
@@ -111,7 +113,7 @@ export async function computeQuote(req: QuoteRequest, q: Q = db()): Promise<Quot
   const days = Math.max(1, Math.ceil((req.endAt.getTime() - req.startAt.getTime()) / 86_400_000 - 1e-9));
   const options = resolveOptions(cfg, req.options, req.allowInactiveOptions);
   const breakdown = computePrice({
-    startAt: req.startAt, endAt: req.endAt, rules: rulesForConfig(cfg, await pricingModelId(req.modelId, q)), deliveryFee, options, hasInsuranceProof: !!req.hasInsuranceProof,
+    startAt: req.startAt, endAt: req.endAt, rules: { ...rulesForConfig(cfg, await pricingModelId(req.modelId, q)), ...(req.noCardFee ? { cardFeePct: 0 } : {}) }, deliveryFee, options, hasInsuranceProof: !!req.hasInsuranceProof,
     seasonPct: seasonPctForRange(torontoDateKey(req.startAt), days, cfg.highSeason), rounding: cfg.rates.rounding,
   });
   return { outcome: "priced", breakdown, delivery, geo, ...base };

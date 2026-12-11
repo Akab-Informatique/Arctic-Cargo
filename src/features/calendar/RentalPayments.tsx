@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { Landmark, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useCan } from "@/lib/auth";
@@ -91,6 +91,61 @@ function PaymentDialog({ rentalId, finance, open, onClose, onSaved }: { rentalId
   );
 }
 
+/** "Virement reçu": amount, date and note; recorded as a transfer payment and audited (transfer_received). */
+function TransferDialog({ rentalId, finance, announced, open, onClose, onSaved }: { rentalId: string; finance: RentalFinance | undefined; announced: number | null; open: boolean; onClose: () => void; onSaved: () => void }) {
+  const { t } = useTranslation();
+  const kind0: "deposit" | "balance" = finance && finance.depositDue > 0 ? "deposit" : "balance";
+  const [kind, setKind] = useState<"deposit" | "balance" | "other">(kind0);
+  const due = (k: string) => (k === "deposit" ? finance?.depositDue : k === "balance" ? finance?.balanceDue : 0) ?? 0;
+  const [amount, setAmount] = useState(() => String(due(kind0) > 0 ? due(kind0) : announced ?? ""));
+  const [paidAt, setPaidAt] = useState(() => toLocalInput(new Date()));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = Number(amount.replace(",", "."));
+    if (!isFinite(n) || n <= 0) return setError(t("pay.transfer.invalid"));
+    setBusy(true);
+    try {
+      await api.rentals.transferReceived(rentalId, { kind, amount: n, paidAt: paidAt ? fromLocalInput(paidAt) : undefined, note });
+      toast.success(t("pay.transfer.saved"));
+      onSaved();
+    } catch (err) {
+      toast.error(errorMessage(err, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
+          <DialogHeader>
+            <DialogTitle>{t("pay.transfer.title")}</DialogTitle>
+            <DialogDescription>{t("pay.transfer.pendingHint")}</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("pay.transfer.kind")}>
+              <NativeSelect value={kind} onChange={(e) => { const k = e.target.value as "deposit" | "balance" | "other"; setKind(k); if (due(k) > 0) setAmount(String(due(k))); }}>
+                {(["deposit", "balance", "other"] as const).map((k) => <option key={k} value={k}>{t(`pay.kind.${k}`)}</option>)}
+              </NativeSelect>
+            </Field>
+            <Field label={t("pay.transfer.amount")}><Input inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+          </div>
+          <Field label={t("pay.transfer.date")}><Input type="datetime-local" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} /></Field>
+          <Field label={t("pay.transfer.note")}><Textarea rows={2} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} /></Field>
+          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
+            <Button type="submit" disabled={busy}>{t("common.save")}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Stat({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) {
   return (
     <div className="flex flex-col rounded-md border bg-background p-2">
@@ -105,6 +160,7 @@ export function RentalPaymentsSection({ rental }: { rental: Rental }) {
   const can = useCan();
   const qc = useQueryClient();
   const [dialog, setDialog] = useState(false);
+  const [transferDialog, setTransferDialog] = useState(false);
   const [toDelete, setToDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const q = useQuery({ queryKey: ["rentals", "payments", rental.id], queryFn: () => api.rentals.payments(rental.id) });
@@ -133,7 +189,12 @@ export function RentalPaymentsSection({ rental }: { rental: Rental }) {
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-base">{t("pay.title")}</h2>
         {f ? <PaymentStatusBadge status={f.paymentStatus} /> : null}
-        {can("rentals", "edit") ? <Button size="sm" className="ml-auto" onClick={() => setDialog(true)}><Plus />{t("pay.record")}</Button> : null}
+        {can("rentals", "edit") ? (
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setTransferDialog(true)}><Landmark />{t("pay.transfer.button")}</Button>
+            <Button size="sm" onClick={() => setDialog(true)}><Plus />{t("pay.record")}</Button>
+          </div>
+        ) : null}
       </div>
       {q.isError ? <ErrorBox message={errorMessage(q.error, t) || t("pay.loadError")} onRetry={() => void q.refetch()} /> : null}
       {f ? (
@@ -144,6 +205,13 @@ export function RentalPaymentsSection({ rental }: { rental: Rental }) {
           <Stat label={t("pay.summary.balance")} value={formatMoney(f.balanceDue)} strong />
           {f.balanceDueAt ? <p className="col-span-2 text-xs text-muted-foreground md:col-span-4">{t("price.balanceDue", { date: formatDateTime(f.balanceDueAt) })}</p> : null}
         </div>
+      ) : null}
+      {q.data?.transfer?.requested && f && f.depositDue > 0 ? (
+        <p className="rounded-md border border-primary/40 bg-primary/10 p-3 text-sm">
+          {t(q.data.transfer.info?.feeRemoved ? "pay.transfer.announcedNoFee" : "pay.transfer.announced", { deposit: formatMoney(q.data.transfer.info?.deposit ?? f.depositDue) })}{" "}
+          {t("pay.transfer.pendingHint")}
+          {!q.data.transfer.bankConfigured ? <span className="mt-1 block text-muted-foreground">{t("pay.transfer.bankMissing")}</span> : null}
+        </p>
       ) : null}
       {q.data && q.data.payments.length === 0 ? <p className="text-sm text-muted-foreground">{t("pay.empty")}</p> : null}
       {q.data && q.data.payments.length > 0 ? (
@@ -165,6 +233,7 @@ export function RentalPaymentsSection({ rental }: { rental: Rental }) {
       ) : null}
       <PaymentLinkSender rentalId={rental.id} finance={f} />
       <StripeLinks rentalId={rental.id} finance={f} />
+      {transferDialog ? <TransferDialog rentalId={rental.id} finance={f} announced={q.data?.transfer?.info?.deposit ?? null} open onClose={() => setTransferDialog(false)} onSaved={() => { setTransferDialog(false); refresh(); }} /> : null}
       {dialog ? <PaymentDialog rentalId={rental.id} finance={f} open={dialog} onClose={() => setDialog(false)} onSaved={() => { setDialog(false); refresh(); }} /> : null}
       <ConfirmDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)} busy={deleting} title={t("pay.deleteTitle")} description={t("pay.deleteBody")} confirmLabel={t("common.delete")} onConfirm={() => void remove()} />
     </section>

@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { Field, Panel, QueryBoundary, useMutate } from "./shared";
 
 addTranslations("fr", "translation", {
@@ -13,6 +15,8 @@ addTranslations("fr", "translation", {
     title: "Coordonnées de l'entreprise", saved: "Coordonnées enregistrées", help: "Affichées sur les soumissions, les contrats et le pied des courriels. Les champs vides sont omis.",
     name: "Raison sociale", street: "Adresse (rue)", city: "Ville", province: "Province", postal: "Code postal", phone: "Téléphone", email: "Courriel de facturation",
     neq: "NEQ", gst: "N° de TPS", qst: "N° de TVQ", website: "Site Web", emailInvalid: "Adresse courriel invalide.", nameRequired: "La raison sociale est requise.",
+    bankTitle: "Paiement par virement", bankLabel: "Coordonnées bancaires pour les virements", bankHelp: "Affichées au client qui choisit « Je vais faire un virement » et incluses dans le courriel d'instructions (banque, transit, institution, compte, courriel Interac…). Vide : le client voit « coordonnées à venir, nous vous contacterons ». 500 caractères maximum.",
+    removeFee: "Retirer la majoration carte pour les virements", removeFeeHelp: "Désactivé par défaut : le virement coûte le même prix que la carte. Activé : le montant du virement est recalculé sans la majoration de 3 %.",
   },
 });
 addTranslations("en", "translation", {
@@ -20,6 +24,8 @@ addTranslations("en", "translation", {
     title: "Company information", saved: "Company information saved", help: "Shown on quotes, contracts and email footers. Empty fields are left out.",
     name: "Legal name", street: "Street address", city: "City", province: "Province", postal: "Postal code", phone: "Phone", email: "Billing email",
     neq: "NEQ", gst: "GST number", qst: "QST number", website: "Website", emailInvalid: "Invalid email address.", nameRequired: "The legal name is required.",
+    bankTitle: "Bank transfer payment", bankLabel: "Bank details for transfers", bankHelp: "Shown to customers who choose \"I will make a bank transfer\" and included in the instructions email (bank, transit, institution, account, Interac email…). Empty: the customer sees \"bank details coming, we will contact you\". 500 characters maximum.",
+    removeFee: "Remove the card markup for bank transfers", removeFeeHelp: "Off by default: a transfer costs the same as a card payment. On: the transfer amount is recalculated without the 3 % markup.",
   },
 });
 
@@ -33,8 +39,10 @@ function CompanyForm({ settings, canEdit }: { settings: Record<string, string>; 
   const { t } = useTranslation();
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(FIELDS.map(([k]) => [k, settings[k] ?? DEFAULTS[k] ?? ""])));
   const [err, setErr] = useState<{ k: string; msg: string } | null>(null);
+  const [bank, setBank] = useState(settings.company_bank_details ?? "");
+  const [removeFee, setRemoveFee] = useState(settings.transfer_remove_card_fee === "true");
   const save = useMutate(
-    () => api.settings.update({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k].trim()])) }),
+    () => api.settings.update({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k].trim()])), company_bank_details: bank.trim(), transfer_remove_card_fee: removeFee ? "true" : "false" }),
     { invalidate: [["settings"]], success: t("company.saved") },
   );
   const submit = () => {
@@ -52,6 +60,16 @@ function CompanyForm({ settings, canEdit }: { settings: Record<string, string>; 
             <Input id={k} value={v[k]} disabled={!canEdit} maxLength={200} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
           </Field>
         ))}
+      </div>
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-sm font-medium">{t("company.bankTitle")}</h3>
+        <Field label={t("company.bankLabel")} htmlFor="company_bank_details" hint={t("company.bankHelp")}>
+          <Textarea id="company_bank_details" rows={4} value={bank} disabled={!canEdit} maxLength={500} onChange={(e) => setBank(e.target.value)} />
+        </Field>
+        <div className="flex items-start gap-3">
+          <Switch id="transfer_remove_card_fee" checked={removeFee} disabled={!canEdit} onCheckedChange={setRemoveFee} />
+          <label htmlFor="transfer_remove_card_fee" className="text-sm"><span className="block font-medium">{t("company.removeFee")}</span><span className="block text-muted-foreground">{t("company.removeFeeHelp")}</span></label>
+        </div>
       </div>
       {canEdit && <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>{t("common.save")}</Button></div>}
     </form>

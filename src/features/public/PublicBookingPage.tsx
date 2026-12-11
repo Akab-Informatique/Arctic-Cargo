@@ -6,7 +6,7 @@ import { CircleCheck, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate, todayKey } from "@/lib/format";
+import { formatDate, formatDateTime, todayKey } from "@/lib/format";
 import { addMonthsKey, diffDays, startOfMonthKey } from "@/features/calendar/lib";
 import "./i18n";
 import "./i18n.quote";
@@ -21,7 +21,7 @@ import ResultCard from "./ResultCard";
 import BookingForm from "./BookingForm";
 import { accountApi, type AccountPrefill } from "@/features/account/api";
 import "@/features/account/i18n";
-import QuotePanel, { EMPTY_INPUTS, quoteReady, type QuoteInputs } from "./QuotePanel";
+import QuotePanel, { money2, EMPTY_INPUTS, quoteReady, type QuoteInputs } from "./QuotePanel";
 
 function useDocMeta(title: string, description: string) {
   useEffect(() => {
@@ -303,6 +303,26 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
             {done.request.email}
           </dd>
         </dl>
+        {done.payment?.transfer ? (
+          <div className="mx-auto mt-6 max-w-md rounded-lg border-2 border-primary/60 bg-white p-5 text-left text-sm" role="region" aria-label={t("acct.bookpay.doneTitle")}>
+            <h3 className="text-base font-semibold text-navy">{t("acct.bookpay.doneTitle")}</h3>
+            <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-[9rem_1fr]">
+              <dt className="font-medium text-navy">{t("acct.bookpay.deposit")}</dt>
+              <dd className="font-semibold tabular-nums">{money2(done.payment.transfer.deposit, lang)}</dd>
+              <dt className="font-medium text-navy">{t("acct.bookpay.total")}</dt>
+              <dd className="tabular-nums">{money2(done.payment.transfer.total, lang)}</dd>
+              {done.payment.transfer.dueAt ? (<><dt className="font-medium text-navy">{t("acct.bookpay.due")}</dt><dd>{formatDateTime(done.payment.transfer.dueAt)}</dd></>) : null}
+              {done.payment.transfer.balanceDueAt ? (<><dt className="font-medium text-navy">{t("acct.bookpay.balance")}</dt><dd>{money2(done.payment.transfer.balance, lang)} · {formatDateTime(done.payment.transfer.balanceDueAt)}</dd></>) : null}
+            </dl>
+            <div className="mt-3 rounded-md bg-[#EEF6FC] p-3">
+              {done.payment.transfer.bankConfigured
+                ? (<><p className="mb-1 font-medium text-navy">{t("acct.bookpay.bank")}</p><p className="whitespace-pre-line break-words">{done.payment.transfer.bankDetails}</p></>)
+                : <p>{t("acct.bookpay.bankSoon")}</p>}
+            </div>
+            <p className="mt-3 text-muted-foreground">{t("acct.bookpay.refNote", { ref: done.reference })}</p>
+            <p className="mt-1 text-muted-foreground">{t("acct.bookpay.emailed")}</p>
+          </div>
+        ) : null}
         {done.accountLinkSent ? (
           <p className="mx-auto mt-5 max-w-md rounded-lg bg-[#EEF6FC] p-4 text-sm text-navy" role="status">
             {t("acct.book.linkSent", { email: done.request.email })}

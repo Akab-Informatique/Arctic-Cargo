@@ -118,6 +118,7 @@ accountRoutes.get("/rentals", async (c) => {
       contractSigned: !!r.contractSignedAt || sigs.some((s) => s.rentalId === r.id && s.status === "signed"),
       canPay: { online: stripeOn && r.status !== "cancelled" && f.balanceDue > 0, deposit: f.depositDue > 0, balance: f.balanceDue > 0 },
       documents: { quote: true, contract: r.status !== "cancelled" },
+      awaitingTransfer: f.depositDue > 0 && r.status !== "cancelled" && reqs.some((q) => q.rentalId === r.id && q.paymentMethod === "transfer"),
     };
   }).sort((x, y) => y.startAt.getTime() - x.startAt.getTime());
   const requests = reqs.filter((r) => !r.rentalId && r.status === "new" && r.type === "booking").map((r) => ({

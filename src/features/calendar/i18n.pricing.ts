@@ -26,6 +26,12 @@ addTranslations("fr", "translation", {
   pay: {
     overdueBadge: "Paiement en retard",
     status: { unpaid: "Non payée", deposit_paid: "Dépôt payé", paid: "Payée", overdue: "En retard" },
+    transfer: {
+      button: "Virement reçu", title: "Virement reçu", amount: "Montant reçu", date: "Date de réception", note: "Note (banque, référence…)", kind: "Applicable à",
+      saved: "Virement enregistré", invalid: "Montant invalide.", announced: "Le client a choisi de payer par virement. Montant annoncé : {{deposit}} (dépôt).",
+      announcedNoFee: "Le client a choisi de payer par virement. Montant annoncé : {{deposit}} (dépôt, sans la majoration carte).", pendingHint: "La location reste en attente de paiement tant que le dépôt n'est pas couvert.",
+      bankMissing: "Coordonnées bancaires non configurées : Paramètres > Coordonnées de l'entreprise.",
+    },
     title: "Paiements", empty: "Aucun paiement enregistré.", record: "Enregistrer un paiement", recordTitle: "Enregistrer un paiement",
     kind: { deposit: "Dépôt", balance: "Solde", refund: "Remboursement", other: "Autre" },
     method: { cash: "Comptant", cheque: "Chèque", transfer: "Virement", card: "Carte", stripe: "Stripe (en ligne)", other: "Autre" },
@@ -67,6 +73,12 @@ addTranslations("en", "translation", {
   pay: {
     overdueBadge: "Payment overdue",
     status: { unpaid: "Unpaid", deposit_paid: "Deposit paid", paid: "Paid", overdue: "Overdue" },
+    transfer: {
+      button: "Transfer received", title: "Transfer received", amount: "Amount received", date: "Date received", note: "Note (bank, reference…)", kind: "Applies to",
+      saved: "Transfer recorded", invalid: "Invalid amount.", announced: "The customer chose to pay by bank transfer. Announced amount: {{deposit}} (deposit).",
+      announcedNoFee: "The customer chose to pay by bank transfer. Announced amount: {{deposit}} (deposit, card markup removed).", pendingHint: "The rental stays awaiting payment until the deposit is covered.",
+      bankMissing: "Bank details are not set: Settings > Company information.",
+    },
     title: "Payments", empty: "No payments recorded.", record: "Record a payment", recordTitle: "Record a payment",
     kind: { deposit: "Deposit", balance: "Balance", refund: "Refund", other: "Other" },
     method: { cash: "Cash", cheque: "Cheque", transfer: "Transfer", card: "Card", stripe: "Stripe (online)", other: "Other" },

@@ -1,7 +1,7 @@
 import type { PricingConfig, PricingOption, PricingVersion } from "@shared/pricingConfig";
 import type {
   GoogleMapsInput, GoogleMapsIntegration, StripeInput, StripeIntegration, TurnstileInput, TurnstileIntegration, StripeLink, StripeLinkKind, StripeStatus, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
-  AgendaEvent, AuditFilters, BookingRequest, BookingRequestDetail, BookingRequestFilters, BookingRequestList, BookingRequestStatus, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
+  AgendaEvent, AuditFilters, BookingRequest, BookingRequestDetail, BookingRequestFilters, BookingRequestList, BookingRequestStatus, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, TransferInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
   CustomerInput, Dashboard, DocumentFilters, DocumentPatch, DocumentUploadInput, FileRecord, MaintenanceDue,
   MaintenanceDueFilters, MaintenanceDueInput, MaintenanceRecord, MaintenanceRecordInput, Me, PermissionsCatalog, Period,
   PeriodInput, PeriodPatch, PeriodRange, PermissionOverride, Rental, RentalFilters, RentalInput, RentalStatus, Role,
@@ -281,6 +281,7 @@ export const api = {
     remove: (id: string) => del(`/rentals/${id}`),
     setStatus: (id: string, status: RentalStatus, force?: boolean) => post<Rental>(`/rentals/${id}/status`, { status, force }),
     payments: (id: string) => get<RentalPayments>(`/rentals/${id}/payments`),
+    transferReceived: (id: string, i: TransferInput) => post<RentalPayments>(`/rentals/${id}/transfer-received`, i),
     addPayment: (id: string, i: PaymentInput) => post<RentalPayments>(`/rentals/${id}/payments`, i),
     removePayment: (id: string, paymentId: string) => del<RentalPayments>(`/rentals/${id}/payments/${paymentId}`),
     uploadInsuranceProof: (id: string, file: File) => upload<Rental>(`/rentals/${id}/insurance-proof`, photoForm(file)),

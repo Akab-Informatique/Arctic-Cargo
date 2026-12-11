@@ -375,7 +375,9 @@ export interface RentalFinance {
 export interface RentalPayments {
   payments: Payment[];
   finance: RentalFinance;
+  transfer?: { requested: boolean; bankConfigured: boolean; removeCardFee: boolean; info: { deposit?: number; feeRemoved?: boolean } | null };
 }
+export interface TransferInput { amount: number; paidAt?: ISODateTime; note: string; kind: "deposit" | "balance" | "other" }
 
 // ---------- scheduling ----------
 export type PeriodKind = "rental" | "maintenance" | "block" | "hold";

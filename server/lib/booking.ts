@@ -160,6 +160,7 @@ export async function sendStaffEmail(
     ["Entreprise", r.company], ["Contact", r.contactName], ["Courriel", r.email], ["Téléphone", r.phone],
     ["Adresse de facturation", r.billingAddress], ["Adresse de livraison", r.deliveryAddress], ["Heure de livraison souhaitée", r.deliveryTime],
     ["Assurance du client", r.hasOwnInsurance ? `Oui${file ? ` (preuve jointe : ${file.filename})` : " (aucune preuve jointe)"}` : "Non (assurance Arctic Cargo)"],
+    ["Paiement du dépôt", r.paymentMethod === "transfer" ? "Par virement (instructions envoyées au client)" : "Par carte (lien Stripe après validation)"],
     ["Notes", r.notes || "—"], ["Langue", r.language === "en" ? "Anglais" : "Français"],
   ];
   if (r.options?.length) {

@@ -34,6 +34,7 @@ export interface BookingResponse {
   reference: string;
   quote?: { number: string } | null;
   accountLinkSent?: boolean;
+  payment?: { method: "card" | "transfer"; transfer: { deposit: number; total: number; balance: number; dueAt: string | null; balanceDueAt: string | null; feeRemoved: boolean; bankConfigured: boolean; bankDetails: string } | null };
   request: { modelName: string; startDate: string; endDate: string; days: number; company: string; contactName: string; email: string };
 }
 export interface QuoteLine {

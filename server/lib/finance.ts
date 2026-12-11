@@ -34,6 +34,8 @@ export type QuoteInput = {
   options?: { id: string; quantity: number }[] | null;
   /** Option ids that may stay selected although deactivated since (existing rental). */
   allowInactiveOptions?: string[];
+  /** Price without the card markup (bank transfer, setting transfer_remove_card_fee). */
+  noCardFee?: boolean;
 };
 
 /** Breakdown of the published version (legacy flat zone fee or a frozen quote delivery fee; no geocoding here). */
@@ -44,7 +46,7 @@ export async function buildQuote(q: Q, i: QuoteInput): Promise<PriceBreakdown> {
     if (!t) throw bad("Remorque inconnue", "unknown_trailer");
     modelId = t.modelId;
   }
-  const r = await computeQuote({ modelId, startAt: i.startAt, endAt: i.endAt, zoneId: i.zoneId, fixedDeliveryFee: i.fixedDeliveryFee, hasInsuranceProof: i.hasInsuranceProof, options: i.options, allowInactiveOptions: i.allowInactiveOptions }, q);
+  const r = await computeQuote({ modelId, startAt: i.startAt, endAt: i.endAt, zoneId: i.zoneId, fixedDeliveryFee: i.fixedDeliveryFee, hasInsuranceProof: i.hasInsuranceProof, options: i.options, allowInactiveOptions: i.allowInactiveOptions, noCardFee: i.noCardFee }, q);
   if (r.outcome !== "priced") throw bad("Prix impossible", "no_price");
   return r.breakdown;
 }

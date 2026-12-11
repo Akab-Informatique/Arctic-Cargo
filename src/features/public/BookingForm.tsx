@@ -88,6 +88,7 @@ export default function BookingForm(p: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [createAccount, setCreateAccount] = useState(false);
+  const [payMethod, setPayMethod] = useState<"card" | "transfer">("card");
   // The email typed in the price step (or known from the account) is never asked again: shown read-only, editable through "Modifier".
   const emailGiven = p.emailKnown && EMAIL_RE.test(p.inputs.email.trim());
   const [termsOpen, setTermsOpen] = useState(false);
@@ -191,6 +192,7 @@ export default function BookingForm(p: Props) {
     fd.set("notes", v.notes.trim());
     fd.set("language", lang);
     fd.set("consent", "true");
+    fd.set("paymentMethod", p.quoteResult?.outcome === "priced" && !p.model.priceHidden ? payMethod : "card");
     fd.set("createAccount", createAccount && !p.account ? "true" : "false");
     fd.set("website", v.website);
     if (cfg.enabled && !tsToken) return setFormError({ code: "captcha_required" });
@@ -417,6 +419,20 @@ export default function BookingForm(p: Props) {
             <dd>{t("pub.form.pickupSameShort")}</dd>
           </dl>
           <p className="rounded-lg border-l-4 border-navy bg-white p-4 text-sm leading-relaxed">{t("pub.form.policy")}</p>
+          {p.quoteResult?.outcome === "priced" && !p.model.priceHidden && (
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-sm font-semibold text-navy">{t("acct.bookpay.title")}</legend>
+              {(["card", "transfer"] as const).map((m) => (
+                <label key={m} className={cn("flex cursor-pointer items-start gap-3 rounded-lg border bg-white p-4 text-sm", payMethod === m && "border-navy ring-1 ring-navy")}>
+                  <input type="radio" name="paymentMethod" value={m} checked={payMethod === m} onChange={() => setPayMethod(m)} className="mt-1 size-4 accent-[#0D1C2C]" />
+                  <span>
+                    <span className="block font-medium text-navy">{t(`acct.bookpay.${m}`)}</span>
+                    <span className="mt-0.5 block text-muted-foreground">{t(`acct.bookpay.${m}Hint`)}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           {p.account ? (
             <p className="text-sm text-muted-foreground">{t("acct.book.signedIn", { email: p.account.email })}</p>
           ) : (
