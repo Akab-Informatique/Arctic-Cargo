@@ -321,7 +321,8 @@ const bookingBody = z.object({
   /** How the deposit will be paid: card (Stripe link sent after validation) or bank transfer. */
   paymentMethod: z.enum(["card", "transfer"]).default("card"),
   createAccount: z.enum(["true", "on", "yes", "1", "false", "no", "0", ""]).default("false").transform((v) => ["true", "on", "yes", "1"].includes(v)),
-  // Section 7 plugs the optional marketing-consent checkbox here (field `marketingConsent`, column booking_requests.marketing_consent).
+  /** Optional marketing consent (CASL): unchecked by default. */
+  marketingConsent: z.enum(["true", "on", "yes", "1", "false", "no", "0", ""]).default("false").transform((v) => ["true", "on", "yes", "1"].includes(v)),
 });
 
 publicRoutes.post("/booking-requests", async (c) => {
@@ -407,7 +408,7 @@ publicRoutes.post("/booking-requests", async (c) => {
     insuranceFileId: file?.id ?? null,
     notes: requestOnly && model.staffNote.trim() ? `${model.staffNote.trim()}${b.notes ? `\n\n${b.notes}` : ""}` : b.notes, language: b.language,
     priceEstimate: est ? { ...est, quoteNumber: quoteRow?.number } : { callback: qres.outcome === "callback" ? qres.reason : null },
-    ip: ip(c), userAgent: (c.req.header("user-agent") ?? "").slice(0, 300),
+    ip: ip(c), userAgent: (c.req.header("user-agent") ?? "").slice(0, 300), marketingConsent: b.marketingConsent,
   };
   let row: Awaited<ReturnType<typeof insertWithHold>>;
   let unit: string | null = null;

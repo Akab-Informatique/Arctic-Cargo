@@ -10,6 +10,8 @@ import type {
   DepositLinkStatus, RentalContractInfo, ISODateTime, ApiKeyInput, ApiKeyRow, ClaudeConnection, ClaudeConsentInfo, ClaudeConsentInput, ClaudeInfo, ApiLogFilters, ApiLogPage, MailjetInput, MailjetIntegration, MailStatus,
 } from "./types";
 
+import type { MarketingLang, MarketingPreview, MarketingSent, MarketingStatus, MarketingSuppression, MarketingTemplate, MarketingUpcoming } from "@/features/marketing/types";
+
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -222,6 +224,17 @@ export const api = {
     complete: (id: string, i: CompleteDueInput = {}) => post<MaintenanceDue>(`/maintenance-due/${id}/complete`, i),
   },
 
+  marketing: {
+    status: () => get<MarketingStatus>("/marketing/status"),
+    upcoming: (days = 30) => get<MarketingUpcoming[]>("/marketing/upcoming", { days }),
+    sent: () => get<MarketingSent[]>("/marketing/sent"),
+    setPaused: (paused: boolean) => put<{ paused: boolean }>("/marketing/pause", { paused }),
+    templates: () => get<Record<MarketingLang, MarketingTemplate>>("/marketing/template"),
+    saveTemplate: (language: MarketingLang, t: MarketingTemplate) => put<Record<MarketingLang, MarketingTemplate>>("/marketing/template", { language, ...t }),
+    preview: (language: MarketingLang, t?: Partial<MarketingTemplate>) => post<MarketingPreview>("/marketing/preview", { language, ...t }),
+    suppressions: () => get<MarketingSuppression[]>("/marketing/suppressions"),
+    addSuppression: (email: string) => post<{ ok: true }>("/marketing/suppressions", { email }),
+  },
   bookingRequests: {
     list: (f: BookingRequestFilters = {}) => get<BookingRequestList>("/booking-requests", f as Query),
     newCount: () => get<{ count: number; bookingCount: number; callbackCount: number }>("/booking-requests/new-count"),

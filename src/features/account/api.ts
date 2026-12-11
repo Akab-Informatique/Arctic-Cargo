@@ -10,7 +10,8 @@ export interface AccountPrefill {
   firstName: string; lastName: string; phone: string; company: string;
   street: string; city: string; postalCode: string; province: string; country: string; ownInsurance: boolean;
 }
-export interface AccountMe { email: string; language: "fr" | "en"; prefill: AccountPrefill | null }
+export interface AccountMe { email: string; language: "fr" | "en"; prefill: AccountPrefill | null; marketingConsent: boolean }
+export interface AccountRenew extends AccountReorder { language: "fr" | "en"; startDate: string; endDate: string }
 export type RentalPhase = "upcoming" | "current" | "past" | "cancelled";
 export interface AccountRental {
   kind: "rental"; id: string; status: "tentative" | "confirmed" | "delivered" | "picked_up" | "closed" | "cancelled"; phase: RentalPhase;
@@ -50,6 +51,13 @@ export const accountApi = {
   logout: () => req<{ ok: true }>("/logout", { method: "POST", body: "{}" }),
   rentals: () => req<{ rentals: AccountRental[]; requests: AccountRequest[] }>("/rentals"),
   pay: (id: string, type: "deposit" | "full") => req<{ url: string; amount: number }>(`/rentals/${id}/pay`, { method: "POST", body: JSON.stringify({ type }) }),
+  setMarketing: (consent: boolean) => req<{ marketingConsent: boolean }>("/marketing", { method: "PUT", body: JSON.stringify({ consent }) }),
+  /** Annual re-booking email link: resolved on the server from the signed token (no sign-in needed). */
+  renew: async (token: string): Promise<AccountRenew> => {
+    const r = await fetch(`/api/public/marketing/renew?t=${encodeURIComponent(token)}`, { credentials: "same-origin", headers: { Accept: "application/json" } });
+    if (!r.ok) throw new AccountApiError(r.status, "renew_invalid", "invalid");
+    return (await r.json()) as AccountRenew;
+  },
   reorder: (id: string) => req<AccountReorder>(`/rentals/${id}/reorder`),
   quotePdfUrl: (id: string) => `/api/account/rentals/${id}/quote-pdf`,
   contractPdfUrl: (id: string) => `/api/account/rentals/${id}/contract-pdf`,

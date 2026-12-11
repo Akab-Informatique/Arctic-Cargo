@@ -9,6 +9,8 @@ export type Mail = {
   to: string[]; subject: string; text: string; html?: string; replyTo?: string; context?: string;
   /** Customer-facing mail: deliverEmail appends the company footer (Coordonnées de l'entreprise) when true. */
   footer?: boolean; lang?: string;
+  /** Extra headers (e.g. List-Unsubscribe on marketing mail). */
+  headers?: Record<string, string>;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
 };
 export type ProviderName = "mailjet" | "smtp" | "log";
@@ -48,6 +50,7 @@ export async function sendViaMailjet(creds: MailjetCreds, m: Mail, fetchImpl: Fe
     Subject: m.subject,
     TextPart: m.text,
     ...(m.html ? { HTMLPart: m.html } : {}),
+    ...(m.headers && Object.keys(m.headers).length ? { Headers: m.headers } : {}),
     ...(m.attachments?.length ? {
       Attachments: m.attachments.map((a) => ({
         ContentType: a.contentType || "application/octet-stream", Filename: a.filename, Base64Content: a.content.toString("base64"),
@@ -88,7 +91,7 @@ export async function sendViaSmtp(m: Mail): Promise<SendResult> {
     });
     const info = await transport.sendMail({
       from: env("SMTP_FROM") || env("SMTP_USER"), to: m.to.join(", "), subject: m.subject, text: m.text,
-      ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments?.length ? { attachments: m.attachments } : {}),
+      ...(m.html ? { html: m.html } : {}), ...(m.headers ? { headers: m.headers } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments?.length ? { attachments: m.attachments } : {}),
     });
     return { ok: true, messageId: String((info as { messageId?: string }).messageId ?? "") };
   } catch (e) {

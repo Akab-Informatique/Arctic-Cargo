@@ -76,6 +76,25 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
   const prefilled = useRef(false);
   const reorderId = params.get("reorder");
   const [reorderBanner, setReorderBanner] = useState(false);
+  // Yearly reminder email link (?renew=<signed token>): resolved on the server, no sign-in needed, no personal data in the URL.
+  const renewToken = params.get("renew");
+  const [renewState, setRenewState] = useState<"" | "ok" | "bad">("");
+  const renewQ = useQuery({ queryKey: ["acct", "renew", renewToken], queryFn: () => accountApi.renew(renewToken!), enabled: !!renewToken && !embed, retry: false, staleTime: Infinity, gcTime: Infinity });
+  useEffect(() => {
+    const d = renewQ.data;
+    if (renewQ.isError) setRenewState("bad");
+    if (!d) return;
+    setQin((q) => ({ ...q, ...(d.prefill as unknown as Partial<QuoteInputs>), options: d.options }));
+    setRenewState("ok");
+    setParams((prev) => {
+      const n = new URLSearchParams(prev);
+      if (d.modelId) n.set("model", d.modelId);
+      if (d.startDate >= todayKey()) { n.set("start", d.startDate); n.set("end", d.endDate >= d.startDate ? d.endDate : d.startDate); }
+      return n;
+    }, { replace: true });
+    setMonthStart(startOfMonthKey(d.startDate >= todayKey() ? d.startDate : todayKey()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [renewQ.data, renewQ.isError]);
   const fromPrefill = (a: { email: string }, pf: AccountPrefill | null | undefined): Partial<QuoteInputs> => ({ ...(pf ?? {}), email: a.email });
   useEffect(() => {
     if (!account || prefilled.current) return;
@@ -348,6 +367,8 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
     body = (
       <>
         <div className={stage === "form" ? "hidden" : "space-y-12"}>
+          {renewState === "ok" && <p role="status" className="rounded-lg border-l-4 border-navy bg-[#EEF6FC] p-4 text-sm font-medium text-navy">{t("acct.book.renewBanner")}</p>}
+          {renewState === "bad" && <p role="status" className="rounded-lg border-l-4 border-amber-500 bg-amber-50 p-4 text-sm font-medium text-amber-900">{t("acct.book.renewBad")}</p>}
           {reorderBanner && <p role="status" className="rounded-lg border-l-4 border-navy bg-[#EEF6FC] p-4 text-sm font-medium text-navy">{t("acct.book.reorderBanner")}</p>}
           <section aria-labelledby="pub-models-h">
             <h2 id="pub-models-h" className="mb-4 text-xl font-semibold text-navy">

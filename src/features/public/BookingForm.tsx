@@ -14,6 +14,7 @@ import { fileProblem } from "./lib";
 import "./i18n.quote";
 import "@/features/account/i18n";
 import ConditionsContent from "./ConditionsContent";
+import { MarketingConsentBox } from "@/features/account/MarketingConsent";
 import AddressFields, { EMPTY_ADDRESS, type AddressValue } from "./AddressFields";
 import OptionsPicker, { cleanOptions, usePublicOptions } from "./OptionsPicker";
 import { POSTAL_RE, money2, type QuoteInputs } from "./QuotePanel";
@@ -88,6 +89,7 @@ export default function BookingForm(p: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [createAccount, setCreateAccount] = useState(false);
+  const [marketing, setMarketing] = useState(false);
   const [payMethod, setPayMethod] = useState<"card" | "transfer">("card");
   // The email typed in the price step (or known from the account) is never asked again: shown read-only, editable through "Modifier".
   const emailGiven = p.emailKnown && EMAIL_RE.test(p.inputs.email.trim());
@@ -193,6 +195,7 @@ export default function BookingForm(p: Props) {
     fd.set("language", lang);
     fd.set("consent", "true");
     fd.set("paymentMethod", p.quoteResult?.outcome === "priced" && !p.model.priceHidden ? payMethod : "card");
+    fd.set("marketingConsent", marketing ? "true" : "false");
     fd.set("createAccount", createAccount && !p.account ? "true" : "false");
     fd.set("website", v.website);
     if (cfg.enabled && !tsToken) return setFormError({ code: "captcha_required" });
@@ -444,6 +447,7 @@ export default function BookingForm(p: Props) {
               </span>
             </label>
           )}
+          <MarketingConsentBox checked={marketing} onChange={setMarketing} />
           <div>
             <label className="flex cursor-pointer items-start gap-3 text-sm font-medium">
               <Checkbox

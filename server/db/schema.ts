@@ -90,7 +90,7 @@ export const customerAccounts = pgTable("customer_accounts", {
   email: text("email").notNull(), // stored lower-case
   name: text("name").notNull().default(""),
   language: text("language").notNull().default("fr"),
-  /** Hook for the marketing consent checkbox (section 7), not used yet. */
+  /** Optional marketing consent (unchecked by default). */
   marketingConsent: boolean("marketing_consent").notNull().default(false),
   marketingConsentAt: ts("marketing_consent_at"),
   lastLoginAt: ts("last_login_at"),
@@ -473,7 +473,7 @@ export const bookingRequests = pgTable("booking_requests", {
   paymentMethod: text("payment_method", { enum: ["card", "transfer"] }).notNull().default("card"),
   /** Amounts announced for a transfer { deposit, total, balance, dueAt, balanceDueAt, feeRemoved }. */
   transferInfo: jsonb("transfer_info").$type<Record<string, unknown> | null>(),
-  /** Hook for the marketing consent checkbox (section 7), not used yet. */
+  /** Optional marketing consent (unchecked by default). */
   marketingConsent: boolean("marketing_consent").notNull().default(false),
   createdAt: createdAt(),
   handledBy: uuid("handled_by").references(() => users.id),
@@ -596,3 +596,33 @@ export const stripeEvents = pgTable("stripe_events", {
   type: text("type").notNull(),
   processedAt: ts("processed_at").notNull().defaultNow(),
 });
+
+// ── Annual re-booking email (marketing, CASL / LCAP) ──────────────────────────
+/**
+ * One row per rental and anniversary year: the unique index guarantees a single email per rental and year.
+ * `status` sending -> sent | failed (a failed row may be retried). `renewUses` counts the openings of the "book again" link.
+ */
+export const marketingSends = pgTable("marketing_sends", {
+  id: id(),
+  rentalId: uuid("rental_id").notNull(),
+  year: integer("year").notNull(),
+  anniversary: text("anniversary").notNull(),
+  email: text("email").notNull(),
+  language: text("language").notNull().default("fr"),
+  basis: text("basis", { enum: ["express", "implied"] }).notNull().default("implied"),
+  status: text("status", { enum: ["sending", "sent", "failed", "skipped"] }).notNull().default("sending"),
+  attempts: integer("attempts").notNull().default(0),
+  error: text("error").notNull().default(""),
+  renewUses: integer("renew_uses").notNull().default(0),
+  sentAt: ts("sent_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [uniqueIndex("marketing_sends_rental_year_uq").on(t.rentalId, t.year), index("marketing_sends_email_idx").on(t.email)]);
+
+/** Suppression list: normalised (lower-case) emails that never receive marketing again. Not part of the business backup on purpose. */
+export const marketingSuppressions = pgTable("marketing_suppressions", {
+  id: id(),
+  email: text("email").notNull(),
+  source: text("source", { enum: ["link", "one_click", "account", "manual"] }).notNull().default("link"),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("marketing_suppressions_email_uq").on(t.email)]);

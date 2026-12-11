@@ -69,6 +69,21 @@ addTranslations("fr", "translation", {
       refNote: "Indiquez la référence {{ref}} dans le message du virement. La réservation reste retenue : elle est confirmée quand le contrat signé et le dépôt sont reçus.",
       emailed: "Ces instructions vous ont aussi été envoyées par courriel.",
     },
+    marketing: {
+      label: "Je veux recevoir les offres et rappels d'Arctic Cargo par courriel (facultatif)",
+      hint: "Par exemple, un rappel avant la date anniversaire de votre location. Vous pouvez vous désabonner en tout temps, d'un clic.",
+      title: "Courriels d'Arctic Cargo",
+      saved: "Préférence enregistrée.",
+      error: "La préférence n'a pas pu être enregistrée.",
+    },
+    unsub: {
+      metaTitle: "Désabonnement | Arctic Cargo",
+      busy: "Désabonnement en cours…",
+      doneTitle: "Vous êtes désabonné",
+      doneText: "Vous ne recevrez plus de courriels marketing d'Arctic Cargo. Les courriels liés à vos réservations continuent d'être envoyés.",
+      badTitle: "Lien invalide",
+      badText: "Ce lien de désabonnement est invalide. Écrivez-nous ou appelez-nous au 514 416-4500 et nous le ferons pour vous.",
+    },
     book: {
       emailKnown: "Courriel",
       createTitle: "Créer mon compte (facultatif)",
@@ -77,6 +92,8 @@ addTranslations("fr", "translation", {
       linkSentGo: "Aller à mon compte",
       signedIn: "Connecté : {{email}}",
       reorderBanner: "Réservation reprise de votre location précédente : choisissez vos nouvelles dates.",
+      renewBanner: "Votre location de l'an dernier est reprise (même modèle, même adresse, mêmes options), avec les dates décalées d'un an. Ajustez-les au besoin.",
+      renewBad: "Ce lien de relance n'est plus valide. Choisissez simplement votre modèle et vos dates ci-dessous.",
     },
   },
 });
@@ -149,6 +166,21 @@ addTranslations("en", "translation", {
       refNote: "Put the reference {{ref}} in the transfer message. Your booking stays on hold: it is confirmed once the signed contract and the deposit are received.",
       emailed: "These instructions were also emailed to you.",
     },
+    marketing: {
+      label: "I want to receive Arctic Cargo offers and reminders by email (optional)",
+      hint: "For example, a reminder before the anniversary of your rental. You can unsubscribe at any time, in one click.",
+      title: "Arctic Cargo emails",
+      saved: "Preference saved.",
+      error: "The preference could not be saved.",
+    },
+    unsub: {
+      metaTitle: "Unsubscribe | Arctic Cargo",
+      busy: "Unsubscribing…",
+      doneTitle: "You are unsubscribed",
+      doneText: "You will no longer receive marketing emails from Arctic Cargo. Emails about your bookings are still sent.",
+      badTitle: "Invalid link",
+      badText: "This unsubscribe link is invalid. Write to us or call 514 416-4500 and we will do it for you.",
+    },
     book: {
       emailKnown: "Email",
       createTitle: "Create my account (optional)",
@@ -157,6 +189,8 @@ addTranslations("en", "translation", {
       linkSentGo: "Go to my account",
       signedIn: "Signed in: {{email}}",
       reorderBanner: "Booking taken from your previous rental: choose your new dates.",
+      renewBanner: "Last year's rental is loaded (same model, same address, same options) with the dates moved forward one year. Adjust them if needed.",
+      renewBad: "This reminder link is no longer valid. Simply choose your model and dates below.",
     },
   },
 });

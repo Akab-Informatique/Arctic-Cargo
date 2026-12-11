@@ -9,8 +9,9 @@ import { db, schema } from "../db/index.ts";
 import { clientIp, rateHit, rateLimit } from "../lib/auth.ts";
 import { HttpError, param, readJson, requestLang } from "../lib/http.ts";
 import { asUnitKind } from "../../shared/unitKind.ts";
-import { optionsOf } from "../../shared/pricingConfig.ts";
 import { financeFor, effectiveTotal } from "../lib/finance.ts";
+import { reorderPayload, prefillFor } from "../lib/reorder.ts";
+import { expressConsentOf, setAccountConsent } from "../lib/marketing.ts";
 import { configFor, versionRow } from "../lib/pricingVersions.ts";
 import { quotePdf } from "../lib/quotes.ts";
 import { rentalContractPdf, rentalQuotePdf } from "../lib/rentalDocs.ts";
@@ -71,26 +72,18 @@ accountRoutes.post("/logout", async (c) => {
 // ── Everything below needs a customer session ────────────────────────────────────────────────────────────────────
 accountRoutes.use("*", requireCustomer);
 
-type BR = typeof schema.bookingRequests.$inferSelect;
-
-/** Details to prefill the booking form: from the most recent request made with this email, else from the customer record. */
-async function prefillFor(email: string) {
-  const [r] = await db().select().from(schema.bookingRequests).where(sql`lower(${schema.bookingRequests.email}) = ${email}`).orderBy(desc(schema.bookingRequests.createdAt)).limit(1);
-  if (r) return prefillOf(r);
-  const [cu] = await db().select().from(schema.customers).where(sql`lower(${schema.customers.email}) = ${email}`).orderBy(desc(schema.customers.createdAt)).limit(1);
-  if (!cu) return null;
-  const [first, ...rest] = cu.contactName.trim().split(/\s+/);
-  return { firstName: first ?? "", lastName: rest.join(" "), phone: cu.phone, company: cu.company, street: "", city: "", postalCode: "", province: "QC", country: "Canada", ownInsurance: false };
-}
-const prefillOf = (r: BR) => ({
-  firstName: r.firstName, lastName: r.lastName, phone: r.phone, company: r.company,
-  street: r.deliveryStreet, city: r.deliveryCity, postalCode: r.deliveryPostalCode, province: r.deliveryProvince || "QC", country: r.deliveryCountry || "Canada",
-  ownInsurance: r.hasOwnInsurance,
-});
-
 accountRoutes.get("/me", async (c) => {
   const a = c.get("customer").account;
-  return c.json({ email: a.email, language: a.language, prefill: await prefillFor(a.email) });
+  return c.json({ email: a.email, language: a.language, prefill: await prefillFor(a.email), marketingConsent: await expressConsentOf(a.email) });
+});
+
+/** Marketing emails: the checkbox of the customer space. Unchecking withdraws the consent and suppresses the address at once. */
+accountRoutes.put("/marketing", async (c) => {
+  const a = c.get("customer").account;
+  limit(`acct-marketing:${a.id}`, 30, 3600_000);
+  const b = await readJson(c, z.object({ consent: z.boolean() }));
+  await setAccountConsent(a.email, b.consent);
+  return c.json({ marketingConsent: await expressConsentOf(a.email) });
 });
 
 type Phase = "upcoming" | "current" | "past" | "cancelled";
@@ -169,16 +162,5 @@ accountRoutes.post("/rentals/:id/pay", async (c) => {
 accountRoutes.get("/rentals/:id/reorder", async (c) => {
   const a = c.get("customer").account;
   const r = await ownedRental(a.email, param(c));
-  const [t] = await db().select({ modelId: schema.trailers.modelId }).from(schema.trailers).where(eq(schema.trailers.id, r.trailerId));
-  const [req] = await db().select().from(schema.bookingRequests).where(eq(schema.bookingRequests.rentalId, r.id)).limit(1);
-  const base = req ? prefillOf(req) : await prefillFor(a.email);
-  const cfg = (await configFor("published")).config;
-  const active = new Map(optionsOf(cfg).filter((o) => o.active).map((o) => [o.id, o]));
-  const options = r.options.filter((o) => o.quantity > 0 && active.has(o.id));
-  return c.json({
-    modelId: t?.modelId ?? null,
-    prefill: { ...(base ?? { firstName: "", lastName: "", phone: "", company: "", street: "", city: "", postalCode: "", province: "QC", country: "Canada" }), ownInsurance: r.hasInsuranceProof, ...(base?.street ? {} : { street: r.deliveryAddress }) },
-    options,
-    days: Math.max(1, Math.round((r.endAt.getTime() - r.startAt.getTime()) / 86_400_000)),
-  });
+  return c.json(await reorderPayload(r, a.email));
 });

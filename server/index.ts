@@ -6,6 +6,7 @@ import { createApp } from "./app.ts";
 import { startHoldCleanup } from "./lib/booking.ts";
 import { startBalanceReminders } from "./lib/stripe.ts";
 import { startHoldAlerts } from "./lib/contracts.ts";
+import { startMarketing } from "./lib/marketing.ts";
 import { startApiLogCleanup } from "./lib/apiKeys.ts";
 import { warnIfTurnstileMissing } from "./lib/turnstile.ts";
 
@@ -15,6 +16,7 @@ startHoldCleanup();
 startApiLogCleanup();
 startBalanceReminders();
 startHoldAlerts();
+startMarketing();
 void warnIfTurnstileMissing();
 if (config.production && config.trustProxy === "false") {
   console.warn("[securite] TRUST_PROXY n'est pas défini : derrière un proxy inverse, tous les visiteurs partagent la même adresse IP (limites de débit communes). Définir TRUST_PROXY (ex. 1) et restreindre le port de l'application au proxy.");

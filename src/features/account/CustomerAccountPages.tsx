@@ -12,6 +12,7 @@ import PublicLayout from "@/features/public/PublicLayout";
 import { Turnstile, usePublicConfig, type TurnstileHandle } from "@/features/public/Turnstile";
 import "@/features/public/i18n";
 import "./i18n";
+import { MarketingConsentBox } from "./MarketingConsent";
 import { AccountApiError, accountApi, type AccountRental, type AccountRequest } from "./api";
 
 const PATHS = { fr: { home: "/compte", book: "/reserver", signin: "/compte/connexion" }, en: { home: "/my-account", book: "/book", signin: "/my-account/signin" } } as const;
@@ -204,6 +205,35 @@ function RequestCard({ r }: { r: AccountRequest }) {
   );
 }
 
+/** Marketing emails: the customer ticks or withdraws his consent here; unticking takes effect at once (the address is suppressed). */
+function MarketingPreference({ initial }: { initial: boolean }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [checked, setChecked] = useState(initial);
+  const [msg, setMsg] = useState<"" | "saved" | "error">("");
+  async function change(v: boolean) {
+    const prev = checked;
+    setChecked(v);
+    setMsg("");
+    try {
+      const r = await accountApi.setMarketing(v);
+      setChecked(r.marketingConsent);
+      setMsg("saved");
+      void qc.invalidateQueries({ queryKey: ["acct", "me"] });
+    } catch {
+      setChecked(prev);
+      setMsg("error");
+    }
+  }
+  return (
+    <section className="space-y-2" aria-labelledby="acct-mkt-h">
+      <h2 id="acct-mkt-h" className="text-lg font-semibold text-navy">{t("acct.marketing.title")}</h2>
+      <MarketingConsentBox id="acct-marketing" checked={checked} onChange={(v) => void change(v)} />
+      <p role="status" aria-live="polite" className={cn("text-sm", msg === "error" ? "font-medium text-red-700" : "text-emerald-700")}>{msg === "saved" ? t("acct.marketing.saved") : msg === "error" ? t("acct.marketing.error") : ""}</p>
+    </section>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
@@ -266,6 +296,7 @@ export function CustomerAccountPage({ lang }: { lang: "fr" | "en" }) {
                 <p className="text-xs text-muted-foreground">{t("acct.noInvoice")}</p>
               </>
             )}
+            <MarketingPreference key={String(me.data!.marketingConsent)} initial={me.data!.marketingConsent} />
           </div>
         )}
       </div>
