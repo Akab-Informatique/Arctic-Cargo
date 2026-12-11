@@ -43,7 +43,7 @@ function CompanyForm({ settings, canEdit }: { settings: Record<string, string>; 
   const [err, setErr] = useState<{ k: string; msg: string } | null>(null);
   const [bank, setBank] = useState(settings.company_bank_details ?? "");
   const [depot, setDepot] = useState({ label: settings.fleet_depot_label ?? "", lat: settings.fleet_depot_lat ?? "", lng: settings.fleet_depot_lng ?? "" });
-  const [calEmail, setCalEmail] = useState(settings.calendar_invite_email ?? "info@arctic-cargo.com");
+  const [calEmail, setCalEmail] = useState(settings.calendar_invite_email ?? "");
   const [removeFee, setRemoveFee] = useState(settings.transfer_remove_card_fee === "true");
   const save = useMutate(
     () => api.settings.update({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k].trim()])), company_bank_details: bank.trim(), transfer_remove_card_fee: removeFee ? "true" : "false", calendar_invite_email: calEmail.trim(), fleet_depot_label: depot.label.trim(), fleet_depot_lat: depot.lat.trim(), fleet_depot_lng: depot.lng.trim() }),

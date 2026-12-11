@@ -8,7 +8,7 @@ addTranslations("fr", "translation", {
     test: "Tester la connexion", mailbox: "Boîte calendrier cible", mailboxHelp: "Vide : info@arctic-cargo.com.",
     testOk: "Microsoft 365 : connexion et accès au calendrier valides", invalid: "Tenant ID et Client ID requis.", mailboxInvalid: "Adresse courriel invalide.",
   },
-  company: { calTitle: "Invitations calendrier (.ics)", calLabel: "Courriel de repli des invitations", calHelp: "Utilisé seulement si Microsoft 365 n'est pas configuré : une invitation .ics de livraison et une de récupération y sont envoyées à la confirmation d'une location. Vide : aucune invitation." },
+  company: { calTitle: "Invitations calendrier (.ics)", calLabel: "Courriel de repli des invitations", calHelp: "Utilisé seulement si Microsoft 365 n'est pas configuré : une invitation .ics de livraison et une de récupération y sont envoyées à la confirmation d'une location. Vide (par défaut) : aucune invitation n'est envoyée ; saisir une adresse pour activer ce repli." },
 });
 addTranslations("en", "translation", {
   m365: {
@@ -18,5 +18,5 @@ addTranslations("en", "translation", {
     test: "Test connection", mailbox: "Target calendar mailbox", mailboxHelp: "Empty: info@arctic-cargo.com.",
     testOk: "Microsoft 365: connection and calendar access are valid", invalid: "Tenant ID and Client ID are required.", mailboxInvalid: "Invalid email address.",
   },
-  company: { calTitle: "Calendar invitations (.ics)", calLabel: "Fallback invitation email", calHelp: "Used only when Microsoft 365 is not configured: one .ics invitation for the delivery and one for the pickup are sent here when a rental is confirmed. Empty: no invitation." },
+  company: { calTitle: "Calendar invitations (.ics)", calLabel: "Fallback invitation email", calHelp: "Used only when Microsoft 365 is not configured: one .ics invitation for the delivery and one for the pickup are sent here when a rental is confirmed. Empty (default): no invitation is sent; enter an address to turn this fallback on." },
 });

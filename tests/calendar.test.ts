@@ -275,6 +275,17 @@ describe("calendar sync of rentals", () => {
     setCalendarAuto(false);
   });
 
+  it("default: with no setting at all and no Microsoft 365, nothing is sent", async () => {
+    await t.db.delete(t.schema.settings).where(eq(t.schema.settings.key, "calendar_invite_email"));
+    const id = await rental();
+    expect((await syncRentalCalendar(id)).actions).toEqual([]);
+    expect(await mails(id)).toHaveLength(0);
+    expect(graphCalls()).toHaveLength(0);
+    const { seedSettings } = await import("../server/db/seed.ts");
+    await seedSettings();
+    expect((await t.db.select().from(t.schema.settings).where(eq(t.schema.settings.key, "calendar_invite_email")))[0].value).toBe("");
+  });
+
   it("fallback: without Microsoft 365, one .ics invitation per kind, same UID, SEQUENCE+1 per change, CANCEL on cancellation", async () => {
     await setting("calendar_invite_email", "info@arctic-cargo.com");
     const id = await rental();

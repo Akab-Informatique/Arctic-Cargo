@@ -16,7 +16,7 @@ import { buildIcs } from "./ics.ts";
 import { GraphError, createEvent, deleteEvent, loadMicrosoft365, updateEvent, type GraphConfig, type GraphEvent } from "./graph.ts";
 
 export const CALENDAR_EMAIL_KEY = "calendar_invite_email";
-export const DEFAULT_CALENDAR_EMAIL = "info@arctic-cargo.com";
+export const DEFAULT_CALENDAR_EMAIL = ""; // empty on purpose: the .ics fallback is off until someone sets an address
 const EVENT_MS = 3600_000; // delivery and pickup are shown as one-hour appointments
 const R = schema.rentals;
 const E = schema.rentalCalendarEvents;

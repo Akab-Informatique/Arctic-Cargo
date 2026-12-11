@@ -46,7 +46,7 @@ export async function seedSettings() {
     price_insurance_pct: "16", price_deposit_pct: "25", balance_hours_before_start: "48",
     taxes_enabled: "true", tax_tps_pct: "5", tax_tvq_pct: "9.975",
     notify_new_rental_emails: "",
-    calendar_invite_email: "info@arctic-cargo.com",
+    calendar_invite_email: "", // .ics fallback off until configured
     ...COMPANY_DEFAULTS,
     booking_request_emails: "info@arctic-cargo.com", public_show_prices: "true", public_show_few_left: "false", booking_hold_hours: "24", public_max_window_days: "120",
   };

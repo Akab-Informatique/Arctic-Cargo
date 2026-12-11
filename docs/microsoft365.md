@@ -11,7 +11,7 @@ Lieu = adresse complète. Description = client, téléphone, options (rallonges 
 - Location annulée : les deux événements sont supprimés (DELETE). Un événement supprimé à la main dans Outlook est recréé au prochain changement.
 - Les appels sont faits en arrière-plan, jamais pendant la requête de l'utilisateur. En cas d'erreur temporaire (réseau, 429, 5xx), 3 nouvelles tentatives (5 s, 30 s, 2 min) ; ensuite l'état « échec » et le message d'erreur (sans secret) restent dans la table `rental_calendar_events` et un nouvel essai a lieu au prochain changement de la location.
 - Les identifiants d'événements Graph sont stockés par location et par type (`rental_calendar_events`). La création utilise un `transactionId`, donc un nouvel essai ne crée pas de doublon.
-- Si Microsoft 365 n'est **pas** configuré, aucun appel Graph n'est fait. Repli simple : une invitation `.ics` (`METHOD:REQUEST`, même UID, `SEQUENCE` + 1 à chaque changement, `METHOD:CANCEL` à l'annulation) est envoyée par courriel à l'adresse de Paramètres > Coordonnées de l'entreprise > « Invitations calendrier » (défaut `info@arctic-cargo.com`, vide = aucune invitation).
+- Si Microsoft 365 n'est **pas** configuré, aucun appel Graph n'est fait. Repli simple : une invitation `.ics` (`METHOD:REQUEST`, même UID, `SEQUENCE` + 1 à chaque changement, `METHOD:CANCEL` à l'annulation) est envoyée par courriel à l'adresse de Paramètres > Coordonnées de l'entreprise > « Invitations calendrier » (vide par défaut : aucun envoi tant qu'une adresse n'est pas saisie volontairement).
 
 ## 1. Créer l'application dans Entra ID (Azure)
 
