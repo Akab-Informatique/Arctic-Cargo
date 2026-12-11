@@ -1,6 +1,6 @@
 import type { PricingConfig, PricingOption, PricingVersion } from "@shared/pricingConfig";
 import type {
-  GoogleMapsInput, GoogleMapsIntegration, StripeInput, StripeIntegration, TurnstileInput, TurnstileIntegration, StripeLink, StripeLinkKind, StripeStatus, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
+  GoogleMapsInput, GoogleMapsIntegration, StripeInput, StripeIntegration, TurnstileInput, TurnstileIntegration, Microsoft365Input, Microsoft365Integration, StripeLink, StripeLinkKind, StripeStatus, PricingQuoteListItem, PricingQuoteSimInput, PricingSimResult,
   AgendaEvent, AuditFilters, BookingRequest, BookingRequestDetail, BookingRequestFilters, BookingRequestList, BookingRequestStatus, CustomerHistory, DeliveryZone, DeliveryZoneInput, PaymentInput, TransferInput, Quote, QuoteInput, RentalPayments, AuditPage, AvailabilityQuery, AvailableTrailer, DailyAvailability, PartialTrailer, CompleteDueInput, Conflict, Customer,
   CustomerInput, Dashboard, DocumentFilters, DocumentPatch, DocumentUploadInput, FileRecord, MaintenanceDue,
   MaintenanceDueFilters, MaintenanceDueInput, MaintenanceRecord, MaintenanceRecordInput, Me, PermissionsCatalog, Period,
@@ -165,11 +165,13 @@ export const api = {
   },
   apiLog: (f: ApiLogFilters = {}) => get<ApiLogPage>("/api-log", f as Query),
   integrations: {
-    list: () => get<(MailjetIntegration | GoogleMapsIntegration | StripeIntegration | TurnstileIntegration)[]>("/integrations"),
+    list: () => get<(MailjetIntegration | GoogleMapsIntegration | StripeIntegration | TurnstileIntegration | Microsoft365Integration)[]>("/integrations"),
     mailStatus: () => get<MailStatus>("/integrations/mail-status"),
     saveMailjet: (i: MailjetInput) => put<MailjetIntegration>("/integrations/mailjet", i),
     saveGoogleMaps: (i: GoogleMapsInput) => put<GoogleMapsIntegration>("/integrations/google_maps", i),
     saveStripe: (i: StripeInput) => put<StripeIntegration>("/integrations/stripe", i),
+    saveMicrosoft365: (i: Microsoft365Input) => put<Microsoft365Integration>("/integrations/microsoft365", i),
+    testMicrosoft365: () => post<{ ok: boolean; error: string; integration: Microsoft365Integration }>("/integrations/microsoft365/test"),
     saveTurnstile: (i: TurnstileInput) => put<TurnstileIntegration>("/integrations/turnstile", i),
     testTurnstile: () => post<{ ok: boolean; error: string; integration: TurnstileIntegration }>("/integrations/turnstile/test"),
     testStripe: () => post<{ ok: boolean; error: string; mode: string; integration: StripeIntegration }>("/integrations/stripe/test"),

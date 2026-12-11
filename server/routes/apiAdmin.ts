@@ -13,6 +13,7 @@ import { loadStripeConfig, stripeClient, stripeModeOf, STRIPE_KEY_RE, STRIPE_PK_
 import { appUrl } from "../lib/booking.ts";
 import { MODULES, isPermissionKey } from "../../shared/permissions.ts";
 import { siteverify } from "../lib/turnstile.ts";
+import { DEFAULT_MAILBOX, testConnection } from "../lib/graph.ts";
 
 const view = requirePermission("api", "view");
 const edit = requirePermission("api", "edit");
@@ -107,6 +108,7 @@ const PROVIDERS = {
   google_maps: { secrets: ["apiKey"], config: [] },
   stripe: { secrets: ["secretKey", "publishableKey", "webhookSecret"], config: ["mode"] },
   turnstile: { secrets: ["secretKey"], config: ["siteKey"] },
+  microsoft365: { secrets: ["clientSecret"], config: ["tenantId", "clientId", "mailbox"] },
 } as const;
 
 function publicIntegration(provider: keyof typeof PROVIDERS, row?: typeof schema.integrations.$inferSelect) {
@@ -124,7 +126,7 @@ const getRow = async (provider: string) =>
 
 integrationsRoutes.get("/", view, async (c) => c.json([
   publicIntegration("mailjet", await getRow("mailjet")), publicIntegration("google_maps", await getRow("google_maps")), publicIntegration("stripe", await getRow("stripe")),
-  publicIntegration("turnstile", await getRow("turnstile")),
+  publicIntegration("turnstile", await getRow("turnstile")), publicIntegration("microsoft365", await getRow("microsoft365")),
 ]));
 
 integrationsRoutes.get("/mail-status", view, async (c) => {
@@ -241,6 +243,41 @@ integrationsRoutes.post("/stripe/test", edit, async (c) => {
   await db().update(schema.integrations).set({ lastTestAt: new Date(), lastTestOk: ok, lastError: error }).where(eq(schema.integrations.provider, "stripe"));
   await audit(c, "test", "integration", "stripe", { ok, mode: cfg.mode });
   return c.json({ ok, error, mode: cfg.mode, integration: publicIntegration("stripe", await getRow("stripe")) });
+});
+
+// Microsoft 365 (Graph, app-only): delivery / pickup events in a shared calendar. Disabled / incomplete = nothing is sent to Graph.
+integrationsRoutes.put("/microsoft365", edit, async (c) => {
+  const body = await readJson(c, z.object({
+    enabled: z.boolean(),
+    config: z.object({
+      tenantId: z.string().trim().max(100).regex(/^[A-Za-z0-9.-]*$/, "Tenant ID invalide").default(""),
+      clientId: z.string().trim().max(100).regex(/^[A-Za-z0-9-]*$/, "Client ID invalide").default(""),
+      mailbox: z.string().trim().max(200).default(""),
+    }),
+    secrets: z.object({ clientSecret: z.string().trim().max(300).optional() }).default({}),
+  }));
+  if (body.config.mailbox && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.config.mailbox)) throw bad("Boîte calendrier : adresse invalide", "invalid_mailbox");
+  const cur = await getRow("microsoft365");
+  const secrets = { ...(cur?.secrets ?? {}) };
+  if (body.secrets.clientSecret) secrets.clientSecret = encryptSecret(body.secrets.clientSecret);
+  if (body.enabled && (!secrets.clientSecret || !body.config.tenantId || !body.config.clientId)) throw bad("Tenant ID, Client ID et secret requis pour activer Microsoft 365", "incomplete");
+  const config = { tenantId: body.config.tenantId, clientId: body.config.clientId, mailbox: body.config.mailbox || DEFAULT_MAILBOX };
+  const values = { provider: "microsoft365", config, secrets, enabled: body.enabled, updatedAt: new Date() };
+  const [row] = await db().insert(schema.integrations).values(values)
+    .onConflictDoUpdate({ target: schema.integrations.provider, set: values }).returning();
+  await audit(c, "update", "integration", "microsoft365", { enabled: body.enabled, config, secretsChanged: !!body.secrets.clientSecret });
+  return c.json(publicIntegration("microsoft365", row));
+});
+
+integrationsRoutes.post("/microsoft365/test", edit, async (c) => {
+  const cur = await getRow("microsoft365");
+  const secret = decryptSecret(cur?.secrets.clientSecret);
+  const cfg = cur?.config as Record<string, string> | undefined;
+  if (!secret || !cfg?.tenantId || !cfg?.clientId) throw bad("Enregistrez d'abord le Tenant ID, le Client ID et le secret", "incomplete");
+  const r = await testConnection({ tenantId: cfg.tenantId, clientId: cfg.clientId, clientSecret: secret, mailbox: cfg.mailbox || DEFAULT_MAILBOX });
+  await db().update(schema.integrations).set({ lastTestAt: new Date(), lastTestOk: r.ok, lastError: r.error }).where(eq(schema.integrations.provider, "microsoft365"));
+  await audit(c, "test", "integration", "microsoft365", { ok: r.ok });
+  return c.json({ ok: r.ok, error: r.error, integration: publicIntegration("microsoft365", await getRow("microsoft365")) });
 });
 
 // Cloudflare Turnstile (CAPTCHA on the public booking flow). Disabled / incomplete = verification skipped.

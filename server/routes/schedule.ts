@@ -13,6 +13,7 @@ import { applyOverrides, cleanOverrides, emptyBreakdown, overrideDrift, priceOve
 import { loadTransferSettings } from "../lib/transfer.ts";
 import { notifyNewRental } from "../lib/mailer.ts";
 import { requestRentalGeocode } from "../lib/fleetGeo.ts";
+import { requestCalendarSync } from "../lib/calendarSync.ts";
 import { cancelPendingSignatures, heldRentalAlerts, syncDepositPaid } from "../lib/contracts.ts";
 import { fileMeta, removeFileRow, saveUpload } from "../lib/files.ts";
 import type { Q } from "../lib/scheduling.ts";
@@ -268,6 +269,7 @@ rentalsRoutes.post("/", async (c) => {
   const created = await loadRental(row.id);
   await notifyNewRental(row, created.customerCompany, created.trailerUnitNumber, created.total);
   requestRentalGeocode(row.id); // background, never blocks the answer
+  if (row.status === "confirmed") void requestCalendarSync(row.id);
   return c.json(created, 201);
 });
 
@@ -327,6 +329,7 @@ rentalsRoutes.patch("/:id", async (c) => {
   if (b.quoteId) await linkQuote(b.quoteId, id);
   await audit(c, "update", "rental", id, { fields: Object.keys(vals) });
   if (vals.deliveryAddress !== undefined) requestRentalGeocode(id); // no-op when the address fingerprint is unchanged
+  void requestCalendarSync(id); // no-op unless the dates / address / unit / options changed on a confirmed rental
   if (ovChanged) {
     const after = await db().select().from(R).where(eq(R.id, id)).then((x) => x[0]);
     await audit(c, "price_override", "rental", id, {
@@ -371,6 +374,7 @@ rentalsRoutes.post("/:id/status", async (c) => {
   });
   if (b.status === "cancelled") await cancelPendingSignatures(id, { ip: clientIp(c), ua: (c.req.header("user-agent") ?? "").slice(0, 300) }, "rental_cancelled");
   await audit(c, "status", "rental", id, { from: cur.status, to: b.status });
+  void requestCalendarSync(id); // confirmed: create the events; cancelled: delete them
   if (forced.length) await auditForced(c, "rental", id, forced);
   return c.json(await loadRental(id));
 });

@@ -636,3 +636,24 @@ export const marketingSuppressions = pgTable("marketing_suppressions", {
   source: text("source", { enum: ["link", "one_click", "account", "manual"] }).notNull().default("link"),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("marketing_suppressions_email_uq").on(t.email)]);
+
+// ── Calendar events of confirmed rentals (delivery + pickup), Microsoft 365 or .ics fallback ──
+/** One row per rental and kind. `sequence` is the ICS SEQUENCE (+1 for each change sent); `fingerprint` is what was last synced. */
+export const rentalCalendarEvents = pgTable("rental_calendar_events", {
+  id: id(),
+  rentalId: uuid("rental_id").notNull().references(() => rentals.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["delivery", "pickup"] }).notNull(),
+  channel: text("channel", { enum: ["graph", "ics"] }).notNull().default("graph"),
+  /** Microsoft Graph event id (channel graph). */
+  graphEventId: text("graph_event_id"),
+  /** Mailbox (graph) or recipient (ics) the event was created for. */
+  target: text("target").notNull().default(""),
+  sequence: integer("sequence").notNull().default(0),
+  fingerprint: text("fingerprint").notNull().default(""),
+  state: text("state", { enum: ["synced", "cancelled", "failed"] }).notNull().default("synced"),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error").notNull().default(""),
+  syncedAt: ts("synced_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [uniqueIndex("rental_calendar_events_rental_kind_uq").on(t.rentalId, t.kind)]);

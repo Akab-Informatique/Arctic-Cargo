@@ -12,6 +12,8 @@ export type Mail = {
   /** Extra headers (e.g. List-Unsubscribe on marketing mail). */
   headers?: Record<string, string>;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  /** Calendar invitation (.ics): SMTP sends it as the text/calendar alternative part (Outlook shows an invitation); Mailjet as a text/calendar attachment. */
+  calendar?: { method: "REQUEST" | "CANCEL"; content: string; filename?: string };
 };
 export type ProviderName = "mailjet" | "smtp" | "log";
 export type SendResult = { ok: boolean; messageId?: string; error?: string; retryable?: boolean };
@@ -51,10 +53,12 @@ export async function sendViaMailjet(creds: MailjetCreds, m: Mail, fetchImpl: Fe
     TextPart: m.text,
     ...(m.html ? { HTMLPart: m.html } : {}),
     ...(m.headers && Object.keys(m.headers).length ? { Headers: m.headers } : {}),
-    ...(m.attachments?.length ? {
-      Attachments: m.attachments.map((a) => ({
-        ContentType: a.contentType || "application/octet-stream", Filename: a.filename, Base64Content: a.content.toString("base64"),
-      })),
+    ...(m.attachments?.length || m.calendar ? {
+      Attachments: [
+        ...(m.attachments ?? []).map((a) => ({ ContentType: a.contentType || "application/octet-stream", Filename: a.filename, Base64Content: a.content.toString("base64") })),
+        // Mailjet has no alternative-part field: a text/calendar attachment with the method is what Outlook turns into an invitation.
+        ...(m.calendar ? [{ ContentType: `text/calendar; method=${m.calendar.method}; charset=UTF-8`, Filename: m.calendar.filename ?? "invitation.ics", Base64Content: Buffer.from(m.calendar.content, "utf8").toString("base64") }] : []),
+      ],
     } : {}),
   };
   let res: Response;
@@ -92,6 +96,7 @@ export async function sendViaSmtp(m: Mail): Promise<SendResult> {
     const info = await transport.sendMail({
       from: env("SMTP_FROM") || env("SMTP_USER"), to: m.to.join(", "), subject: m.subject, text: m.text,
       ...(m.html ? { html: m.html } : {}), ...(m.headers ? { headers: m.headers } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.attachments?.length ? { attachments: m.attachments } : {}),
+      ...(m.calendar ? { icalEvent: { method: m.calendar.method, filename: m.calendar.filename ?? "invitation.ics", content: m.calendar.content } } : {}),
     });
     return { ok: true, messageId: String((info as { messageId?: string }).messageId ?? "") };
   } catch (e) {

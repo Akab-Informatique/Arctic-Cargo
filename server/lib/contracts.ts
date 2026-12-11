@@ -12,6 +12,7 @@ import { HttpError } from "./http.ts";
 import { appUrl, markRequestAccepted } from "./booking.ts";
 import { financeFor, readAllSettings } from "./finance.ts";
 import { deliverEmail, parseRecipients, sendEmail } from "./mailer.ts";
+import { requestCalendarSync } from "./calendarSync.ts";
 import { randomToken, sha256 } from "./crypto.ts";
 import { contractSnapshotData, renderContractPdf, rentalDocContext, type ContractSnapshot } from "./rentalDocs.ts";
 
@@ -460,6 +461,7 @@ export async function releaseHold(rentalId: string, reason: string, ctx: Ctx) {
     await tx.delete(schema.trailerPeriods).where(eq(schema.trailerPeriods.rentalId, rentalId));
   });
   await cancelPendingSignatures(rentalId, ctx, "hold_released");
+  void requestCalendarSync(rentalId);
   return { releasedAt: now };
 }
 
@@ -491,6 +493,7 @@ export async function evaluateConfirmation(rentalId: string, actor: { email: str
   const [req] = await db().select().from(schema.bookingRequests).where(and(eq(schema.bookingRequests.rentalId, rentalId), inArray(schema.bookingRequests.status, ["new", "expired"])));
   if (req) await markRequestAccepted(req.id, null);
   await auditSystem("status", "rental", rentalId, { from: "tentative", to: "confirmed", via: "contract_signed_and_deposit_paid", trigger: actor.source }, actor.email);
+  void requestCalendarSync(rentalId); // delivery + pickup events, in the background
   try {
     const to = await staffRecipients();
     if (to.length) {

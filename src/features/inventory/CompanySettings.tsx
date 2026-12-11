@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, Panel, QueryBoundary, useMutate } from "./shared";
 import "../fleetmap/i18n";
+import "./i18n.microsoft365";
 
 addTranslations("fr", "translation", {
   company: {
@@ -42,14 +43,16 @@ function CompanyForm({ settings, canEdit }: { settings: Record<string, string>; 
   const [err, setErr] = useState<{ k: string; msg: string } | null>(null);
   const [bank, setBank] = useState(settings.company_bank_details ?? "");
   const [depot, setDepot] = useState({ label: settings.fleet_depot_label ?? "", lat: settings.fleet_depot_lat ?? "", lng: settings.fleet_depot_lng ?? "" });
+  const [calEmail, setCalEmail] = useState(settings.calendar_invite_email ?? "info@arctic-cargo.com");
   const [removeFee, setRemoveFee] = useState(settings.transfer_remove_card_fee === "true");
   const save = useMutate(
-    () => api.settings.update({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k].trim()])), company_bank_details: bank.trim(), transfer_remove_card_fee: removeFee ? "true" : "false", fleet_depot_label: depot.label.trim(), fleet_depot_lat: depot.lat.trim(), fleet_depot_lng: depot.lng.trim() }),
+    () => api.settings.update({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k].trim()])), company_bank_details: bank.trim(), transfer_remove_card_fee: removeFee ? "true" : "false", calendar_invite_email: calEmail.trim(), fleet_depot_label: depot.label.trim(), fleet_depot_lat: depot.lat.trim(), fleet_depot_lng: depot.lng.trim() }),
     { invalidate: [["settings"]], success: t("company.saved") },
   );
   const submit = () => {
     if (!v.company_name.trim()) return setErr({ k: "company_name", msg: t("company.nameRequired") });
     if (v.company_email.trim() && !/^\S+@\S+\.\S+$/.test(v.company_email.trim())) return setErr({ k: "company_email", msg: t("company.emailInvalid") });
+    if (calEmail.trim() && !/^\S+@\S+\.\S+$/.test(calEmail.trim())) return setErr({ k: "calendar_invite_email", msg: t("company.emailInvalid") });
     const la = Number(depot.lat), ln = Number(depot.lng), any = depot.lat.trim() || depot.lng.trim();
     if (any && (!depot.lat.trim() || !depot.lng.trim() || !Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180)) return setErr({ k: "fleet_depot_lat", msg: t("fleetSettings.invalid") });
     setErr(null);
@@ -74,6 +77,12 @@ function CompanyForm({ settings, canEdit }: { settings: Record<string, string>; 
           <Switch id="transfer_remove_card_fee" checked={removeFee} disabled={!canEdit} onCheckedChange={setRemoveFee} />
           <label htmlFor="transfer_remove_card_fee" className="text-sm"><span className="block font-medium">{t("company.removeFee")}</span><span className="block text-muted-foreground">{t("company.removeFeeHelp")}</span></label>
         </div>
+      </div>
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-sm font-medium">{t("company.calTitle")}</h3>
+        <Field label={t("company.calLabel")} htmlFor="calendar_invite_email" hint={t("company.calHelp")} error={err?.k === "calendar_invite_email" ? err.msg : null}>
+          <Input id="calendar_invite_email" type="email" value={calEmail} disabled={!canEdit} maxLength={200} onChange={(e) => setCalEmail(e.target.value)} />
+        </Field>
       </div>
       <div className="space-y-3 border-t pt-4">
         <h3 className="text-sm font-medium">{t("fleetSettings.title")}</h3>

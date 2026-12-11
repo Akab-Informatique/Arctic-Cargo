@@ -261,6 +261,7 @@ settingsRoutes.put("/", async (c) => {
   if ("booking_hold_hours" in body && !(/^\d+$/.test(body.booking_hold_hours) && Number(body.booking_hold_hours) >= 1 && Number(body.booking_hold_hours) <= 720)) throw bad("booking_hold_hours doit être un entier entre 1 et 720");
   if ("public_max_window_days" in body && !(/^\d+$/.test(body.public_max_window_days) && Number(body.public_max_window_days) >= 1 && Number(body.public_max_window_days) <= 3650)) throw bad("public_max_window_days doit être un entier entre 1 et 3650");
   if ("hold_alert_hours" in body && !(/^\d+$/.test(body.hold_alert_hours) && Number(body.hold_alert_hours) >= 1 && Number(body.hold_alert_hours) <= 720)) throw bad("hold_alert_hours doit être un entier entre 1 et 720");
+  if ("calendar_invite_email" in body && body.calendar_invite_email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.calendar_invite_email.trim())) throw bad("calendar_invite_email : adresse invalide");
   for (const k of ["fleet_depot_lat", "fleet_depot_lng"]) {
     if (k in body && body[k].trim() !== "") {
       const n = Number(body[k]);

@@ -689,6 +689,12 @@ export interface TurnstileIntegration {
   secrets: { secretKey: string | null };
   lastTestAt: ISODateTime | null; lastTestOk: boolean | null; lastError: string;
 }
+export interface Microsoft365Integration {
+  provider: "microsoft365"; enabled: boolean; config: { tenantId?: string; clientId?: string; mailbox?: string };
+  secrets: { clientSecret: string | null };
+  lastTestAt: ISODateTime | null; lastTestOk: boolean | null; lastError: string;
+}
+export interface Microsoft365Input { enabled: boolean; config: { tenantId: string; clientId: string; mailbox: string }; secrets: { clientSecret?: string } }
 export interface TurnstileInput { enabled: boolean; config: { siteKey: string }; secrets: { secretKey?: string } }
 export interface StripeInput { enabled: boolean; secrets: { secretKey?: string; publishableKey?: string; webhookSecret?: string } }
 export type StripeLinkKind = "deposit" | "balance" | "other";
