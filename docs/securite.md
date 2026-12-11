@@ -34,6 +34,7 @@ Le jeton est exigé sur le premier devis (un cookie signé de 15 minutes évite 
 
 ## Protections intégrées
 
+- Cartes (zones de tarification et carte de la flotte) : Leaflet + OpenStreetMap, sans clé. La CSP n'autorise que les tuiles dans `img-src` (`https://tile.openstreetmap.org` et `https://*.tile.openstreetmap.org`) ; `connect-src` et `script-src` ne bougent pas. Le géocodage Nominatim se fait côté serveur (aucune requête du navigateur vers Nominatim).
 - En-têtes : CSP stricte, HSTS (production), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY` partout sauf `/reserver`, `/book` et les pages de résultat de paiement, qui utilisent `frame-ancestors` selon `PUBLIC_EMBED_ORIGINS`.
 - CSRF : les requêtes `POST/PUT/PATCH/DELETE` sur `/api/*` doivent être same-origin (`Sec-Fetch-Site` ou `Origin`), sauf le webhook Stripe et les requêtes avec clé API (Bearer). Les corps JSON exigent `Content-Type: application/json`.
 - Retenues : au plus 2 retenues ouvertes par courriel et par téléphone, au plus 50 % des remorques actives d'un modèle, fenêtre maximale configurable. Quand une limite est atteinte, le visiteur reçoit une demande de rappel (jamais « indisponible »).

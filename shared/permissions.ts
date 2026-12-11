@@ -3,7 +3,7 @@
 
 export const MODULES = [
   "dashboard", "trailers", "models", "maintenance", "documents",
-  "customers", "rentals", "calendar", "agenda", "users", "settings", "booking_requests", "api", "pricing", "backup", "marketing",
+  "customers", "rentals", "calendar", "agenda", "users", "settings", "booking_requests", "api", "pricing", "backup", "marketing", "fleet_map",
 ] as const;
 export type PermModule = (typeof MODULES)[number];
 

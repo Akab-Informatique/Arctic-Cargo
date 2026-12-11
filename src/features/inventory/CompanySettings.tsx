@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, Panel, QueryBoundary, useMutate } from "./shared";
+import "../fleetmap/i18n";
 
 addTranslations("fr", "translation", {
   company: {
@@ -40,14 +41,17 @@ function CompanyForm({ settings, canEdit }: { settings: Record<string, string>; 
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(FIELDS.map(([k]) => [k, settings[k] ?? DEFAULTS[k] ?? ""])));
   const [err, setErr] = useState<{ k: string; msg: string } | null>(null);
   const [bank, setBank] = useState(settings.company_bank_details ?? "");
+  const [depot, setDepot] = useState({ label: settings.fleet_depot_label ?? "", lat: settings.fleet_depot_lat ?? "", lng: settings.fleet_depot_lng ?? "" });
   const [removeFee, setRemoveFee] = useState(settings.transfer_remove_card_fee === "true");
   const save = useMutate(
-    () => api.settings.update({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k].trim()])), company_bank_details: bank.trim(), transfer_remove_card_fee: removeFee ? "true" : "false" }),
+    () => api.settings.update({ ...settings, ...Object.fromEntries(FIELDS.map(([k]) => [k, v[k].trim()])), company_bank_details: bank.trim(), transfer_remove_card_fee: removeFee ? "true" : "false", fleet_depot_label: depot.label.trim(), fleet_depot_lat: depot.lat.trim(), fleet_depot_lng: depot.lng.trim() }),
     { invalidate: [["settings"]], success: t("company.saved") },
   );
   const submit = () => {
     if (!v.company_name.trim()) return setErr({ k: "company_name", msg: t("company.nameRequired") });
     if (v.company_email.trim() && !/^\S+@\S+\.\S+$/.test(v.company_email.trim())) return setErr({ k: "company_email", msg: t("company.emailInvalid") });
+    const la = Number(depot.lat), ln = Number(depot.lng), any = depot.lat.trim() || depot.lng.trim();
+    if (any && (!depot.lat.trim() || !depot.lng.trim() || !Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180)) return setErr({ k: "fleet_depot_lat", msg: t("fleetSettings.invalid") });
     setErr(null);
     save.mutate();
   };
@@ -69,6 +73,15 @@ function CompanyForm({ settings, canEdit }: { settings: Record<string, string>; 
         <div className="flex items-start gap-3">
           <Switch id="transfer_remove_card_fee" checked={removeFee} disabled={!canEdit} onCheckedChange={setRemoveFee} />
           <label htmlFor="transfer_remove_card_fee" className="text-sm"><span className="block font-medium">{t("company.removeFee")}</span><span className="block text-muted-foreground">{t("company.removeFeeHelp")}</span></label>
+        </div>
+      </div>
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="text-sm font-medium">{t("fleetSettings.title")}</h3>
+        <p className="text-sm text-muted-foreground">{t("fleetSettings.help")}</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label={t("fleetSettings.label")} htmlFor="fleet_depot_label"><Input id="fleet_depot_label" value={depot.label} disabled={!canEdit} maxLength={200} onChange={(e) => setDepot({ ...depot, label: e.target.value })} /></Field>
+          <Field label={t("fleetSettings.lat")} htmlFor="fleet_depot_lat" error={err?.k === "fleet_depot_lat" ? err.msg : null}><Input id="fleet_depot_lat" inputMode="decimal" value={depot.lat} disabled={!canEdit} placeholder="45.7768" onChange={(e) => setDepot({ ...depot, lat: e.target.value })} /></Field>
+          <Field label={t("fleetSettings.lng")} htmlFor="fleet_depot_lng"><Input id="fleet_depot_lng" inputMode="decimal" value={depot.lng} disabled={!canEdit} placeholder="-74.0440" onChange={(e) => setDepot({ ...depot, lng: e.target.value })} /></Field>
         </div>
       </div>
       {canEdit && <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>{t("common.save")}</Button></div>}

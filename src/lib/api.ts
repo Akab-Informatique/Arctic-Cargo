@@ -10,6 +10,7 @@ import type {
   DepositLinkStatus, RentalContractInfo, ISODateTime, ApiKeyInput, ApiKeyRow, ClaudeConnection, ClaudeConsentInfo, ClaudeConsentInput, ClaudeInfo, ApiLogFilters, ApiLogPage, MailjetInput, MailjetIntegration, MailStatus,
 } from "./types";
 
+import type { FleetMapData } from "@/features/fleetmap/types";
 import type { MarketingLang, MarketingPreview, MarketingSent, MarketingStatus, MarketingSuppression, MarketingTemplate, MarketingUpcoming } from "@/features/marketing/types";
 
 export class ApiError extends Error {
@@ -224,6 +225,9 @@ export const api = {
     complete: (id: string, i: CompleteDueInput = {}) => post<MaintenanceDue>(`/maintenance-due/${id}/complete`, i),
   },
 
+  fleetMap: {
+    get: (date: string) => get<FleetMapData>("/fleet-map", { date }),
+  },
   marketing: {
     status: () => get<MarketingStatus>("/marketing/status"),
     upcoming: (days = 30) => get<MarketingUpcoming[]>("/marketing/upcoming", { days }),

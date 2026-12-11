@@ -14,6 +14,7 @@ import bookingRoutes from "@/features/booking/routes";
 import pricingRoutes from "@/features/pricing/routes";
 import backupRoutes from "@/features/backup/routes";
 import marketingRoutes from "@/features/marketing/routes";
+import fleetMapRoutes from "@/features/fleetmap/routes";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -48,6 +49,7 @@ function PortalRoutes() {
             ...pricingRoutes,
             ...backupRoutes,
             ...marketingRoutes,
+            ...fleetMapRoutes,
             { path: "/account", element: <AccountPage /> },
             { path: "/mes-connexions-claude", element: <MyClaudeConnectionsPage /> },
             { path: "*", element: <NotFound /> },

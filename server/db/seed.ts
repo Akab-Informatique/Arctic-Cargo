@@ -28,6 +28,17 @@ async function grantPricingView() {
   await db().insert(schema.settings).values({ key: "seeded_pricing_view", value: "1" }).onConflictDoNothing();
 }
 
+/** One-time: the default roles that already exist get fleet_map.view (the Carte page). The Administrateur role has everything already. */
+async function grantFleetMapView() {
+  const [flag] = await db().select().from(schema.settings).where(eq(schema.settings.key, "seeded_fleet_map_view"));
+  if (flag) return;
+  for (const name of ["Répartiteur", "Mécanicien", "Lecture seule"]) {
+    const [r] = await db().select().from(schema.roles).where(eq(schema.roles.name, name));
+    if (r && !r.permissions.includes("fleet_map.view")) await db().update(schema.roles).set({ permissions: [...r.permissions, "fleet_map.view"] }).where(eq(schema.roles.id, r.id));
+  }
+  await db().insert(schema.settings).values({ key: "seeded_fleet_map_view", value: "1" }).onConflictDoNothing();
+}
+
 export async function seedSettings() {
   const defaults: Record<string, string> = {
     turnaround_hours: "24",
@@ -78,6 +89,7 @@ export async function seedDemo() {
 export async function runSeed(opts: { demo?: boolean } = {}) {
   await seedRoles();
   await grantPricingView();
+  await grantFleetMapView();
   await seedSettings();
   await seedAdmin();
   if (opts.demo ?? process.env.SEED_DEMO === "true") await seedDemo();

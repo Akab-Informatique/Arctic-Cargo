@@ -12,6 +12,7 @@ import { buildQuote, customerProofValid, effectiveTotal, financeFor, rulesForMod
 import { applyOverrides, cleanOverrides, emptyBreakdown, overrideDrift, priceOverridesSchema, type PriceBreakdown, type PriceOverrides } from "../lib/pricing.ts";
 import { loadTransferSettings } from "../lib/transfer.ts";
 import { notifyNewRental } from "../lib/mailer.ts";
+import { requestRentalGeocode } from "../lib/fleetGeo.ts";
 import { cancelPendingSignatures, heldRentalAlerts, syncDepositPaid } from "../lib/contracts.ts";
 import { fileMeta, removeFileRow, saveUpload } from "../lib/files.ts";
 import type { Q } from "../lib/scheduling.ts";
@@ -266,6 +267,7 @@ rentalsRoutes.post("/", async (c) => {
   if (forced.length) await auditForced(c, "rental", row.id, forced);
   const created = await loadRental(row.id);
   await notifyNewRental(row, created.customerCompany, created.trailerUnitNumber, created.total);
+  requestRentalGeocode(row.id); // background, never blocks the answer
   return c.json(created, 201);
 });
 
@@ -324,6 +326,7 @@ rentalsRoutes.patch("/:id", async (c) => {
   });
   if (b.quoteId) await linkQuote(b.quoteId, id);
   await audit(c, "update", "rental", id, { fields: Object.keys(vals) });
+  if (vals.deliveryAddress !== undefined) requestRentalGeocode(id); // no-op when the address fingerprint is unchanged
   if (ovChanged) {
     const after = await db().select().from(R).where(eq(R.id, id)).then((x) => x[0]);
     await audit(c, "price_override", "rental", id, {

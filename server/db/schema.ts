@@ -281,6 +281,16 @@ export const rentals = pgTable("rentals", {
   contractSentAt: ts("contract_sent_at"),
   contractSignedAt: ts("contract_signed_at"),
   depositPaidAt: ts("deposit_paid_at"),
+  /** Cached geocoding of the delivery address (fleet map). `geoSource` adresse|gps leaves room for a future GPS tracker. */
+  geoLat: doublePrecision("geo_lat"),
+  geoLng: doublePrecision("geo_lng"),
+  geoSource: text("geo_source", { enum: ["adresse", "gps"] }),
+  /** Who answered: google | nominatim | fsa (postal-area centroid, approximate). */
+  geoProvider: text("geo_provider"),
+  geoCity: text("geo_city"),
+  geocodedAt: ts("geocoded_at"),
+  /** Fingerprint of the address that was geocoded: a different address means the cache is stale. */
+  geoFingerprint: text("geo_fingerprint"),
   /** Last "Prolonger": restarts the alert clock. */
   holdExtendedAt: ts("hold_extended_at"),
   holdAlertSentAt: ts("hold_alert_sent_at"),

@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  CalendarDays, CalendarSearch, DatabaseBackup, Inbox, Megaphone, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, Menu, Sparkles, ScrollText, Settings, ShipWheel, Tag, Truck, UserCircle, Users, Wrench,
+  CalendarDays, CalendarSearch, DatabaseBackup, Inbox, Megaphone, KeyRound, ClipboardList, Container, LayoutDashboard, LogOut, MapPin, Menu, Sparkles, ScrollText, Settings, ShipWheel, Tag, Truck, UserCircle, Users, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth, useCan } from "@/lib/auth";
 import { api } from "@/lib/api";
 import "@/features/booking/i18n";
 import "@/features/pricing/i18n";
+import "@/features/fleetmap/i18n";
 import "@/features/claude/i18n.claude";
 import { setLocale, currentLocale } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ const MAIN: NavEntry[] = [
   { to: "/agenda", labelKey: "nav.agenda", icon: ClipboardList, gate: { module: "agenda" } },
   { to: "/booking-requests", labelKey: "nav.bookingRequests", icon: Inbox, gate: { module: "booking_requests" }, badge: "bookingNew" },
   { to: "/customers", labelKey: "nav.customers", icon: Users, gate: { module: "customers" } },
+  { to: "/map", labelKey: "nav.fleetMap", icon: MapPin, gate: { module: "fleet_map" } },
   { to: "/pricing", labelKey: "nav.pricing", icon: Tag, gate: { module: "pricing" } },
   { to: "/marketing", labelKey: "nav.marketing", icon: Megaphone, gate: { module: "marketing" } },
 ];
