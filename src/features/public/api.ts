@@ -4,8 +4,6 @@ export interface PublicModel {
   description: string;
   lengthFt: number;
   widthFt: number;
-  tempMinC: number;
-  tempMaxC: number;
   photoUrl: string | null;
   priceHidden?: boolean;
 }

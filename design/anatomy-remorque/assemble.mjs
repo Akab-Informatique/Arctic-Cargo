@@ -26,7 +26,7 @@ const controls = `<div class="rm-ctl" role="group" aria-label="Commandes">
   <span class="rm-seg" role="group" aria-label="Source"><button type="button" data-act="srcgen" aria-pressed="true"><span data-t="srcgen">${fr.srcgen}</span></button><button type="button" data-act="srcbld" aria-pressed="false"><span data-t="srcbld">${fr.srcbld}</span></button></span>
   <button type="button" data-act="power" aria-pressed="false"><i class="rm-dot"></i><span data-t="power">${fr.power}</span></button>
   <button type="button" data-act="doors" aria-pressed="false"><span data-t="doors">${fr.doors}</span></button>
-  <span class="rm-set"><button type="button" data-act="down" aria-label="-"><span>−</span></button><output data-set>3 °C</output><button type="button" data-act="up" aria-label="+"><span>+</span></button></span>
+  <span class="rm-seg rm-modes" role="group" aria-label="Mode"><button type="button" data-act="mfrozen" aria-pressed="false"><span data-t="mFrozen">${fr.mFrozen}</span></button><button type="button" data-act="mchilled" aria-pressed="true"><span data-t="mChilled">${fr.mChilled}</span></button><button type="button" data-act="mheat" aria-pressed="false"><span data-t="mHeat">${fr.mHeat}</span></button></span>
   <button type="button" data-act="lang" lang="en">EN</button>
 </div>`;
 const figure = (n) =>

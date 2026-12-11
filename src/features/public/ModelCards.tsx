@@ -44,22 +44,18 @@ export function ModelCards({ models, value, onChange }: { models: PublicModel[];
             <div className="relative w-full bg-[#C0DFF3]">
               {animated ? (
                 <>
-                  {/* Below sm the figure is too small to read: photo only. */}
-                  <div className="aspect-[16/10] sm:hidden">{photo}</div>
-                  <div className="hidden sm:block">
-                    <iframe
-                      src={`/anatomie/remorque.html?embed=1&lang=${lang}&size=${m.lengthFt}`}
-                      title={t("pub.animTitle", { name: m.name })}
-                      loading="lazy"
-                      scrolling="no"
-                      className="block aspect-[3/4] w-full border-0 bg-white"
-                      style={{ colorScheme: "light" }}
-                    />
-                    <span className="pointer-events-none absolute left-3 top-3 flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium text-navy shadow-sm">
-                      <MousePointerClick className="size-3.5" aria-hidden="true" />
-                      {t("pub.clickToPlay")}
-                    </span>
-                  </div>
+                  <iframe
+                    src={`/anatomie/remorque.html?embed=1&lang=${lang}&size=${m.lengthFt}`}
+                    title={t("pub.animTitle", { name: m.name })}
+                    loading="lazy"
+                    scrolling="no"
+                    className="block aspect-[3/4] w-full border-0 bg-white"
+                    style={{ colorScheme: "light" }}
+                  />
+                  <span className="pointer-events-none absolute left-3 top-3 flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium text-navy shadow-sm">
+                    <MousePointerClick className="size-3.5" aria-hidden="true" />
+                    {t("pub.clickToPlay")}
+                  </span>
                 </>
               ) : (
                 <div className="aspect-[16/10]">{photo}</div>
@@ -83,7 +79,7 @@ export function ModelCards({ models, value, onChange }: { models: PublicModel[];
               <span className="flex flex-wrap items-center gap-2 text-lg font-semibold text-navy">{m.name}</span>
               <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-brand-deep">
                 {m.lengthFt != null && m.widthFt != null && <span>{t("pub.dims", { l: m.lengthFt, w: m.widthFt })}</span>}
-                {m.tempMinC != null && m.tempMaxC != null && <span>{t("pub.temp", { min: m.tempMinC, max: m.tempMaxC })}</span>}
+                <span>{t("pub.modes")}</span>
               </span>
               <span className="text-sm text-muted-foreground">{m.description}</span>
               <span

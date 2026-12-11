@@ -127,7 +127,7 @@ publicRoutes.get("/conditions", (c) => {
 publicRoutes.get("/models", async (c) => {
   const models = await activeModels();
   return c.json(await Promise.all(models.map(async (m) => ({
-    id: m.id, name: m.name, description: m.description, lengthFt: m.lengthFt, widthFt: m.widthFt, tempMinC: m.tempMinC, tempMaxC: m.tempMaxC,
+    id: m.id, name: m.name, description: m.description, lengthFt: m.lengthFt, widthFt: m.widthFt,
     priceHidden: m.publicMode === "request_only",
     photoUrl: (await firstPhoto(m.id)) ? `/api/public/models/${m.id}/photo` : null,
   }))));

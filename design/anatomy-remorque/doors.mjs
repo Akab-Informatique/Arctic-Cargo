@@ -3,11 +3,11 @@
 // for the closed pose, from this one module.
 export function makeDoors(k, P, HX0 = 300) {
   const HX = HX0; // hinge pin x: the outer face of the jamb
-  const HY = 40; // hinge pin y: door right of centre seen from behind, hinges on the right (as on the real trailer)
+  const HY = 42.5; // hinge pin y: door right of centre seen from behind, hinges on the right (as on the real trailer)
   const Z0 = 52;
-  const Z1 = 242; // 76 in tall at 2.5 px per in
+  const Z1 = 247; // 78 in tall at 2.5 px per in
   const A0 = 3; // leaf starts this far from the pin (knuckle barrel)
-  const A1 = 79; // leaf free edge: a single 32 in personnel door
+  const A1 = 84; // leaf free edge: a single 34 in personnel door
   const TH = 8; // leaf thickness
   const at = (p) => k.iso(p, P);
   const tv = k.towardViewer(P);
@@ -66,8 +66,8 @@ export function makeDoors(k, P, HX0 = 300) {
   }
 
   const SHARDS = [
-    [[6, 242], [34, 242], [18, 214]],
-    [[52, 242], [78, 242], [76, 226], [62, 232]],
+    [[6, 247], [34, 247], [18, 219]],
+    [[52, 247], [80, 247], [78, 231], [62, 237]],
     [[4, 192], [22, 200], [14, 168], [5, 174]],
     [[58, 202], [78, 208], [77, 172], [64, 184]],
     [[30, 172], [46, 186], [52, 158], [38, 152]],

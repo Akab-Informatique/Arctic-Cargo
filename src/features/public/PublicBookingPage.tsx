@@ -16,6 +16,7 @@ import { isPastKey, lastDayOfMonthKey, useMediaQuery, validKey } from "./lib";
 import PublicLayout from "./PublicLayout";
 import BookingCalendar from "./BookingCalendar";
 import { ModelCards } from "./ModelCards";
+import { PlugNote } from "./PlugNote";
 import ResultCard from "./ResultCard";
 import BookingForm from "./BookingForm";
 import QuotePanel, { EMPTY_INPUTS, quoteReady, type QuoteInputs } from "./QuotePanel";
@@ -321,6 +322,7 @@ export default function PublicBookingPage({ lang }: { lang: "fr" | "en" }) {
             ) : (
               <ModelCards models={models} value={modelId} onChange={(id) => update({ model: id })} />
             )}
+            {models.length > 0 && <div className="mt-4"><PlugNote /></div>}
           </section>
 
           <section aria-labelledby="pub-dates-h">

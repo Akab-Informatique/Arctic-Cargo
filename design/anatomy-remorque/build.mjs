@@ -400,11 +400,11 @@ box("roof.rear", [250 + DX, FAR, ZR], [L, HW, ZT], { tone: "hi" }, { r: 0.5, ext
 // drip rails (gutters) along the near edge of both roof pieces
 box("gutter.front", [10, HW, ZR + 2], [70, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
 box("gutter.rear", [250 + DX, HW, ZR + 2], [L, HW + 3, ZR + 6], { tone: "mid" }, { r: 0.5, steps: 3 });
-// rear wall: solid insulated panel around ONE narrow personnel door (opening y -10..70 = 32 in, z 52..242 = 76 in)
-const DOOR_Y0 = -40;
-const DOOR_Y1 = 40;
+// rear wall: solid insulated panel around ONE narrow personnel door (opening 34 in x 78 in)
+const DOOR_Y0 = -42.5; // 34 in at 2.5 px per in
+const DOOR_Y1 = 42.5;
 const DOOR_Z0 = 52;
-const DOOR_Z1 = 242;
+const DOOR_Z1 = 247; // 78 in
 const rearShard = (pts) => `<path class="rm-shard" d="${path3(pts.map(([y, z]) => [L, y, z]), true)}"/>`;
 box("rear.post.near", [L - 12, DOOR_Y1, ZF], [L, HW - 8, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([60, 110, 160, 210, 260].map((z) => at([L, 93.5, z])), { size: 0.4 }) + Ln(seg3([[L, 68, ZF + 1], [L, 68, ZR - 1]]), { tone: "faint" }) });
 box("rear.post.far", [L - 12, FAR, ZF], [L, DOOR_Y0, ZR], { tone: "mid" }, {
@@ -412,7 +412,7 @@ box("rear.post.far", [L - 12, FAR, ZF], [L, DOOR_Y0, ZR], { tone: "mid" }, {
   extra:
     Ln(seg3([[L, -68, ZF + 1], [L, -68, ZR - 1]]), { tone: "faint" }) +
     Dots([60, 110, 160, 210, 260].map((z) => at([L, -93.5, z])), { size: 0.4 }) +
-    rearShard([[-96, 270], [-76, 270], [-88, 240]]) + rearShard([[-64, 120], [-46, 134], [-42, 96], [-58, 90]]) + rearShard([[-94, 196], [-78, 208], [-86, 160]]),
+    rearShard([[-96, 270], [-76, 270], [-88, 240]]) + rearShard([[-64, 120], [-50, 134], [-46, 96], [-58, 90]]) + rearShard([[-94, 196], [-78, 208], [-86, 160]]),
 });
 box("rear.header", [L - 12, DOOR_Y0, DOOR_Z1], [L, DOOR_Y1, ZR], { tone: "mid" }, { r: 0.4, extra: Dots([-34, -12, 12, 34].map((y) => at([L, y, ZR - 4])), { size: 0.4 }) });
 box("rear.sill", [L - 12, DOOR_Y0, ZF], [L, DOOR_Y1, DOOR_Z0], { tone: "mid" }, { r: 0.4, extra: Ln(seg3([[L, DOOR_Y0, 48], [L, DOOR_Y1, 48]]), { tone: "faint" }) });
@@ -429,41 +429,7 @@ for (const sy of [-1, 1]) {
   box(`tail.lamp.${sy}`, [L + 2.4, sy * 99 - 2, 66], [L + 3, sy * 99 + 2, 92], { tone: "lo" }, { r: 0.6, steps: 3, extra: Ln(seg3([[L + 3, sy * 99 - 2, 76], [L + 3, sy * 99 + 2, 76]], [[L + 3, sy * 99 - 2, 82], [L + 3, sy * 99 + 2, 82]]), { tone: "faint" }) });
 }
 
-// ---------------------------------------------------------------- interior: E-track, shelving, crates, pallet
-const ROW_Z = [88, 128, 168, 200, 240];
-for (const z of ROW_Z) {
-  box(`etrack.${z}`, [30, FAR, z], [280 + DX, FAR + 1.4, z + 4], { tone: "mid" }, {
-    r: 0.2,
-    steps: 1,
-    extra: Dots(Array.from({ length: 30 + DX / 8 }, (_, i) => at([36 + i * 8, FAR + 1.4, z + 2])), { size: 0.32, tone: "lo" }),
-  });
-}
-const BAYS = [
-  { x0: 64, x1: 132, name: "a" },
-  ...(SIZE === 20 ? [{ x0: 200, x1: 268, name: "c" }, { x0: 330, x1: 398, name: "d" }] : []),
-  { x0: 196 + DX, x1: 276 + DX, name: "b" },
-];
-const LEVELS = [{ z: 88, label: 0 }, { z: 128, label: 1 }, { z: 168, label: 2 }];
-const SHELF_D = 38;
-const SHELF_Y0 = FAR + 1.4;
-const SHELF_Y1 = SHELF_Y0 + SHELF_D;
-for (const bay of BAYS) {
-  for (const upX of [bay.x0, bay.x1 - 3]) {
-    box(`upright.${bay.name}.${upX}`, [upX, SHELF_Y1, ZF], [upX + 3, SHELF_Y1 + 3, 176], { tone: "mid" }, {
-      r: 0.3,
-      extra: Dots([ZF + 8, 100, 140, 172].map((z) => at([upX + 1.5, SHELF_Y1 + 3, z])), { size: 0.4 }),
-    });
-  }
-  for (const lv of LEVELS) {
-    box(`shelf.${bay.name}.${lv.label}`, [bay.x0, SHELF_Y0, lv.z + 4], [bay.x1, SHELF_Y1, lv.z + 6], { tone: "mid" }, {
-      r: 0.3,
-      extra: Ln(Array.from({ length: Math.floor((bay.x1 - bay.x0) / 6) }, (_, i) => seg3([[bay.x0 + 3 + i * 6, SHELF_Y0 + 1, lv.z + 6], [bay.x0 + 3 + i * 6, SHELF_Y1 - 1, lv.z + 6]])).join(""), { tone: "faint" }),
-    });
-    // bracket on the E-track
-    for (const bx of [bay.x0 + 6, bay.x1 - 9]) box(`bracket.${bay.name}.${lv.label}.${bx}`, [bx, SHELF_Y0, lv.z], [bx + 3, SHELF_Y0 + 14, lv.z + 4], { tone: "lo" }, { r: 0.2, steps: 1 });
-  }
-}
-// crates and cartons on the shelves
+// ---------------------------------------------------------------- interior: bare walls (no shelving), floor-standing load
 const CRATE = (name, x0, y0, z0, w, d, h, tone = "mid") =>
   box(name, [x0, y0, z0], [x0 + w, y0 + d, z0 + h], { tone }, {
     r: 0.8,
@@ -472,16 +438,6 @@ const CRATE = (name, x0, y0, z0, w, d, h, tone = "mid") =>
       Ln(seg3([[x0, y0 + d, z0 + h - 4], [x0 + w, y0 + d, z0 + h - 4]], [[x0, y0 + d, z0 + 3], [x0 + w, y0 + d, z0 + 3]]), { tone: "faint" }) +
       Ln(seg3([[x0 + w, y0, z0 + h - 4], [x0 + w, y0 + d, z0 + h - 4]], [[x0 + w, y0, z0 + 3], [x0 + w, y0 + d, z0 + 3]]), { tone: "faint" }),
   });
-for (const bay of BAYS) {
-  const n = Math.floor((bay.x1 - bay.x0 - 2) / 34);
-  for (const lv of LEVELS) {
-    if (bay.name === "b" && lv.label === 2) continue;
-    for (let i = 0; i < n; i++) {
-      if ((i + lv.label) % 3 === 2) continue;
-      CRATE(`crate.${bay.name}.${lv.label}.${i}`, bay.x0 + 2 + i * 34, SHELF_Y0 + 3, lv.z + 6, 31, 33, 22 + ((i + lv.label) % 2) * 6);
-    }
-  }
-}
 // floor-standing: a pallet with cartons under the evaporator, kegs against the rear
 {
   const px = 20;
@@ -668,7 +624,7 @@ box("thermo.body", [TS.x - TS.w, FAR, TS.z0], [TS.x, FAR + 3.2, TS.z1], { tone: 
 const TP = FAR + 3.2;
 const TMAT = (u, v) => planeMatrix([TX + u, TP + 0.05, TS.z1 - v], [1, 0, 0], [0, 0, -1]);
 box("thermo.bezel", [TX + 3, TP, 151], [TX + 31, TP + 0.5, 162.5], { tone: "lo" }, { r: 0.8, steps: 2 });
-put("thermo.display", [TX + 17, TP + 0.6, 157], `<g transform="${TMAT(5, 2.5)}"><rect class="rm-lcd" x="0" y="0" width="24" height="11" rx="1"/><text class="rm-lcd-text" data-part="temp" x="1.6" y="8.4" font-size="8.4" textLength="14.4" lengthAdjust="spacingAndGlyphs">20.0</text><text class="rm-lcd-unit" x="17.4" y="8.4" font-size="5">°C</text><text class="rm-lcd-unit" data-part="tempf" x="16.4" y="4.4" font-size="3.4">68 °F</text></g>`, [record(A.box([TX + 5, TP + 0.5, 152], [TX + 29, TP + 0.65, 161.5], { name: "thermo.display" }))], { bias: 0.3 });
+put("thermo.display", [TX + 17, TP + 0.6, 157], `<g transform="${TMAT(5, 2.5)}"><rect class="rm-lcd" x="0" y="0" width="24" height="11" rx="1"/><text class="rm-lcd-text" data-part="temp" x="1.6" y="8.4" font-size="8.4" textLength="14.4" lengthAdjust="spacingAndGlyphs">REFR</text></g>`, [record(A.box([TX + 5, TP + 0.5, 152], [TX + 29, TP + 0.65, 161.5], { name: "thermo.display" }))], { bias: 0.3 });
 const DIAL = { x: TX + 17, z: 143, r: 5 };
 {
   const FD = G.frameOf([DIAL.x, TP + 0.3, DIAL.z], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
@@ -697,7 +653,7 @@ R.items.sort((a, b) => a.key - b.key);
 const indexOf = (name) => R.items.findIndex((item) => item.name === name);
 const lastOf = (...names) => Math.max(...names.map((name) => indexOf(name)).filter((i) => i >= 0));
 // flush check: every item that sits on another must be painted after it
-const SITS = [["evap.window","evap.case"],["evap.fan.0","evap.case"],["evap.fan.1","evap.case"],["evap.louvre","evap.case"],["thermo.display","thermo.bezel"],["thermo.bezel","thermo.body"],["thermo.scale","thermo.body"],["thermo.knob","thermo.body"],["gen.panel","gen.body"],["gen.socket","gen.panel"],["gen.dial","gen.panel"],["gen.switch","gen.panel"],["gen.led","gen.panel"],["gen.label","gen.panel"],["kick.far","wall.far"],["kick.front","wall.front"],["etrack.88","wall.far"],["etrack.200","wall.far"],["thermo.body","wall.far"],["floor.track.79","floor"],["floor.track.-80","floor"],["switch.plate","wall.front"],["switch.rocker","switch.plate"],["plate","plate.bracket"],["tail.lamp.1","tail.1"],["tail.1","stub.rear"],["cond.fan.0","cond.case"],["cond.fan.1","cond.case"],["cond.case","cond.base"],["cond.base","roof.front"],["conduit.roof","roof.front"],["marker.top.0","roof.rear"],["marker.side.276","stub.rear"],["trim.corner.front","wall.front"],["gen.cover","gen.body"],["jack.clamp","coupler.body"],["wheel.cap.1","wheel.dish.1"],["wheel.dish.1","wheel.rim.1"],["wheel.rim.1","wheel.tyre.1"]];
+const SITS = [["evap.window","evap.case"],["evap.fan.0","evap.case"],["evap.fan.1","evap.case"],["evap.louvre","evap.case"],["thermo.display","thermo.bezel"],["thermo.bezel","thermo.body"],["thermo.scale","thermo.body"],["thermo.knob","thermo.body"],["gen.panel","gen.body"],["gen.socket","gen.panel"],["gen.dial","gen.panel"],["gen.switch","gen.panel"],["gen.led","gen.panel"],["gen.label","gen.panel"],["kick.far","wall.far"],["kick.front","wall.front"],["thermo.body","wall.far"],["floor.track.79","floor"],["floor.track.-80","floor"],["switch.plate","wall.front"],["switch.rocker","switch.plate"],["plate","plate.bracket"],["tail.lamp.1","tail.1"],["tail.1","stub.rear"],["cond.fan.0","cond.case"],["cond.fan.1","cond.case"],["cond.case","cond.base"],["cond.base","roof.front"],["conduit.roof","roof.front"],["marker.top.0","roof.rear"],["marker.side.276","stub.rear"],["trim.corner.front","wall.front"],["gen.cover","gen.body"],["jack.clamp","coupler.body"],["wheel.cap.1","wheel.dish.1"],["wheel.dish.1","wheel.rim.1"],["wheel.rim.1","wheel.tyre.1"]];
 {
   const at = (n) => R.items.findIndex((it) => it.name === n);
   const bad = SITS.filter(([a, b]) => at(a) >= 0 && at(b) >= 0 && at(a) < at(b));
@@ -737,7 +693,7 @@ const smoothPath = (pts) => {
   return d;
 };
 const flow = airLoops.map((pts, i) => `<path class="rm-air" data-air="${i}" d="${smoothPath(pts)}"/>`).join("");
-addSlot(Math.max(lastOf("etrack.168"), ...R.items.map((it, i) => (/^(crate|carton|keg|shelf|upright|pallet|bracket)/.test(it.name) ? i : -1))), `<g data-part="air">${flow}</g>`);
+addSlot(Math.max(...R.items.map((it, i) => (/^(carton|keg|pallet)/.test(it.name) ? i : -1))), `<g data-part="air">${flow}</g>`);
 
 const groups = R.items.map((item, index) => `<g class="it" data-name="${item.name}"${item.attrs ?? ""}>${item.svg}</g>${slots.get(index) ?? ""}`);
 
@@ -758,7 +714,7 @@ const dimG =
   `<circle class="rm-dim-dot" cx="${f2(dimMid[0])}" cy="${f2(dimMid[1])}" r="1.6"/>` +
   `<text class="rm-dim-text" data-dim="1" x="${f2(dimTxt[0] + 2)}" y="${f2(dimTxt[1] - 20)}"></text>` +
   `<text class="rm-dim-text" data-dim="2" x="${f2(dimTxt[0] + 2)}" y="${f2(dimTxt[1] - 4)}"></text></g>`;
-const label = `Refrigerated Arctic Cargo trailer, ${SIZE === 20 ? "7 ft by 20 ft" : "7 ft by 10 ft"}, near side wall cut away: ice-shard wrap, one narrow personnel door (one person, not for pallets) with kick plate, optional step stair, tandem axles, evaporator and condenser, generator or building power, shelving with crates, thermostat with a set-point dial.`;
+const label = `Refrigerated Arctic Cargo trailer, ${SIZE === 20 ? "7 ft by 20 ft" : "7 ft by 10 ft"}, near side wall cut away: ice-shard wrap, one narrow personnel door (one person, not for pallets) with kick plate, optional step stair, tandem axles, evaporator and condenser, generator or building power, thermostat with a set-point dial.`;
 const svg = k.figureSvg({
   width: W,
   height: H,

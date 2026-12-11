@@ -1,0 +1,3 @@
+UPDATE "trailer_models" SET "description" = btrim(regexp_replace("description", '[,;]?[\s\u00a0\u202f]*(de|De|entre|from|From)?[\s\u00a0\u202f]*-?[0-9]+([.,][0-9]+)?[\s\u00a0\u202f]*°[\s\u00a0\u202f]*C[\s\u00a0\u202f]*(à|a|et|to|and)[\s\u00a0\u202f]*-?[0-9]+([.,][0-9]+)?[\s\u00a0\u202f]*°[\s\u00a0\u202f]*C', '', 'g')), "updated_at" = now() WHERE "description" ~ '°';
+--> statement-breakpoint
+UPDATE "trailer_models" SET "description" = replace("description", 'Mode réfrigéré ou congelé', 'Modes congelé, réfrigéré et chauffage'), "updated_at" = now() WHERE "description" LIKE '%Mode réfrigéré ou congelé%';

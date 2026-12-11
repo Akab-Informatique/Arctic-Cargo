@@ -23,8 +23,6 @@ const frost = $('[data-part="frost"]');
 const airs = $$("[data-air]");
 const pulse = $('[data-pulse="up"]');
 const tempText = $('[data-part="temp"]');
-const tempF = $('[data-part="tempf"]');
-const toF = (c) => c * 1.8 + 32;
 const pointer = $('[data-part="pointer"]');
 const dialG = $('[data-dial="set"]');
 const genItems = $$('.it[data-name^="gen."]');
@@ -32,20 +30,22 @@ const genSrc = $$('.it[data-name^="gen."], .it[data-name^="cord:"], .it[data-nam
 const bldSrc = $$('.it[data-name^="bld."], .it[data-name^="cord.bld"]');
 bldSrc.forEach((g) => g.setAttribute("data-src", "bld"));
 const btn = (name) => document.querySelector(`[data-act="${name}"]`);
-const setOut = document.querySelector("[data-set]");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ---------------------------------------------------------------- model (SI-ish, seconds and degrees C)
 const AMBIENT = 22;
 const COIL = -10; // coil target is min(COIL, set - 8)
-const SET_MIN = -18;
-const SET_MAX = 4; // evaporator coil with the compressor running
+// Three modes only (no degrees are ever shown): the numbers below only drive the animation.
+const MODES = { frozen: { set: -18, lcd: "lcdFrozen", name: "mFrozen" }, chilled: { set: 3, lcd: "lcdChilled", name: "mChilled" }, heat: { set: 21, lcd: "lcdHeat", name: "mHeat" } };
+const MODE_ORDER = ["frozen", "chilled", "heat"];
+const WINTER = -6; // outside air assumed in heating mode
+const KH = 0.12; // heater, degrees per second at full fan
 const KC = 0.07; // cooling per second per degree between air and coil, at full fan
 const KW = 0.004; // leak through the sandwich walls
 const KD = 0.08; // extra exchange with the outside when the doors are open
 const S = {
   gen: false, rpm: 0, doors: false, near: 0, far: 0, T: 20, coil: 20, comp: false, cp: 0, fan: 0,
-  set: 3, bld: false, bm: 0, angE: 0, angC: 0, flow: 0, clock: 0, ledTick: 0,
+  mode: "chilled", set: 3, bld: false, bm: 0, angE: 0, angC: 0, flow: 0, clock: 0, ledTick: 0,
 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const ease = (cur, target, dt, tau) => cur + (target - cur) * (1 - Math.exp(-dt / tau));
@@ -55,20 +55,28 @@ function step(dt) {
   S.rpm = calm ? (S.gen ? 1 : 0) : ease(S.rpm, S.gen ? 1 : 0, dt, 1.1);
   if (Math.abs(S.rpm - (S.gen ? 1 : 0)) < 0.002) S.rpm = S.gen ? 1 : 0;
   const powered = S.rpm > 0.85;
+  S.hp = S.hp ?? 0;
   S.fan = calm ? (powered ? 1 : 0) : ease(S.fan, powered ? 1 : 0, dt, 0.9);
-  // thermostat with hysteresis
-  if (powered) {
+  const heat = S.mode === "heat";
+  const amb = heat ? WINTER : AMBIENT;
+  // thermostat with hysteresis (cooling modes: compressor, heating mode: heater)
+  if (powered && !heat) {
     if (S.T > S.set + 0.9) S.comp = true;
     else if (S.T < S.set + 0.25) S.comp = false;
   } else S.comp = false;
+  if (powered && heat) {
+    if (S.T < S.set - 0.9) S.heater = true;
+    else if (S.T > S.set - 0.25) S.heater = false;
+  } else S.heater = false;
+  S.hp = calm ? (S.heater ? 1 : 0) : ease(S.hp, S.heater ? 1 : 0, dt, 0.8);
   S.cp = calm ? (S.comp ? 1 : 0) : ease(S.cp, S.comp ? 1 : 0, dt, 0.8);
   const coilTarget = S.cp > 0.05 ? Math.min(COIL, S.set - 8) : powered ? S.T - 1.5 : S.T;
   S.coil = ease(S.coil, coilTarget, dt, S.cp > 0.05 ? 2.4 : 0.7);
   const door = Math.max(S.near, S.far) / 100;
   const cooling = KC * S.fan * Math.max(0, S.T - S.coil);
-  const gain = (KW + KD * door) * (AMBIENT - S.T);
-  S.T += (gain - cooling) * dt;
-  S.T = clamp(S.T, -20, AMBIENT);
+  const gain = (KW + KD * door) * (amb - S.T);
+  S.T += (gain - cooling + KH * S.fan * S.hp) * dt;
+  S.T = clamp(S.T, -20, 26);
   // doors
   const goal = S.doors ? 100 : 0;
   S.near = calm ? goal : ease(S.near, goal, dt, 0.34);
@@ -77,12 +85,17 @@ function step(dt) {
   if (Math.abs(S.far - goal) < 0.05) S.far = goal;
   if (!calm) {
     S.angE += S.fan * 620 * dt;
-    S.angC += S.cp * S.fan * 480 * dt;
+    S.angC += Math.max(S.cp, S.hp) * S.fan * 480 * dt;
     S.flow += S.fan * 46 * dt;
   }
   S.bm = calm ? (S.bld ? 1 : 0) : ease(S.bm, S.bld ? 1 : 0, dt, 0.9);
   if (Math.abs(S.bm - (S.bld ? 1 : 0)) < 0.002) S.bm = S.bld ? 1 : 0;
   S.clock += dt;
+}
+
+function setMode(m) {
+  S.mode = m;
+  S.set = MODES[m].set;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -97,7 +110,9 @@ function draw() {
   }
   evFans.forEach((g) => g.setAttribute("transform", `rotate(${S.angE.toFixed(1)})`));
   coFans.forEach((g) => g.setAttribute("transform", `rotate(${(-S.angC).toFixed(1)})`));
-  const cold = clamp((AMBIENT - S.T) / 30, 0, 1);
+  const heatMode = S.mode === "heat";
+  stage.dataset.mode = S.mode;
+  const cold = heatMode ? clamp((S.T - WINTER) / 30, 0, 1) : clamp((AMBIENT - S.T) / 30, 0, 1);
   tints.wall.style.opacity = (0.5 * cold).toFixed(3);
   tints.front.style.opacity = (0.42 * cold).toFixed(3);
   tints.floor.style.opacity = (0.38 * cold).toFixed(3);
@@ -118,15 +133,14 @@ function draw() {
   bldSrc.forEach((g) => { g.style.opacity = S.bm.toFixed(3); g.style.display = S.bm < 0.005 ? "none" : ""; });
   btn("srcgen").setAttribute("aria-pressed", String(!S.bld));
   btn("srcbld").setAttribute("aria-pressed", String(S.bld));
-  const t = S.T;
-  tempText.textContent = ((t < 0 ? "-" : "") + Math.abs(t).toFixed(1)).padStart(4, " ");
-  if (tempF) tempF.textContent = `${toF(t).toFixed(1)} °F`;
-  pointer.setAttribute("transform", `rotate(${(-135 + ((S.set - SET_MIN) / (SET_MAX - SET_MIN)) * 270).toFixed(1)})`);
-  setOut.textContent = `${fmt(S.set, 0)} °C`;
   const tx = TX[lang];
+  tempText.textContent = tx[MODES[S.mode].lcd];
+  pointer.setAttribute("transform", `rotate(${(MODE_ORDER.indexOf(S.mode) - 1) * 135})`);
+  MODE_ORDER.forEach((m) => btn("m" + m).setAttribute("aria-pressed", String(S.mode === m)));
   const gen = S.bld ? (!S.gen ? tx.offB : powered ? tx.onB : tx.startingB) : (!S.gen ? tx.off : powered ? tx.on : tx.starting);
   const doorsText = S.doors ? tx.open : tx.closed;
-  const text = stage.clientWidth < 560 ? `${SIZE_LABEL} · ${gen} · ${fmt(t)} °C → ${fmt(S.set, 0)} °C` : `${SIZE_LABEL} · ${gen} · ${fmt(t)} °C · ${tx.set} ${fmt(S.set, 0)} °C · ${doorsText}`;
+  const modeName = tx[MODES[S.mode].name];
+  const text = stage.clientWidth < 560 ? `${SIZE_LABEL} · ${gen} · ${modeName}` : `${SIZE_LABEL} · ${gen} · ${modeName} · ${doorsText}`;
   if (text !== lastText) {
     lastText = text;
     readout.textContent = text;
@@ -146,7 +160,7 @@ function tick(now) {
   // sub-step so the thermal model stays smooth under big frames
   step(dt);
   draw();
-  const settled = !S.gen && S.rpm === 0 && S.fan < 0.002 && S.near === (S.doors ? 100 : 0) && S.far === (S.doors ? 100 : 0) && S.cp < 0.002 && Math.abs(S.T - AMBIENT) < 0.02 && S.bm === (S.bld ? 1 : 0) && !touring;
+  const settled = !S.gen && S.rpm === 0 && S.fan < 0.002 && S.near === (S.doors ? 100 : 0) && S.far === (S.doors ? 100 : 0) && S.cp < 0.002 && S.hp < 0.002 && Math.abs(S.T - (S.mode === "heat" ? WINTER : AMBIENT)) < 0.02 && S.bm === (S.bld ? 1 : 0) && !touring;
   frame = visible && !document.hidden && !settled ? requestAnimationFrame(tick) : 0;
 }
 const run = () => {
@@ -168,9 +182,11 @@ const SCRIPT = [
   [1.2, () => (S.gen = true)],
   [26, () => (S.doors = true)],
   [31, () => (S.doors = false)],
-  [40, () => (S.set = -12)],
-  [64, () => (S.set = 3)],
-  [74, () => (S.gen = false)],
+  [40, () => setMode("frozen")],
+  [54, () => setMode("chilled")],
+  [62, () => setMode("heat")],
+  [72, () => setMode("chilled")],
+  [76, () => (S.gen = false)],
   [94, () => 0],
 ];
 let tourIndex = 0;
@@ -184,7 +200,7 @@ function tour(dt) {
 }
 const say = () => {
   const tx = TX[lang];
-  status.textContent = `${S.gen ? tx.on : tx.off}, ${S.doors ? tx.open : tx.closed}, ${tx.set} ${fmt(S.set, 0)} °C, ${tx.inside} ${fmt(S.T)} °C`;
+  status.textContent = `${S.gen ? tx.on : tx.off}, ${S.doors ? tx.open : tx.closed}, ${tx.set} ${tx[MODES[S.mode].name]}`;
 };
 function touch() {
   touring = false;
@@ -203,8 +219,11 @@ const act = {
   srcgen: () => { S.bld = false; applyLang(); },
   srcbld: () => { S.bld = true; applyLang(); },
   doors: () => { S.doors = !S.doors; },
-  up: () => { S.set = clamp(S.set + 1, SET_MIN, SET_MAX); },
-  down: () => { S.set = clamp(S.set - 1, SET_MIN, SET_MAX); },
+  mfrozen: () => setMode("frozen"),
+  mchilled: () => setMode("chilled"),
+  mheat: () => setMode("heat"),
+  up: () => setMode(MODE_ORDER[Math.min(2, MODE_ORDER.indexOf(S.mode) + 1)]),
+  down: () => setMode(MODE_ORDER[Math.max(0, MODE_ORDER.indexOf(S.mode) - 1)]),
 };
 document.querySelectorAll("[data-act]").forEach((b) => {
   const name = b.dataset.act;
@@ -239,7 +258,7 @@ function dialTo(e) {
   pt.y = e.clientY;
   const l = pt.matrixTransform(m.inverse());
   const a = clamp((Math.atan2(l.x, -l.y) * 180) / Math.PI, -135, 135);
-  S.set = Math.round(SET_MIN + ((a + 135) / 270) * (SET_MAX - SET_MIN));
+  setMode(a < -67 ? "frozen" : a > 67 ? "heat" : "chilled");
   touch();
   draw();
 }
@@ -264,6 +283,7 @@ function applyLang() {
   document.querySelector('[data-t="srcgen"]').textContent = t.srcgen;
   document.querySelector('[data-t="srcbld"]').textContent = t.srcbld;
   document.querySelector('[data-t="doors"]').textContent = t.doors;
+  for (const m of MODE_ORDER) document.querySelector(`[data-t="${MODES[m].name}"]`).textContent = t[MODES[m].name];
   stage.setAttribute("aria-label", t.aria);
   const b = btn("lang");
   b.textContent = lang === "fr" ? "EN" : "FR";

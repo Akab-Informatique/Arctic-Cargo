@@ -157,9 +157,6 @@ body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px
 .rm-ctl button[aria-pressed="true"]{background:var(--anatomy-ice);border-color:var(--anatomy-cold)}
 .rm-dot{width:8px;height:8px;border-radius:50%;background:var(--anatomy-lo);display:inline-block;transition:background .3s}
 button[aria-pressed="true"] .rm-dot{background:var(--anatomy-cold);box-shadow:0 0 0 3px #67b1e255}
-.rm-set{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--anatomy-faint);border-radius:999px;padding:0 2px}
-.rm-set button{border:0;padding:5px 11px;font-size:15px;line-height:1}
-.rm-set output{min-width:58px;text-align:center;font-size:13px;color:var(--anatomy-strong);font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.rm-led circle,.rm-ctl button{transition:none}}
 .iso[data-theme="light"] .rm-rubber{--anatomy-shade-0:#4a5d70;--anatomy-shade-1:#566a7d;--anatomy-shade-2:#617689;--anatomy-shade-3:#6d8295;--anatomy-top:#7a8fa2;--anatomy-paper:#6d8295;--anatomy-faint:#7b90a3;--anatomy-lo:#8da2b4}
 .iso[data-theme="light"] .rm-navy{--anatomy-shade-0:#16293c;--anatomy-shade-1:#1d3349;--anatomy-shade-2:#254058;--anatomy-shade-3:#2d4d68;--anatomy-top:#3a5e7b;--anatomy-paper:#254058;--anatomy-faint:#3d5f7c;--anatomy-lo:#5b7e9c;--anatomy-mid:#8db3d1}
@@ -173,7 +170,7 @@ button[aria-pressed="true"] .rm-dot{background:var(--anatomy-cold);box-shadow:0 
 @media (prefers-reduced-motion:reduce){.it[data-src]{transition:none}}
 .rm-ctl button{min-height:40px;min-width:40px}
 .rm-seg button{min-height:40px}
-.rm-set button{min-width:40px;min-height:40px}
+.rm-modes button{min-width:40px;min-height:40px}
 .rm-embed,:root:has(.rm-embed){background:#fff;color-scheme:light}
 .rm-embed .iso-page{width:100%;margin:0;padding:0}
 .rm-embed .iso-figure{margin:0}
@@ -191,3 +188,7 @@ button[aria-pressed="true"] .rm-dot{background:var(--anatomy-cold);box-shadow:0 
 .rm-note::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--anatomy-cold);margin-right:8px;vertical-align:baseline}
 .rm-embed .rm-dim-text{font-size:16px}
 .rm-embed .rm-note{font-size:11.5px;padding:0 8px 4px}
+
+.rm-stage[data-mode="heat"] .rm-tint{fill:#e8842b}
+.rm-stage[data-mode="heat"] .rm-air{stroke:#e8842b}
+.rm-modes button{padding:7px 10px}

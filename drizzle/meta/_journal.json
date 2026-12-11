@@ -148,6 +148,13 @@
       "when": 1797900000000,
       "tag": "0020_contract_immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0021_model_descriptions_modes",
+      "breakpoints": true
     }
   ]
 }
