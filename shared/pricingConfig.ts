@@ -76,7 +76,7 @@ export type PricingOption = {
   description: { fr: string; en: string };
   price: number; // $ per unit (per rental, or per day)
   billing: OptionBilling; // flat = once per rental, per_day = x billable days
-  maxQuantity: number; // 1 = checkbox, > 1 = quantity stepper
+  maxQuantity: number; // 1 = checkbox, > 1 = quantity stepper with a maximum, 0 = quantity stepper without maximum
   taxable: boolean;
   active: boolean;
   sortOrder: number;
@@ -92,7 +92,16 @@ export const DEFAULT_OPTIONS: PricingOption[] = [
       fr: "Une rallonge est incluse avec la remorque. Ajoutez une rallonge de 20 pi si la prise est plus loin.",
       en: "One extension cord is included with the trailer. Add a 20 ft extension cord if the outlet is farther away.",
     },
-    price: 100, billing: "flat", maxQuantity: 2, taxable: true, active: true, sortOrder: 20,
+    price: 100, billing: "flat", maxQuantity: 0, taxable: true, active: true, sortOrder: 20,
+  },
+  {
+    id: "padlock",
+    name: { fr: "Cadenas", en: "Padlock" },
+    description: {
+      fr: "Cadenas pour verrouiller la porte pendant la location.",
+      en: "Padlock to lock the door during the rental.",
+    },
+    price: 8.95, billing: "flat", maxQuantity: 1, taxable: true, active: true, sortOrder: 30,
   },
 ];
 

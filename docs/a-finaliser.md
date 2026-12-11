@@ -60,3 +60,11 @@ Liste des points en attente avant la mise en ligne. Mise à jour : 4 décembre 2
 
 - [ ] Outils MCP « action » pour Claude (créer une location, accepter une demande, etc., avec confirmation en deux étapes) — reporté.
 - [ ] Illustration interactive de la remorque (skill anatomy) : intégrer à la page publique si elle convient.
+
+## Lot du 11 décembre 2026 (sections 1 à 3)
+
+- [ ] **Ampérage de la prise 120 V** : la page publique dit « Se branche dans une prise standard 120 V, aussi simplement qu'un frigo » (pictogramme 5-15) sans ampérage. À confirmer avec la cliente puis compléter le texte (`// TODO ampérage` dans `src/features/public/PlugNote.tsx`). L'animation dessine encore l'entrée 220 V (NEMA L14-30R / 14-50R) sur la remorque : à valider.
+- [ ] **Contrat de la cliente** : le titre de la fiche technique dit « de -18°C à 4°C » (`docs/contrat/`) et la page publique /conditions l'affiche. Texte juridique non modifié : à faire retirer par la cliente si elle veut aucune plage en public.
+- [ ] **Boîtes** : créer les unités (boîtes) dans Flotte (modèles « Boîte 7' x 10' » et « Boîte 7' x 20' » déjà créés par la migration 0022) ; la boîte 7' x 10' n'apparaît en public qu'avec au moins une unité. Prix = grille de la remorque de même format (Tarification, onglet Modèles : modifier la remorque).
+- [ ] **Photos des modèles** (téléversées dans le portail) : l'animation remplace maintenant la photo sur téléphone pour les formats 10 et 20 pi ; vérifier les photos de l'autre cas (modèle sans animation) : plus de tablettes visibles.
+- [ ] **Options** : rallonge supplémentaire illimitée (100 $), cadenas 8,95 $ ajouté par la migration 0023, génératrice reléguée à la fin si elle existe dans la tarification. Vérifier l'ordre et les prix dans Tarification, puis publier si une version brouillon existe.

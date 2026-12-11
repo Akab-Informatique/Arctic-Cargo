@@ -93,7 +93,7 @@ describe("options through the API", () => {
   it("seeded in the published version and public list", async () => {
     const r = await anon.get("/public/options");
     expect(r.status).toBe(200);
-    expect(r.body.map((o: { id: string }) => o.id)).toEqual(["extra-cable"]);
+    expect(r.body.map((o: { id: string }) => o.id)).toEqual(["extra-cable", "padlock"]);
     expect(r.body[0]).not.toHaveProperty("taxable");
   });
   it("public quote includes option lines; invalid option -> 400", async () => {
@@ -104,7 +104,7 @@ describe("options through the API", () => {
     expect(lines.map((l: { amount: number }) => l.amount)).toEqual([200]);
     expect(withOpt.body.quote.total).toBeCloseTo(base.body.quote.total + 200 * 1.14975, 1);
     expect((await anon.post("/public/quote", quoteBody([{ id: "ghost", quantity: 1 }]))).status).toBe(400);
-    expect((await anon.post("/public/quote", quoteBody([{ id: "extra-cable", quantity: 3 }]))).status).toBe(400);
+    expect((await anon.post("/public/quote", quoteBody([{ id: "padlock", quantity: 2 }]))).status).toBe(400);
     expect((await anon.post("/public/quote", quoteBody([{ id: "extra-stair", quantity: 1 }]))).status).toBe(400);
   });
   it("booking request stores options; accept exposes them; rental prices them and staff can edit", async () => {

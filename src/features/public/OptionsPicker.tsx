@@ -39,7 +39,7 @@ export default function OptionsPicker({ value, onChange }: { value: SelectedOpti
           );
           return (
             <li key={o.id} className={`flex items-start justify-between gap-3 rounded-lg border bg-white p-3 ${n > 0 ? "border-navy" : ""}`}>
-              {o.maxQuantity <= 1 ? (
+              {o.maxQuantity === 1 ? (
                 <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
                   <Checkbox checked={n > 0} onCheckedChange={(c) => set(o.id, c === true ? 1 : 0)} className="mt-0.5 size-5" />
                   {text}
@@ -52,7 +52,7 @@ export default function OptionsPicker({ value, onChange }: { value: SelectedOpti
                       <Minus className="size-4" aria-hidden="true" />
                     </button>
                     <span className="w-6 text-center text-sm tabular-nums" aria-live="polite">{n}</span>
-                    <button type="button" className="flex size-10 items-center sm:size-9 justify-center rounded-md border bg-white disabled:opacity-40" aria-label={t("pubq.options.more")} disabled={n >= o.maxQuantity} onClick={() => set(o.id, n + 1)}>
+                    <button type="button" className="flex size-10 items-center sm:size-9 justify-center rounded-md border bg-white disabled:opacity-40" aria-label={t("pubq.options.more")} disabled={o.maxQuantity > 0 && n >= o.maxQuantity} onClick={() => set(o.id, n + 1)}>
                       <Plus className="size-4" aria-hidden="true" />
                     </button>
                   </span>

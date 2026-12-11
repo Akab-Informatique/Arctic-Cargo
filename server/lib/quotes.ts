@@ -27,6 +27,8 @@ export function rulesForConfig(cfg: PricingConfig, modelId?: string | null): Pri
   };
 }
 
+export const MAX_OPTION_QUANTITY = 999;
+
 /**
  * Validates selected options (ids + quantities) against the catalog and returns them resolved with catalog prices.
  * Unknown / inactive option, quantity above the maximum or invalid quantity -> 400. Quantity 0 is ignored; duplicates are summed.
@@ -42,7 +44,8 @@ export function resolveOptions(cfg: PricingConfig, selected: SelectedOption[] | 
   for (const [id, quantity] of qty) {
     const o = optionsOf(cfg).find((x) => x.id === id);
     if (!o || (!o.active && !allowInactive.includes(id))) throw bad("Option inconnue ou non disponible", "unknown_option");
-    if (quantity > o.maxQuantity) throw bad("Quantité d'option supérieure au maximum permis", "option_quantity");
+    // maxQuantity 0 = no maximum (a technical cap still protects the amounts)
+    if ((o.maxQuantity > 0 && quantity > o.maxQuantity) || quantity > MAX_OPTION_QUANTITY) throw bad("Quantité d'option supérieure au maximum permis", "option_quantity");
     out.push({ id: o.id, name: o.name, unitPrice: o.price, billing: o.billing, quantity, taxable: o.taxable });
   }
   const order = (id: string) => optionsOf(cfg).find((x) => x.id === id)?.sortOrder ?? 0;

@@ -162,6 +162,13 @@
       "when": 1798100000000,
       "tag": "0022_model_kind_box",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0023_options_padlock_cord_unlimited",
+      "breakpoints": true
     }
   ]
 }

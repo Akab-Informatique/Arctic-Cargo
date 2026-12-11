@@ -53,7 +53,7 @@ export const pricingConfigSchema = z.object({
     id: z.string().trim().min(1).max(64),
     name: z.object({ fr: z.string().trim().min(1).max(120), en: z.string().trim().min(1).max(120) }),
     description: z.object({ fr: z.string().trim().max(1000), en: z.string().trim().max(1000) }),
-    price: money, billing: z.enum(OPTION_BILLINGS as [string, ...string[]]), maxQuantity: z.number().int().min(1).max(100),
+    price: money, billing: z.enum(OPTION_BILLINGS as [string, ...string[]]), maxQuantity: z.number().int().min(0).max(100),
     taxable: z.boolean(), active: z.boolean(), sortOrder: z.number().int().min(-100000).max(100000),
   })).max(100).default([]).refine((a) => new Set(a.map((o) => o.id)).size === a.length, "identifiants d'options en double"),
 });

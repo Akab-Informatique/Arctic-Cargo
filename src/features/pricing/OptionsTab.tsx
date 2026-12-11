@@ -71,7 +71,7 @@ export function OptionsTab({ cfg, set, canEdit }: Props) {
                     />
                   </Field>
                   <Field label={t("pricing.options.maxQuantity")} htmlFor={`o-q-${i}`} hint={t("pricing.options.maxQuantityHint")}>
-                    <NumInput id={`o-q-${i}`} min={1} value={x.maxQuantity} disabled={!canEdit} onChange={(n) => upd(i, { maxQuantity: Math.max(1, Math.round(n)) })} />
+                    <NumInput id={`o-q-${i}`} min={0} value={x.maxQuantity} disabled={!canEdit} onChange={(n) => upd(i, { maxQuantity: Math.max(0, Math.round(n)) })} />
                   </Field>
                   <div className="flex items-center gap-2 pb-2">
                     <Switch id={`o-t-${i}`} checked={x.taxable} disabled={!canEdit} onCheckedChange={(v) => upd(i, { taxable: v })} />

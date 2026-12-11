@@ -55,7 +55,7 @@ export function RentalOptionsEditor({ value, onChange, locked }: { value: Select
         );
         return (
           <div key={o.id} className="flex items-center justify-between gap-3 rounded-md border bg-background p-2.5">
-            {o.maxQuantity <= 1 ? (
+            {o.maxQuantity === 1 ? (
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                 <Checkbox checked={n > 0} onCheckedChange={(c) => set(o.id, c === true ? 1 : 0)} />
                 {label}
@@ -66,7 +66,7 @@ export function RentalOptionsEditor({ value, onChange, locked }: { value: Select
                 <span className="flex shrink-0 items-center gap-2" role="group" aria-label={o.name[lang]}>
                   <button type="button" className="flex size-10 items-center justify-center rounded-md border sm:size-8 disabled:opacity-40" aria-label={t("rentalOptions.less")} disabled={n <= 0} onClick={() => set(o.id, n - 1)}><Minus className="size-4" /></button>
                   <span className="w-6 text-center text-sm tabular-nums">{n}</span>
-                  <button type="button" className="flex size-10 items-center justify-center rounded-md border sm:size-8 disabled:opacity-40" aria-label={t("rentalOptions.more")} disabled={n >= o.maxQuantity} onClick={() => set(o.id, n + 1)}><Plus className="size-4" /></button>
+                  <button type="button" className="flex size-10 items-center justify-center rounded-md border sm:size-8 disabled:opacity-40" aria-label={t("rentalOptions.more")} disabled={o.maxQuantity > 0 && n >= o.maxQuantity} onClick={() => set(o.id, n + 1)}><Plus className="size-4" /></button>
                 </span>
               </>
             )}
