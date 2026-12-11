@@ -123,6 +123,7 @@ export interface TrailerModelInput {
   tempMaxC: number | null;
   capacityNotes: string | null;
   publicVisible?: boolean;
+  kind?: "trailer" | "box";
   publicMode?: "bookable" | "request_only";
   staffNote?: string;
   pricing?: ModelPricing | null;

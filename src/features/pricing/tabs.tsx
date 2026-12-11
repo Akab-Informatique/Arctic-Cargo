@@ -209,7 +209,7 @@ export function OverridesTab({ cfg, set, canEdit }: Props) {
     <Panel title={t("pricing.overrides.title")}>
       <p className="mb-3 text-sm text-muted-foreground">{t("pricing.overrides.help")}</p>
       <QueryBoundary query={q} rows={3}>
-        {(models) => models.length === 0 ? <EmptyState text={t("pricing.overrides.noModels")} /> : (
+        {(all) => { const models = all.filter((m) => m.kind !== "box"); return models.length === 0 ? <EmptyState text={t("pricing.overrides.noModels")} /> : (
           <TableWrap>
             <table className={tableCls}>
               <thead className="bg-secondary/50">
@@ -237,7 +237,7 @@ export function OverridesTab({ cfg, set, canEdit }: Props) {
               </tbody>
             </table>
           </TableWrap>
-        )}
+        ); }}
       </QueryBoundary>
     </Panel>
   );

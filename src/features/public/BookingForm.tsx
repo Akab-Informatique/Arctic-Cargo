@@ -282,7 +282,7 @@ export default function BookingForm(p: Props) {
                 {t("pub.form.edit")}
               </Button>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">{t("pub.form.pickupNote")}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{t(p.model.kind === "box" ? "pub.form.pickupNoteBox" : "pub.form.pickupNote")}</p>
           </div>
           <Field id="f-email" label={t("pub.form.email")} error={errors.email && e_("email")}>
             <Input {...aria("email")} className={input} type="email" inputMode="email" value={p.inputs.email} onChange={(e) => p.onInputs({ ...p.inputs, email: e.target.value })} autoComplete="email" />

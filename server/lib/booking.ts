@@ -1,3 +1,4 @@
+import { withUnitWording, type UnitKind } from "../../shared/unitKind.ts";
 // Booking requests: windows, holds (temporary trailer reservation), expiry and emails.
 import { and, asc, eq, inArray, lte, ne } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
@@ -137,20 +138,22 @@ export async function sendStaffEmail(
   r: Req, modelName: string, unitNumber: string | null, estimate: Estimate,
   file?: { filename: string; content: Buffer; contentType: string },
   q?: { quote: QuoteRow | null; cfg: PricingConfig; callbackReason: string | null },
+  kind: UnitKind = "trailer",
 ) {
+  const w = (s: string) => withUnitWording(s, kind, "fr");
   const settings = await readAllSettings();
   const to = parseRecipients(settings.booking_request_emails ?? "info@arctic-cargo.com");
   if (!to.length) return;
   const link = `${appUrl()}/booking-requests/${r.id}`;
   const callback = r.type === "callback";
   const requestOnly = q?.callbackReason === "request_only";
-  const subject = requestOnly
+  const subject = w(requestOnly
     ? `Rappel — modèle sur demande : ${modelName} (${r.company})`
     : callback
     ? `Demande à rappeler — aucune remorque libre pour ces dates (${r.company})`
-    : `Nouvelle demande de réservation — remorque retenue 24 h (${r.company})`;
+    : `Nouvelle demande de réservation — remorque retenue 24 h (${r.company})`);
   const rows: [string, string][] = [
-    ["Type", requestOnly ? "Rappel — modèle sur demande (aucune retenue)" : callback ? "À rappeler (aucune remorque libre : aucune retenue)" : "Réservation"],
+    ["Type", w(requestOnly ? "Rappel — modèle sur demande (aucune retenue)" : callback ? "À rappeler (aucune remorque libre : aucune retenue)" : "Réservation")],
     ["Modèle", modelName],
     ["Du", `${dayLabel(r.startDate, "fr")} à ${r.deliveryTime}`],
     ["Au", dayLabel(r.endDate, "fr")],
@@ -164,7 +167,7 @@ export async function sendStaffEmail(
     rows.push(["Options", r.options.map((o) => `${names.get(o.id) ?? o.id} x ${o.quantity}`).join(", ")]);
   }
   if (estimate) rows.push(["Estimation", `${money(estimate.subtotal, "fr")} avant taxes (${estimate.days} jour${estimate.days > 1 ? "s" : ""}, hors livraison) — ${money(estimate.total, "fr")} taxes incluses`]);
-  if (!callback && unitNumber && r.holdExpiresAt) rows.push(["Remorque retenue", `${unitNumber} jusqu'au ${when(r.holdExpiresAt)}`]);
+  if (!callback && unitNumber && r.holdExpiresAt) rows.push([w("Remorque retenue"), `${unitNumber} jusqu'au ${when(r.holdExpiresAt)}`]);
   if (q?.quote) {
     const v = quoteView(q.quote, "fr", q.cfg);
     rows.push(["Soumission", `${q.quote.number} - total ${money(v.b.total, "fr")}, dépôt ${money(v.b.deposit, "fr")}${v.validUntil ? `, valide jusqu'au ${when(v.validUntil)}` : ""}`]);
@@ -176,11 +179,11 @@ export async function sendStaffEmail(
     rows.push(["Livraison", `Prix non calculé (${q.callbackReason}) : à confirmer par téléphone. Code postal : ${r.deliveryPostalCode}`]);
   }
   rows.push(["Reçue le", when(r.createdAt)]);
-  const intro = requestOnly
+  const intro = w(requestOnly
     ? "Ce modèle est offert sur demande : aucune disponibilité ni prix calculé, aucune remorque retenue. Veuillez rappeler le client (voir la note interne dans les notes ci-dessous)."
     : callback
     ? "Aucune remorque de ce modèle n'est libre pour ces dates : aucune remorque n'a été retenue. Veuillez rappeler le client."
-    : `La remorque ${unitNumber ?? ""} est retenue jusqu'au ${r.holdExpiresAt ? when(r.holdExpiresAt) : "—"}. Acceptez ou refusez la demande avant l'échéance.`;
+    : `La remorque ${unitNumber ?? ""} est retenue jusqu'au ${r.holdExpiresAt ? when(r.holdExpiresAt) : "—"}. Acceptez ou refusez la demande avant l'échéance.`);
   const text = [intro, "", ...rows.map(([k, v]) => `${k} : ${v}`), "", `Ouvrir la demande : ${link}`].join("\n");
   const html = `<div style="font-family:Arial,sans-serif;color:#333;max-width:640px"><h2 style="color:#0D1C2C">${esc(subject)}</h2>
 <p>${esc(intro)}</p><table style="border-collapse:collapse;width:100%">${rows.map(([k, v]) =>

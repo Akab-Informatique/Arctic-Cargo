@@ -2,6 +2,7 @@ export interface PublicModel {
   id: string;
   name: string;
   description: string;
+  kind?: "trailer" | "box";
   lengthFt: number;
   widthFt: number;
   photoUrl: string | null;

@@ -1,3 +1,4 @@
+import { asUnitKind } from "../../shared/unitKind.ts";
 // PUBLIC endpoints (no authentication). Confidentiality: never expose unit numbers, VINs, plates, customers,
 // rentals, periods, notes or fleet counts. Only per-model availability and public model info.
 import crypto from "node:crypto";
@@ -95,7 +96,7 @@ async function bookableModels() {
 
 /** All models of the public page: bookable ones with trailers plus request-only ones. */
 async function activeModels() {
-  return [...await bookableModels(), ...await requestOnlyModels()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  return [...await bookableModels(), ...await requestOnlyModels()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "trailer" ? -1 : 1) || a.name.localeCompare(b.name, "fr")); // trailers first, then boxes
 }
 
 async function firstPhoto(modelId: string) {
@@ -127,7 +128,7 @@ publicRoutes.get("/conditions", (c) => {
 publicRoutes.get("/models", async (c) => {
   const models = await activeModels();
   return c.json(await Promise.all(models.map(async (m) => ({
-    id: m.id, name: m.name, description: m.description, lengthFt: m.lengthFt, widthFt: m.widthFt,
+    id: m.id, name: m.name, description: m.description, kind: m.kind, lengthFt: m.lengthFt, widthFt: m.widthFt,
     priceHidden: m.publicMode === "request_only",
     photoUrl: (await firstPhoto(m.id)) ? `/api/public/models/${m.id}/photo` : null,
   }))));
@@ -424,7 +425,7 @@ publicRoutes.post("/booking-requests", async (c) => {
   try {
     if (quoteRow) await db().update(schema.quotes).set({ bookingRequestId: row!.id }).where(eq(schema.quotes.id, quoteRow.id));
     await sendStaffEmail(row!, model.name, unit, est, file ? { filename: file.filename, content: file.content, contentType: file.contentType } : undefined,
-      { quote: quoteRow, cfg: qres.config, callbackReason: qres.outcome === "callback" ? qres.reason : null });
+      { quote: quoteRow, cfg: qres.config, callbackReason: qres.outcome === "callback" ? qres.reason : null }, asUnitKind(model.kind));
     if (await publicEmailAllowed(row!.email)) await sendCustomerEmail(row!, model.name);
   } catch (e) {
     console.error("[booking] courriel impossible :", e);

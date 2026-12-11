@@ -68,7 +68,7 @@ export function ModelsListPage() {
   );
 }
 
-interface FormState { name: string; description: string; lengthFt: string; widthFt: string; tempMinC: string; tempMaxC: string; capacityNotes: string; publicVisible: boolean; publicMode: "bookable" | "request_only"; staffNote: string }
+interface FormState { name: string; description: string; lengthFt: string; widthFt: string; tempMinC: string; tempMaxC: string; capacityNotes: string; publicVisible: boolean; publicMode: "bookable" | "request_only"; kind: "trailer" | "box"; staffNote: string }
 
 function ModelForm({ model }: { model?: TrailerModel }) {
   const { t } = useTranslation();
@@ -78,10 +78,10 @@ function ModelForm({ model }: { model?: TrailerModel }) {
   const [f, setF] = useState<FormState>({
     name: model?.name ?? "", description: str(model?.description), lengthFt: numStr(model?.lengthFt), widthFt: numStr(model?.widthFt),
     tempMinC: numStr(model?.tempMinC), tempMaxC: numStr(model?.tempMaxC), capacityNotes: str(model?.capacityNotes),
-    publicVisible: model?.publicVisible ?? true, publicMode: model?.publicMode ?? "bookable", staffNote: str(model?.staffNote),
+    publicVisible: model?.publicVisible ?? true, publicMode: model?.publicMode ?? "bookable", kind: model?.kind ?? "trailer", staffNote: str(model?.staffNote),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (k: Exclude<keyof FormState, "publicVisible" | "publicMode">, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const set = (k: Exclude<keyof FormState, "publicVisible" | "publicMode" | "kind">, v: string) => setF((s) => ({ ...s, [k]: v }));
   const del = useDisclosure();
   const inv = [["models"], ["model"], ["trailer"], ["trailers"]];
 
@@ -103,7 +103,7 @@ function ModelForm({ model }: { model?: TrailerModel }) {
     save.mutate({
       name: f.name.trim(), description: f.description, lengthFt: numOrNull(f.lengthFt), widthFt: numOrNull(f.widthFt),
       tempMinC: numOrNull(f.tempMinC), tempMaxC: numOrNull(f.tempMaxC), capacityNotes: f.capacityNotes,
-      publicVisible: f.publicVisible, publicMode: f.publicMode, staffNote: f.staffNote,
+      publicVisible: f.publicVisible, publicMode: f.publicMode, kind: f.kind, staffNote: f.staffNote,
     });
   };
 
@@ -114,6 +114,13 @@ function ModelForm({ model }: { model?: TrailerModel }) {
           <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label={`${t("inv.models.name")} *`} error={errors.name} htmlFor="mn" className="sm:col-span-2 lg:col-span-4">
               <Input id="mn" value={f.name} onChange={(e) => set("name", e.target.value)} maxLength={200} />
+            </Field>
+            <Field label={t("inv.models.kind")} htmlFor="mk" className="sm:col-span-2 lg:col-span-4">
+              <select id="mk" value={f.kind} onChange={(e) => setF((s) => ({ ...s, kind: e.target.value as FormState["kind"] }))} className="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+                <option value="trailer">{t("inv.models.kindTrailer")}</option>
+                <option value="box">{t("inv.models.kindBox")}</option>
+              </select>
+              <p className="mt-1 text-xs text-muted-foreground">{t("inv.models.kindHint")}</p>
             </Field>
             <Field label={t("inv.models.length")} error={errors.lengthFt} htmlFor="ml"><Input id="ml" inputMode="decimal" value={f.lengthFt} onChange={(e) => set("lengthFt", e.target.value)} /></Field>
             <Field label={t("inv.models.width")} error={errors.widthFt} htmlFor="mw"><Input id="mw" inputMode="decimal" value={f.widthFt} onChange={(e) => set("widthFt", e.target.value)} /></Field>

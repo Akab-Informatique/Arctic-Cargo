@@ -1,3 +1,4 @@
+import { asUnitKind, unitWord, withUnitWording } from "../../shared/unitKind.ts";
 // Staff documents of a rental: quote PDF, contract PDF, and "send the deposit link" (email + both PDFs + Stripe link).
 import fs from "node:fs";
 import path from "node:path";
@@ -23,12 +24,12 @@ export async function rentalDocContext(rentalId: string) {
   if (!rental) throw notFound();
   const [customer] = await db().select().from(schema.customers).where(eq(schema.customers.id, rental.customerId));
   const [trailer] = await db().select({ unit: schema.trailers.unitNumber, modelId: schema.trailers.modelId }).from(schema.trailers).where(eq(schema.trailers.id, rental.trailerId));
-  const [model] = trailer?.modelId ? await db().select({ name: schema.trailerModels.name }).from(schema.trailerModels).where(eq(schema.trailerModels.id, trailer.modelId)) : [];
+  const [model] = trailer?.modelId ? await db().select({ name: schema.trailerModels.name, kind: schema.trailerModels.kind }).from(schema.trailerModels).where(eq(schema.trailerModels.id, trailer.modelId)) : [];
   const [request] = await db().select({ language: schema.bookingRequests.language }).from(schema.bookingRequests).where(eq(schema.bookingRequests.rentalId, rentalId)).limit(1);
   const fin = (await financeFor([rental])).get(rentalId)!;
   const lang: "fr" | "en" = request?.language === "en" ? "en" : "fr";
   const pricing = (rental.pricing as unknown as PriceBreakdown | null) ?? null;
-  return { rental, customer, unit: trailer?.unit ?? "", modelName: model?.name ?? null, lang, fin, pricing, total: effectiveTotal(rental) };
+  return { rental, customer, unit: trailer?.unit ?? "", modelName: model?.name ?? null, kind: asUnitKind(model?.kind), lang, fin, pricing, total: effectiveTotal(rental) };
 }
 type Ctx = Awaited<ReturnType<typeof rentalDocContext>>;
 
@@ -125,8 +126,8 @@ export async function contractSnapshotData(rentalId: string): Promise<ContractSn
       ...lessorRows(co, lang), [t("Locataire", "Lessee"), c.customer?.company ?? ""], [t("Contact", "Contact"), c.customer?.contactName ?? ""],
       [t("Téléphone", "Phone"), c.customer?.phone ?? ""], [t("Courriel", "Email"), c.customer?.email ?? ""], [t("Adresse du locataire", "Lessee address"), c.customer?.address ?? ""],
     ) },
-    { title: t("Remorque et période", "Trailer and period"), rows: [
-      ...rows([t("Remorque", "Trailer"), [c.modelName, c.unit].filter(Boolean).join(" - ")], [t("Début", "Start"), dateText(c.rental.startAt, lang)], [t("Fin", "End"), dateText(c.rental.endAt, lang)], [t("Adresse de livraison", "Delivery address"), c.rental.deliveryAddress]),
+    { title: t(`${unitWord(c.kind, "fr", { capital: true })} et période`, `${unitWord(c.kind, "en", { capital: true })} and period`), rows: [
+      ...rows([t(unitWord(c.kind, "fr", { capital: true }), unitWord(c.kind, "en", { capital: true })), [c.modelName, c.unit].filter(Boolean).join(" - ")], [t("Début", "Start"), dateText(c.rental.startAt, lang)], [t("Fin", "End"), dateText(c.rental.endAt, lang)], [t("Adresse de livraison", "Delivery address"), c.rental.deliveryAddress]),
       ...(c.rental.pickupAddress ? rows([t("Adresse de récupération", "Pickup address"), c.rental.pickupAddress]) : []),
     ] },
     { title: t("Prix", "Price"), rows: [
@@ -139,7 +140,7 @@ export async function contractSnapshotData(rentalId: string): Promise<ContractSn
       : t(`Exonération en cas de pertes ou de dommages de ${pct} % : ${ins ? moneyText(ins.amount, lang) : "-"}.`, `Loss and damage waiver of ${pct}%: ${ins ? moneyText(ins.amount, lang) : "-"}.`) },
   ];
   return {
-    v: 1, lang, number: quoteNumber(rentalId), title: t("Contrat de location", "Rental agreement"), createdAt: new Date().toISOString(), sections, blocks: contractBlocks(lang),
+    v: 1, lang, number: quoteNumber(rentalId), title: t("Contrat de location", "Rental agreement"), createdAt: new Date().toISOString(), sections, blocks: contractBlocks(lang).map((b) => ({ ...b, text: withUnitWording(b.text, c.kind, lang) })),
     insurance: { kind: own ? "own_proof" : "waiver", pct, amount: own || !ins ? null : moneyText(ins.amount, lang) },
     customer: { company: c.customer?.company ?? "", contactName: c.customer?.contactName ?? "", email: c.customer?.email ?? "" }, total: b.total,
   };

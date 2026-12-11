@@ -1,3 +1,5 @@
+import { withUnitWording } from "../../shared/unitKind.ts";
+import { kindOfTrailer } from "./unitKind.ts";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
 import { footerHtml, footerText, loadCompany } from "./company.ts";
@@ -89,7 +91,7 @@ export async function notifyNewRental(r: typeof schema.rentals.$inferSelect, com
       subject: `Nouvelle location : ${company} — ${unit}`,
       text: [
         `Une nouvelle location a été créée.`, ``,
-        `Client : ${company}`, `Remorque : ${unit}`,
+        `Client : ${company}`, withUnitWording(`Remorque : ${unit}`, await kindOfTrailer(r.trailerId), "fr"),
         `Du ${when(r.startAt)} au ${when(r.endAt)}`,
         `Statut : ${r.status}`,
         `Total : ${money(total)}`,

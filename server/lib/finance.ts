@@ -3,7 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db, schema } from "../db/index.ts";
 import { bad } from "./http.ts";
 import { paymentSummary, type PriceBreakdown, type PricingRules } from "./pricing.ts";
-import { computeQuote, rulesForConfig } from "./quotes.ts";
+import { computeQuote, pricingModelId, rulesForConfig } from "./quotes.ts";
 import { publishedConfig } from "./pricingVersions.ts";
 import type { Q } from "./scheduling.ts";
 
@@ -24,7 +24,7 @@ export async function zoneFee(q: Q, zoneId: string | null | undefined): Promise<
 
 /** Rules of the PUBLISHED pricing version for a model. */
 export async function rulesForModel(_q: Q, modelId: string | null | undefined): Promise<PricingRules> {
-  return rulesForConfig((await publishedConfig(_q)).config, modelId);
+  return rulesForConfig((await publishedConfig(_q)).config, await pricingModelId(modelId, _q));
 }
 
 export type QuoteInput = {

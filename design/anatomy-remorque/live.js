@@ -3,7 +3,8 @@ const qs = new URLSearchParams(location.search);
 const SZ = qs.get("size") === "20" ? 20 : 10;
 const SIZE_LABEL = SZ === 20 ? "7' × 20'" : "7' × 10'";
 const EMBED = qs.get("embed") === "1";
-const D = { ...ALL.sizes[SZ], text: ALL.text };
+const BOX = document.body.dataset.kind === "box";
+const D = { ...(BOX ? ALL.box : ALL.sizes)[SZ], text: ALL.text };
 document.body.classList.toggle("rm-embed", EMBED);
 document.querySelectorAll("[data-fig]").forEach((f) => { if (Number(f.dataset.fig) !== SZ) f.remove(); });
 const P = D.P;
@@ -45,7 +46,7 @@ const KW = 0.004; // leak through the sandwich walls
 const KD = 0.08; // extra exchange with the outside when the doors are open
 const S = {
   gen: false, rpm: 0, doors: false, near: 0, far: 0, T: 20, coil: 20, comp: false, cp: 0, fan: 0,
-  mode: "chilled", set: 3, bld: false, bm: 0, angE: 0, angC: 0, flow: 0, clock: 0, ledTick: 0,
+  mode: "chilled", set: 3, bld: BOX, bm: BOX ? 1 : 0, angE: 0, angC: 0, flow: 0, clock: 0, ledTick: 0,
 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const ease = (cur, target, dt, tau) => cur + (target - cur) * (1 - Math.exp(-dt / tau));
@@ -125,8 +126,7 @@ function draw() {
   const powered = S.rpm > 0.85;
   pulse.style.opacity = powered ? "0.95" : "0";
   pulse.style.strokeDashoffset = (-S.clock * 18).toFixed(2);
-  if (powered) ledGen.setAttribute("data-on", "");
-  else ledGen.removeAttribute("data-on");
+  if (ledGen) { if (powered) ledGen.setAttribute("data-on", ""); else ledGen.removeAttribute("data-on"); }
   const shake = S.rpm > 0.1 && !still.matches ? `translate(${(Math.sin(S.clock * 61) * 0.22 * S.rpm).toFixed(2)} ${(Math.sin(S.clock * 83) * 0.2 * S.rpm).toFixed(2)})` : "";
   genItems.forEach((g) => g.setAttribute("transform", shake));
   genSrc.forEach((g) => { g.style.opacity = (1 - S.bm).toFixed(3); g.style.display = S.bm > 0.995 ? "none" : ""; g.style.pointerEvents = S.bm > 0.5 ? "none" : ""; });
@@ -216,7 +216,7 @@ function touch() {
 }
 const act = {
   power: () => { S.gen = !S.gen; },
-  srcgen: () => { S.bld = false; applyLang(); },
+  srcgen: () => { S.bld = BOX; applyLang(); },
   srcbld: () => { S.bld = true; applyLang(); },
   doors: () => { S.doors = !S.doors; },
   mfrozen: () => setMode("frozen"),
@@ -236,7 +236,7 @@ doorsG.style.cursor = "pointer";
 stage.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (key === "g") act.power();
-  else if (key === "s") (S.bld ? act.srcgen() : act.srcbld());
+  else if (key === "s") { if (BOX) return; S.bld ? act.srcgen() : act.srcbld(); }
   else if (key === "p" || key === "d") act.doors();
   else if (e.key === "ArrowRight" || e.key === "ArrowUp") act.up();
   else if (e.key === "ArrowLeft" || e.key === "ArrowDown") act.down();
@@ -273,18 +273,18 @@ let lang = qs.get("lang") === "en" ? "en" : "fr";
 function applyLang() {
   const t = TX[lang];
   document.documentElement.lang = lang;
-  document.querySelector('[data-corner="title"]').textContent = t.title;
-  document.querySelector('[data-corner="hint"]').textContent = t.hint;
+  document.querySelector('[data-corner="title"]').textContent = BOX ? t.titleBox : t.title;
+  document.querySelector('[data-corner="hint"]').textContent = BOX ? t.hintBox : t.hint;
   document.querySelectorAll("[data-dim]").forEach((el) => { el.textContent = t["dim" + el.dataset.dim]; });
   document.querySelector(".rm-note").textContent = t.doorNote;
-  document.querySelector(".iso-caption").textContent = t.caption.replace("{size}", SIZE_LABEL).replace("{weight}", SZ === 20 ? "" : t.weight10);
+  document.querySelector(".iso-caption").textContent = (BOX ? t.captionBox : t.caption).replace("{size}", SIZE_LABEL).replace("{weight}", SZ === 20 || BOX ? "" : t.weight10);
   document.querySelectorAll(".iso-key").forEach((el, i) => { el.lastChild.textContent = t.keys[i][1]; });
   document.querySelector('[data-t="power"]').textContent = S.bld ? t.powerB : t.power;
   document.querySelector('[data-t="srcgen"]').textContent = t.srcgen;
   document.querySelector('[data-t="srcbld"]').textContent = t.srcbld;
   document.querySelector('[data-t="doors"]').textContent = t.doors;
   for (const m of MODE_ORDER) document.querySelector(`[data-t="${MODES[m].name}"]`).textContent = t[MODES[m].name];
-  stage.setAttribute("aria-label", t.aria);
+  stage.setAttribute("aria-label", BOX ? t.ariaBox : t.aria);
   const b = btn("lang");
   b.textContent = lang === "fr" ? "EN" : "FR";
   b.lang = lang === "fr" ? "en" : "fr";

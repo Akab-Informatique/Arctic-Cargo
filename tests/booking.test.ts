@@ -69,7 +69,7 @@ describe("public availability never leaks", () => {
       expect(json).not.toMatch(/unitNumber|"vin"|plate|SECRET|customer|rental|trailerId/i);
     }
     expect(a.body.map((m: { name: string }) => m.name).sort()).toEqual(["Modèle A", "Modèle B"]);
-    expect(Object.keys(a.body[0]).sort()).toEqual(["description", "id", "lengthFt", "photoUrl", "tempMaxC", "tempMinC", "widthFt", "name", "priceHidden"].sort());
+    expect(Object.keys(a.body[0]).sort()).toEqual(["description", "id", "kind", "lengthFt", "photoUrl", "widthFt", "name", "priceHidden"].sort());
     expect(c.body.models[0].available).toBe(true);
     expect(c.body.models[0].priceFrom).toBeNull(); // prices only come from /public/quote (postal code required)
   });

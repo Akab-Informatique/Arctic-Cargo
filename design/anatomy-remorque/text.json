@@ -45,7 +45,12 @@
     "mHeat": "Chauffage",
     "lcdFrozen": "CONG",
     "lcdChilled": "RÉFR",
-    "lcdHeat": "CHAU"
+    "lcdHeat": "CHAU",
+    "titleBox": "Boîte réfrigérée",
+    "hintBox": "Branchement · porte · mode (← →)",
+    "readoutOffBox": "boîte hors tension · réfrigéré",
+    "ariaBox": "Boîte réfrigérée Arctic Cargo posée au sol, avec une porte d'accès étroite à l'arrière, paroi latérale coupée. Touche P : porte d'accès pour une personne. Flèches gauche et droite : mode congelé, réfrigéré ou chauffage.",
+    "captionBox": "Boîte Arctic Cargo {size}, paroi latérale coupée : la même chambre froide qu'une remorque, livrée directement au sol sur des patins, sans roues ni attelage. Hauteur intérieure de 8 pi, boîte blanche à motif de glace. Trois modes : congelé (24 h de prérefroidissement), réfrigéré (2 h) et chauffage. Alimentation par une prise standard 120 V de bâtiment (câble fourni, une rallonge incluse). Une seule porte d'accès à l'arrière, pour une personne (34 po × 78 po) : on ne charge pas de palette par la porte. Plaque de protection ; escalier inclus."
   },
   "en": {
     "title": "Mobile cold room",
@@ -93,6 +98,11 @@
     "mHeat": "Heating",
     "lcdFrozen": "FRZ",
     "lcdChilled": "COOL",
-    "lcdHeat": "HEAT"
+    "lcdHeat": "HEAT",
+    "titleBox": "Refrigerated box",
+    "hintBox": "Power · door · mode (← →)",
+    "readoutOffBox": "box powered off · refrigerated",
+    "ariaBox": "Arctic Cargo refrigerated box set on the ground, side wall cut away. Key P: one-person access door. Left and right arrows: frozen, refrigerated or heating mode.",
+    "captionBox": "Arctic Cargo box {size}, side wall cut away: the same cold room as a trailer, delivered straight to the ground on skids, with no wheels or hitch. 8 ft interior height, white box with an ice-shard wrap. Three modes: frozen (24 h of pre-cooling), refrigerated (2 h) and heating. Power comes from a standard 120 V building outlet (cable supplied, one extension cord included). A single rear access door for one person (34 in × 78 in): pallets are not loaded through the door. Kick plate; stair included."
   }
 }

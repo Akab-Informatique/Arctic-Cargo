@@ -1,7 +1,7 @@
 // The single quote engine: version + geo + delivery + rental price -> breakdown, persisted as a numbered quote.
 import { DEFAULT_COMPANY, companyDetailLines, loadCompany, type CompanyInfo } from "./company.ts";
 import crypto from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import PDFDocument from "pdfkit";
 import { db, schema } from "../db/index.ts";
 import { disclaimerFor, optionsOf, type DeliveryOutcome, type GeoResult, type PricingConfig, type SelectedOption } from "../../shared/pricingConfig.ts";
@@ -49,6 +49,20 @@ export function resolveOptions(cfg: PricingConfig, selected: SelectedOption[] | 
   return out.sort((a, b) => order(a.id) - order(b.id));
 }
 
+/**
+ * Boxes are priced like the trailer of the same format: the model id whose pricing overrides apply.
+ * (No duplicated grid: the overrides live on the trailer model in the versioned pricing configuration.)
+ */
+export async function pricingModelId(modelId: string | null | undefined, q: Q = db()): Promise<string | null> {
+  if (!modelId) return null;
+  const [m] = await q.select({ kind: schema.trailerModels.kind, l: schema.trailerModels.lengthFt, w: schema.trailerModels.widthFt }).from(schema.trailerModels).where(eq(schema.trailerModels.id, modelId));
+  if (!m || m.kind !== "box" || m.l == null || m.w == null) return modelId;
+  const [t] = await q.select({ id: schema.trailerModels.id }).from(schema.trailerModels)
+    .where(and(eq(schema.trailerModels.kind, "trailer"), eq(schema.trailerModels.lengthFt, m.l), eq(schema.trailerModels.widthFt, m.w)))
+    .orderBy(asc(schema.trailerModels.createdAt)).limit(1);
+  return t?.id ?? modelId;
+}
+
 export type QuoteRequest = {
   options?: SelectedOption[] | null; allowInactiveOptions?: string[];
   modelId?: string | null; startAt: Date; endAt: Date; postalCode?: string | null; address?: string | null;
@@ -94,7 +108,7 @@ export async function computeQuote(req: QuoteRequest, q: Q = db()): Promise<Quot
   const days = Math.max(1, Math.ceil((req.endAt.getTime() - req.startAt.getTime()) / 86_400_000 - 1e-9));
   const options = resolveOptions(cfg, req.options, req.allowInactiveOptions);
   const breakdown = computePrice({
-    startAt: req.startAt, endAt: req.endAt, rules: rulesForConfig(cfg, req.modelId), deliveryFee, options, hasInsuranceProof: !!req.hasInsuranceProof,
+    startAt: req.startAt, endAt: req.endAt, rules: rulesForConfig(cfg, await pricingModelId(req.modelId, q)), deliveryFee, options, hasInsuranceProof: !!req.hasInsuranceProof,
     seasonPct: seasonPctForRange(torontoDateKey(req.startAt), days, cfg.highSeason), rounding: cfg.rates.rounding,
   });
   return { outcome: "priced", breakdown, delivery, geo, ...base };

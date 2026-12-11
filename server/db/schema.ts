@@ -109,6 +109,8 @@ export const trailerModels = pgTable("trailer_models", {
   tempMinC: doublePrecision("temp_min_c"),
   tempMaxC: doublePrecision("temp_max_c"),
   capacityNotes: text("capacity_notes").notNull().default(""),
+  /** trailer = on wheels; box = same cold room set directly on the ground (priced like the trailer of the same format). */
+  kind: text("kind", { enum: ["trailer", "box"] }).notNull().default("trailer"),
   /** false = hidden from the public page (staff screens and MCP still see it). */
   publicVisible: boolean("public_visible").notNull().default(true),
   /** bookable = normal availability and price; request_only = listed publicly but every request becomes a callback. */

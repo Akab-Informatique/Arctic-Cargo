@@ -47,6 +47,7 @@ const modelBody = z.object({
   lengthFt: nullableNum, widthFt: nullableNum, tempMinC: nullableNum, tempMaxC: nullableNum,
   capacityNotes: z.string().max(2000).default(""),
   publicVisible: z.boolean().default(true),
+  kind: z.enum(["trailer", "box"]).default("trailer"),
   publicMode: z.enum(["bookable", "request_only"]).default("bookable"),
   staffNote: z.string().max(2000).default(""),
   /** Per-model pricing overrides in dollars; omit a key (or send null) to use the global setting. */

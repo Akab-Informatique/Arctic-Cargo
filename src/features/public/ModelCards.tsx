@@ -45,7 +45,7 @@ export function ModelCards({ models, value, onChange }: { models: PublicModel[];
               {animated ? (
                 <>
                   <iframe
-                    src={`/anatomie/remorque.html?embed=1&lang=${lang}&size=${m.lengthFt}`}
+                    src={`/anatomie/${m.kind === "box" ? "boite" : "remorque"}.html?embed=1&lang=${lang}&size=${m.lengthFt}`}
                     title={t("pub.animTitle", { name: m.name })}
                     loading="lazy"
                     scrolling="no"
@@ -76,7 +76,10 @@ export function ModelCards({ models, value, onChange }: { models: PublicModel[];
               onKeyDown={(e) => onKey(e, i)}
               className="flex flex-1 cursor-pointer flex-col gap-2 p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-navy"
             >
-              <span className="flex flex-wrap items-center gap-2 text-lg font-semibold text-navy">{m.name}</span>
+              <span className="flex flex-wrap items-center gap-2 text-lg font-semibold text-navy">
+                {m.name}
+                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-brand-deep">{t(m.kind === "box" ? "pub.kind.box" : "pub.kind.trailer")}</span>
+              </span>
               <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-brand-deep">
                 {m.lengthFt != null && m.widthFt != null && <span>{t("pub.dims", { l: m.lengthFt, w: m.widthFt })}</span>}
                 <span>{t("pub.modes")}</span>

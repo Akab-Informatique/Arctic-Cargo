@@ -1,3 +1,4 @@
+import { asUnitKind, withUnitWording } from "../../shared/unitKind.ts";
 // In-portal e-signature of rental contracts + the hold / confirmation workflow.
 // Strict owner rule: NOTHING here (nor any timer) ever releases or cancels a held rental by itself.
 // The alerts below only raise badges and send reminder emails; only a staff action (releaseHold) frees the trailer.
@@ -392,12 +393,13 @@ export function holdAlertOf(r: Pick<Rental, "status" | "heldAt" | "contractSentA
 
 export async function heldRentalAlerts(now = new Date()) {
   const threshold = holdAlertHours(await readAllSettings());
-  const rows = await db().select({ r: R, company: schema.customers.company, unit: schema.trailers.unitNumber }).from(R)
+  const rows = await db().select({ r: R, company: schema.customers.company, unit: schema.trailers.unitNumber, kind: schema.trailerModels.kind }).from(R)
     .innerJoin(schema.customers, eq(schema.customers.id, R.customerId)).innerJoin(schema.trailers, eq(schema.trailers.id, R.trailerId))
+    .leftJoin(schema.trailerModels, eq(schema.trailerModels.id, schema.trailers.modelId))
     .where(and(eq(R.status, "tentative"), isNotNull(R.heldAt))).orderBy(asc(R.heldAt));
   return rows.flatMap((x) => {
     const a = holdAlertOf(x.r, threshold, now);
-    return a ? [{ rentalId: x.r.id, company: x.company, unit: x.unit, startAt: x.r.startAt, ...a }] : [];
+    return a ? [{ rentalId: x.r.id, company: x.company, unit: x.unit, kind: asUnitKind(x.kind), startAt: x.r.startAt, ...a }] : [];
   });
 }
 
@@ -412,10 +414,11 @@ export async function sendHoldAlertReminders(now = new Date()): Promise<{ checke
   for (const a of alerts) {
     const [r] = await db().select({ at: R.holdAlertSentAt }).from(R).where(eq(R.id, a.rentalId));
     if (r?.at && now.getTime() - r.at.getTime() < DAY) continue;
-    const lines = [`Une location retenue attend toujours une action du client (la remorque reste retenue : rien n'est libéré automatiquement).`, "",
-      `Client : ${a.company}`, `Remorque : ${a.unit}`,
+    const w = (s: string) => withUnitWording(s, a.kind, "fr");
+    const lines = [w(`Une location retenue attend toujours une action du client (la remorque reste retenue : rien n'est libéré automatiquement).`), "",
+      `Client : ${a.company}`, w(`Remorque : ${a.unit}`),
       a.contractUnsignedHours != null ? `Contrat non signé depuis ${a.contractUnsignedHours} h` : "", a.depositUnpaidHours != null ? `Dépôt non payé depuis ${a.depositUnpaidHours} h` : "",
-      "", `Location : ${appUrl()}/rentals/${a.rentalId}`, `Actions possibles : relancer le client, prolonger ou libérer la remorque.`].filter((l, i, arr) => l !== "" || arr[i - 1] !== "");
+      "", `Location : ${appUrl()}/rentals/${a.rentalId}`, w(`Actions possibles : relancer le client, prolonger ou libérer la remorque.`)].filter((l, i, arr) => l !== "" || arr[i - 1] !== "");
     if (to.length) await sendEmail({ to, subject: `Retenue en attente : ${a.company} - ${a.unit}`, text: lines.join("\n"), context: `hold_alert:${a.rentalId}` });
     await db().update(R).set({ holdAlertSentAt: now }).where(eq(R.id, a.rentalId));
     alerted++;

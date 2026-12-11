@@ -10,5 +10,5 @@ execFileSync(process.execPath, [path.join(SRC, "assemble.mjs")], { stdio: "inher
 const out = path.join(ROOT, "public", "anatomie");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const f of ["remorque.html", "remorque.js", "remorque.css"]) cpSync(path.join(SRC, "dist", f), path.join(out, f));
+for (const f of ["remorque.html", "boite.html", "remorque.js", "remorque.css"]) cpSync(path.join(SRC, "dist", f), path.join(out, f));
 console.log("public/anatomie/ updated");

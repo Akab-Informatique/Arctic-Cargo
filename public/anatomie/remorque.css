@@ -192,3 +192,4 @@ button[aria-pressed="true"] .rm-dot{background:var(--anatomy-cold);box-shadow:0 
 .rm-stage[data-mode="heat"] .rm-tint{fill:#e8842b}
 .rm-stage[data-mode="heat"] .rm-air{stroke:#e8842b}
 .rm-modes button{padding:7px 10px}
+.rm-seg[hidden]{display:none}
