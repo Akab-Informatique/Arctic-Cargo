@@ -1,6 +1,6 @@
 # À finaliser — Arctic Cargo
 
-Liste des points en attente avant la mise en ligne. Mise à jour : 4 décembre 2026.
+Liste des points en attente avant la mise en ligne. Mise à jour : 11 décembre 2026.
 
 ## Domaine et Cloudflare (à voir avec la personne responsable du web d'Arctic Cargo)
 
@@ -68,3 +68,17 @@ Liste des points en attente avant la mise en ligne. Mise à jour : 4 décembre 2
 - [ ] **Boîtes** : créer les unités (boîtes) dans Flotte (modèles « Boîte 7' x 10' » et « Boîte 7' x 20' » déjà créés par la migration 0022) ; la boîte 7' x 10' n'apparaît en public qu'avec au moins une unité. Prix = grille de la remorque de même format (Tarification, onglet Modèles : modifier la remorque).
 - [ ] **Photos des modèles** (téléversées dans le portail) : l'animation remplace maintenant la photo sur téléphone pour les formats 10 et 20 pi ; vérifier les photos de l'autre cas (modèle sans animation) : plus de tablettes visibles.
 - [ ] **Options** : rallonge supplémentaire illimitée (100 $), cadenas 8,95 $ ajouté par la migration 0023, génératrice reléguée à la fin si elle existe dans la tarification. Vérifier l'ordre et les prix dans Tarification, puis publier si une version brouillon existe.
+
+## Lot du 11 décembre 2026 (sections 4 à 9 et déploiement)
+
+Voir `docs/lot-2026-12-11.md` (décisions en suspens et commandes de déploiement).
+
+- [ ] **Mailjet** : entrer les clés (Paramètres > Intégrations). Sans elles, ni les relances marketing, ni les courriels de virement, ni le repli .ics ne partent.
+- [ ] **Virement et marketing** : saisir dans Paramètres > Coordonnées de l'entreprise les coordonnées bancaires (virement) et l'**adresse postale complète** (sans elle, le marketing reste bloqué : exigence LCAP).
+- [ ] **Ampérage de la prise** : confirmer avec la cliente, compléter `PlugNote.tsx` et corriger l'entrée 220 V dessinée dans l'animation.
+- [ ] **Microsoft 365** : créer l'application Entra ID (`docs/microsoft365.md`), entrer Tenant ID, Client ID, secret et boîte dans Intégrations, cliquer « Tester la connexion », puis confirmer une location de test et vérifier les deux événements dans le calendrier d'info@. Le repli .ics reste désactivé tant qu'aucune adresse n'est saisie dans Coordonnées de l'entreprise.
+- [ ] **Permissions Carte et Marketing** : donner les modules `fleet_map` (Carte) et `marketing` (Marketing) aux bons rôles dans Paramètres > Rôles ; l'Administrateur les a ; la Carte a été ajoutée une fois aux rôles par défaut existants, mais vérifier chaque rôle (Marketing en particulier).
+- [ ] **PDF** : vérifier à l'œil une soumission et un contrat générés (mot « boîte » pour une boîte, prix avec le 3 %, page « Détails de la location »).
+- [ ] **Vrai Postgres** : tester les migrations 0000 à 0028 sur Postgres 16 (les tests utilisent PGlite). Idéalement sur une copie de la base de production avant le déploiement.
+- [ ] **Marketing** : avant la première activation, relire les envois prévus (rattrapage de 30 jours) et faire relire les textes LCAP par un juriste.
+- [ ] **Texte légal** : faire revoir par l'avocat le mot « boîte » dans le contrat et les conditions.
