@@ -79,6 +79,6 @@ Voir `docs/lot-2026-12-11.md` (décisions en suspens et commandes de déploiemen
 - [ ] **Microsoft 365** : créer l'application Entra ID (`docs/microsoft365.md`), entrer Tenant ID, Client ID, secret et boîte dans Intégrations, cliquer « Tester la connexion », puis confirmer une location de test et vérifier les deux événements dans le calendrier d'info@. Le repli .ics reste désactivé tant qu'aucune adresse n'est saisie dans Coordonnées de l'entreprise.
 - [ ] **Permissions Carte et Marketing** : donner les modules `fleet_map` (Carte) et `marketing` (Marketing) aux bons rôles dans Paramètres > Rôles ; l'Administrateur les a ; la Carte a été ajoutée une fois aux rôles par défaut existants, mais vérifier chaque rôle (Marketing en particulier).
 - [ ] **PDF** : vérifier à l'œil une soumission et un contrat générés (mot « boîte » pour une boîte, prix avec le 3 %, page « Détails de la location »).
-- [ ] **Vrai Postgres** : tester les migrations 0000 à 0028 sur Postgres 16 (les tests utilisent PGlite). Idéalement sur une copie de la base de production avant le déploiement.
+- [x] **Vrai Postgres** : migrations 0021 à 0028 appliquées sans erreur le 2026-12-11 sur Postgres 16 (conteneur jetable sur le VPS) avec une copie de la base de production ; 0023 relancée sans erreur (idempotente).
 - [ ] **Marketing** : avant la première activation, relire les envois prévus (rattrapage de 30 jours) et faire relire les textes LCAP par un juriste.
 - [ ] **Texte légal** : faire revoir par l'avocat le mot « boîte » dans le contrat et les conditions.
